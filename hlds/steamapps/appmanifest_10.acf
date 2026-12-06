@@ -6,11 +6,11 @@
 	"name"		"Counter-Strike"
 	"StateFlags"		"68"
 	"installdir"		"Half-Life"
-	"LastUpdated"		"1796493389"
+	"LastUpdated"		"1796553171"
 	"LastPlayed"		"0"
-	"SizeOnDisk"		"292340389"
+	"SizeOnDisk"		"292616113"
 	"StagingSize"		"0"
-	"buildid"		"12934623"
+	"buildid"		"5424799"
 	"LastOwner"		"0"
 	"DownloadType"		"0"
 	"AutoUpdateBehavior"		"0"
@@ -20,14 +20,16 @@
 	{
 		"11"
 		{
-			"manifest"		"3018093494972814332"
-			"size"		"292340389"
+			"manifest"		"4720911300072406946"
+			"size"		"292616113"
 		}
 	}
 	"UserConfig"
 	{
+		"BetaKey"		"steam_legacy"
 	}
 	"MountedConfig"
 	{
+		"BetaKey"		"steam_legacy"
 	}
 }

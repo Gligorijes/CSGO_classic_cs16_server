@@ -6,29 +6,28 @@
 	"name"		"Half-Life Dedicated Server"
 	"StateFlags"		"4"
 	"installdir"		"Half-Life"
-	"LastUpdated"		"1796493390"
+	"LastUpdated"		"1796553173"
 	"LastPlayed"		"0"
-	"SizeOnDisk"		"84036925"
+	"SizeOnDisk"		"80651341"
 	"StagingSize"		"0"
-	"buildid"		"15961496"
-	"LastOwner"		"76561198389156164"
+	"buildid"		"5433925"
+	"LastOwner"		"76561200700566557"
 	"DownloadType"		"1"
 	"UpdateResult"		"0"
-	"BytesToDownload"		"0"
-	"BytesDownloaded"		"0"
-	"BytesToStage"		"0"
-	"BytesStaged"		"0"
-	"TargetBuildID"		"15961496"
+	"BytesToDownload"		"428030544"
+	"BytesDownloaded"		"428030544"
+	"BytesToStage"		"818403658"
+	"BytesStaged"		"818403658"
+	"TargetBuildID"		"5433925"
 	"AutoUpdateBehavior"		"0"
 	"AllowOtherDownloadsWhileRunning"		"0"
 	"ScheduledAutoUpdate"		"0"
-	"FullValidateAfterNextUpdate"		"1"
 	"InstalledDepots"
 	{
 		"5"
 		{
-			"manifest"		"2602921513184876182"
-			"size"		"16173789"
+			"manifest"		"1292976893473204445"
+			"size"		"12788205"
 		}
 		"1004"
 		{
@@ -45,9 +44,11 @@
 	"UserConfig"
 	{
 		"mod"		"cstrike"
+		"BetaKey"		"steam_legacy"
 	}
 	"MountedConfig"
 	{
 		"mod"		"cstrike"
+		"BetaKey"		"steam_legacy"
 	}
 }

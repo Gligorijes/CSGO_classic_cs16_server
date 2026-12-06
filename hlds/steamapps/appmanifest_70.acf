@@ -6,40 +6,35 @@
 	"name"		"Half-Life"
 	"StateFlags"		"68"
 	"installdir"		"Half-Life"
-	"LastUpdated"		"1796493390"
+	"LastUpdated"		"1796553173"
 	"LastPlayed"		"0"
-	"SizeOnDisk"		"529827940"
+	"SizeOnDisk"		"445136204"
 	"StagingSize"		"0"
-	"buildid"		"15961492"
+	"buildid"		"5433873"
 	"LastOwner"		"0"
-	"DownloadType"		"1"
-	"UpdateResult"		"0"
-	"BytesToDownload"		"0"
-	"BytesDownloaded"		"0"
-	"BytesToStage"		"0"
-	"BytesStaged"		"0"
-	"TargetBuildID"		"15961492"
+	"DownloadType"		"0"
 	"AutoUpdateBehavior"		"0"
 	"AllowOtherDownloadsWhileRunning"		"0"
 	"ScheduledAutoUpdate"		"0"
-	"FullValidateAfterNextUpdate"		"1"
 	"InstalledDepots"
 	{
 		"1"
 		{
-			"manifest"		"2667117727132184734"
-			"size"		"513399519"
+			"manifest"		"5928322771446233610"
+			"size"		"429833890"
 		}
 		"71"
 		{
-			"manifest"		"3982364535202188842"
-			"size"		"16428421"
+			"manifest"		"9183617604528345869"
+			"size"		"15302314"
 		}
 	}
 	"UserConfig"
 	{
+		"BetaKey"		"steam_legacy"
 	}
 	"MountedConfig"
 	{
+		"BetaKey"		"steam_legacy"
 	}
 }
