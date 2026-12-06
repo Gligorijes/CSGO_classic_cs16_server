@@ -1,0 +1,53 @@
+"AppState"
+{
+	"appid"		"90"
+	"Universe"		"1"
+	"LauncherPath"		"C:\\cs16_server\\steamcmd\\steamcmd.exe"
+	"name"		"Half-Life Dedicated Server"
+	"StateFlags"		"4"
+	"installdir"		"Half-Life"
+	"LastUpdated"		"1796493390"
+	"LastPlayed"		"0"
+	"SizeOnDisk"		"84036925"
+	"StagingSize"		"0"
+	"buildid"		"15961496"
+	"LastOwner"		"76561198389156164"
+	"DownloadType"		"1"
+	"UpdateResult"		"0"
+	"BytesToDownload"		"0"
+	"BytesDownloaded"		"0"
+	"BytesToStage"		"0"
+	"BytesStaged"		"0"
+	"TargetBuildID"		"15961496"
+	"AutoUpdateBehavior"		"0"
+	"AllowOtherDownloadsWhileRunning"		"0"
+	"ScheduledAutoUpdate"		"0"
+	"FullValidateAfterNextUpdate"		"1"
+	"InstalledDepots"
+	{
+		"5"
+		{
+			"manifest"		"2602921513184876182"
+			"size"		"16173789"
+		}
+		"1004"
+		{
+			"manifest"		"7604377918839582995"
+			"size"		"67863136"
+		}
+	}
+	"SharedDepots"
+	{
+		"1"		"70"
+		"11"		"10"
+		"71"		"70"
+	}
+	"UserConfig"
+	{
+		"mod"		"cstrike"
+	}
+	"MountedConfig"
+	{
+		"mod"		"cstrike"
+	}
+}

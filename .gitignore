@@ -1,0 +1,17 @@
+﻿# SteamCMD installer/cache (can be re-downloaded)
+steamcmd/
+
+# Crash dumps / temp
+dumps/
+*.dmp
+
+# Logs / runtime noise
+hlds/cstrike/addons/amxmodx/logs/*.log
+hlds/cstrike/qconsole.log
+hlds/qconsole.log
+hlds/cstrike/server_log*.txt
+hlds/logs/
+
+# OS junk
+Thumbs.db
+.DS_Store
