@@ -15,3 +15,6 @@ hlds/logs/
 # OS junk
 Thumbs.db
 .DS_Store
+
+# Local backup copies
+backups/
