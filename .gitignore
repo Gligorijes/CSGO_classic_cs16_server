@@ -26,3 +26,9 @@ hlds/cstrike/secret.cfg
 # Runtime logs
 hlds/cstrike/logs/
 
+
+# Compiler output
+hlds/cstrike/addons/amxmodx/scripting/compile.log
+
+# YaPB runtime logs
+hlds/cstrike/addons/yapb/data/logs/

@@ -11,6 +11,10 @@
 
 #define MAX_POINTS 96
 
+// Kes spawn tacaka po mapi (bez ponovnog find_ent scan-a na svaki respawn)
+new Float:g_spawnPoints[MAX_POINTS][3];
+new g_spawnCount;
+
 new const g_szPrimaries[][] =
 {
     "weapon_ak47",
@@ -109,6 +113,12 @@ public plugin_precache()
     }
 }
 
+public plugin_cfg()
+{
+    // Kes spawn tacaka se puni lazily, invalidacija pri svakoj mapi
+    g_spawnCount = 0;
+}
+
 public CmdOpenLoadout(id)
 {
     if (!is_user_connected(id))
@@ -176,12 +186,13 @@ public FwdPlayerSpawn(id)
     if (!is_user_alive(id))
         return HAM_IGNORED;
 
-    new iTeam = cs_get_user_team(id);
+    // preskacemo spectate/unassigned
+    new CsTeams:iTeam = cs_get_user_team(id);
 
     if (iTeam == CS_TEAM_SPECTATOR || iTeam == CS_TEAM_UNASSIGNED)
         return HAM_IGNORED;
 
-    // broj rundi u kojima je igrac = novo pojavljivanje
+    // biram spawn najdalje od neprijatelja (kesirano po mapi)
     new Float:fOrigin[3];
     if (GetBestSpawn(id, fOrigin))
     {
@@ -262,7 +273,7 @@ GiveLoadout(id)
     if (!user_has_weapon(id, CSW_KNIFE))
         give_item(id, "weapon_knife");
 
-    new iTeam = cs_get_user_team(id);
+    new CsTeams:iTeam = cs_get_user_team(id);
 
     if (g_iPrimary[id] >= 0 && g_iPrimary[id] < sizeof(g_szPrimaries))
         give_item(id, g_szPrimaries[g_iPrimary[id]]);
@@ -288,22 +299,18 @@ GiveLoadout(id)
 
 bool:GetBestSpawn(self, Float:outOrigin[3])
 {
-    new Float:points[MAX_POINTS][3];
-    new count = 0;
-    new ent = -1;
+    if (!g_spawnCount)
+        CacheSpawnPoints();
 
-    while ((ent = find_ent_by_class(ent, "info_player_start")) && count < MAX_POINTS)
-        pev(ent, pev_origin, points[count++]);
-
-    if (!count)
+    if (!g_spawnCount)
         return false;
 
     new bestIndex = 0;
     new Float:bestDist = -1.0;
 
-    for (new i = 0; i < count; i++)
+    for (new i = 0; i < g_spawnCount; i++)
     {
-        new Float:dist = NearestEnemyDistance(self, points[i]);
+        new Float:dist = NearestEnemyDistance(self, g_spawnPoints[i]);
 
         if (dist > bestDist + 0.1)
         {
@@ -316,21 +323,31 @@ bool:GetBestSpawn(self, Float:outOrigin[3])
         }
     }
 
-    outOrigin = points[bestIndex];
+    outOrigin = g_spawnPoints[bestIndex];
     return true;
+}
+
+CacheSpawnPoints()
+{
+    g_spawnCount = 0;
+
+    new ent = -1;
+
+    while ((ent = find_ent_by_class(ent, "info_player_start")) && g_spawnCount < MAX_POINTS)
+        pev(ent, pev_origin, g_spawnPoints[g_spawnCount++]);
 }
 
 Float:NearestEnemyDistance(self, const Float:origin[3])
 {
     new Float:best = 99999.0;
-    new myTeam = cs_get_user_team(self);
+    new CsTeams:myTeam = cs_get_user_team(self);
 
     for (new i = 1; i <= get_maxplayers(); i++)
     {
         if (i == self || !is_user_alive(i))
             continue;
 
-        if (cs_get_user_team(i) != myTeam)
+        if (cs_get_user_team(i) == myTeam)
             continue;
 
         new Float:o[3];
