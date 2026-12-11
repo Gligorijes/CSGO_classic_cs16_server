@@ -462,15 +462,39 @@ public load_data_handle(failState, Handle:query, error[], errorNum, playerId[], 
 	SQL_ThreadQuery(sql, "load_hud_handle", queryData, playerId, sizeof(playerId));
 }
 
+// Custom (Gl): retry HUD loada ako je SQL pukao — bez ovoga HUD ne radi do reconnecta
+public retry_hud(id)
+{
+	if (!is_user_connected(id)) return;
+
+	new playerId[1], queryData[128];
+
+	playerId[0] = id;
+
+	switch (saveType) {
+		case SAVE_NAME: formatex(queryData, charsmax(queryData), "SELECT * FROM `csgo_hud` WHERE name = ^"%s^" LIMIT 1;", playerData[id][SAFE_NAME]);
+		case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "SELECT * FROM `csgo_hud` WHERE `steamid` = ^"%s^" LIMIT 1;", playerData[id][STEAM_ID]);
+	}
+
+	SQL_ThreadQuery(sql, "load_hud_handle", queryData, playerId, sizeof(playerId));
+}
+
 public load_hud_handle(failState, Handle:query, error[], errorNum, playerId[], dataSize)
 {
+	new id = playerId[0];
+
+	// Custom (Gl): async može stićи posle disconnecta
+	if (!is_user_connected(id)) return;
+
+	// Custom (Gl): bez retryja je HUD bio mrtav za celu sesiju ako query pukne
 	if (failState) {
-		log_to_file("csgo-error.log", "[CS:GO Ranks] SQL error: %s (%d)", error, errorNum);
+		log_to_file("csgo-error.log", "[CS:GO Ranks] SQL error (hud): %s (%d)", error, errorNum);
+
+		remove_task(id + TASK_HUD);
+		set_task(1.0, "retry_hud", id);
 
 		return;
 	}
-
-	new id = playerId[0];
 
 	if (SQL_NumRows(query)) {
 		playerData[id][PLAYER_HUD_RED] = SQL_ReadResult(query, SQL_FieldNameToNum(query, "red"));
@@ -648,7 +672,9 @@ public display_hud(id)
 
 	weaponStatTrak = csgo_get_weapon_stattrak(target, get_user_weapon(target));
 
-	if (weaponStatTrak > -1) {
+	// Custom (Gl): StatTrak se prikazuje SAMO ako je equipovani skin
+	// StatTrak verzija (10% sansa na dropu) — ne na svakom skinu.
+	if (weaponStatTrak > -1 && csgo_is_skin_stattrak(target)) {
 		format(statTrak, charsmax(statTrak), "%L", id, "CSGO_RANKS_HUD_STATTRAK", weaponStatTrak);
 	} else {
 		statTrak = "";
@@ -667,7 +693,9 @@ public display_hud(id)
 
 public player_spawn(id)
 {
-	if (!is_user_alive(id)) return;
+	// Custom (Gl): botovi drže bespotrebni HUD task (bez ovoga svaki bot
+	// ima 0.5s task koji odmah bails)
+	if (!is_user_alive(id) || is_user_bot(id)) return;
 
 	if (!task_exists(id + TASK_HUD)) set_task(hudRefresh < 0.1 ? 0.1 : (hudRefresh > 1.0 ? 1.0 : hudRefresh), "display_hud", id + TASK_HUD, .flags="b");
 
@@ -724,7 +752,12 @@ public new_round()
 
 public client_death(killer, victim, weapon, hitPlace, TK)
 {
+	// Custom (Gl): botovi NE mogu da farme ELO — ubistva botova se ne broje
+	// u rank sistem (bot nema red u bazi pa je svako njegovo ubistvo
+	// besplatni ELO). Team-killovi se takodje ne broje.
 	if (!is_user_connected(victim) || !is_user_connected(killer) || killer == victim) return;
+
+	if (is_user_bot(victim) || is_user_bot(killer) || TK) return;
 
 	playerData[victim][CURRENT_DEATHS]++;
 
@@ -790,24 +823,36 @@ public client_death(killer, victim, weapon, hitPlace, TK)
 	}
 }
 
+// Custom (Gl): bomb handleri koriste CSX module forwards
+// (bomb_explode(planter, defuser), bomb_defused(defuser) iz csx.inc) —
+// originalne signat ure su bile ispravne, samo su im nedostajali guardi.
 public bomb_explode(planter, defuser)
 {
 	if (!csgo_get_min_players()) return;
+
+	// Custom (Gl): sigurnosni guardi — nula row/HLTV/bot ne dobija +3
+	if (!planter || !is_user_connected(planter) || is_user_bot(planter)) return;
 
 	playerData[planter][KILLS] += 3;
 	playerData[planter][ELO_RANK] += 3.0;
 
 	check_rank(planter);
+
+	client_print_color(planter, print_chat, "%L", planter, "CSGO_RANKS_BOMB_EXPLODED");
 }
 
 public bomb_defused(defuser)
 {
 	if (!csgo_get_min_players()) return;
 
+	if (!defuser || !is_user_connected(defuser) || is_user_bot(defuser)) return;
+
 	playerData[defuser][KILLS] += 3;
 	playerData[defuser][ELO_RANK] += 3.0;
 
 	check_rank(defuser);
+
+	client_print_color(defuser, print_chat, "%L", defuser, "CSGO_RANKS_BOMB_DEFUSED");
 }
 
 public hostages_rescued()
@@ -815,6 +860,10 @@ public hostages_rescued()
 	if (!csgo_get_min_players()) return;
 
 	new rescuer = get_loguser_index();
+
+	// Custom (Gl): get_loguser_index vraca 0 ako log argv nema validnog igraca —
+	// bez ovoga se +3 upisuje u red 0 (world) i gubi.
+	if (!rescuer || !is_user_connected(rescuer) || is_user_bot(rescuer)) return;
 
 	playerData[rescuer][KILLS] += 3;
 	playerData[rescuer][ELO_RANK] += 3.0;
@@ -1319,6 +1368,9 @@ public show_icon(id)
 	if (get_user_team(target) == 1) color[0] = 255;
 	else color[1] = 255;
 
+	// Custom (Gl): rank iz memorije može biti korumpovan (legacy red) — clamp
+	rank = (playerData[target][RANK] >= 0 && playerData[target][RANK] <= MAX_RANKS) ? playerData[target][RANK] : 0;
+
 	if (flags & BELOW_HEAD) height = 0.6;
 	else height = 0.35;
 
@@ -1386,6 +1438,10 @@ public message_intermission()
 	if (!winnersId[FIRST]) return PLUGIN_CONTINUE;
 
 	for (new i = 2; i >= 0; i--) {
+		// Custom (Gl): ako mapa nema 3 skorera, winnersId[SECOND/THIRD] ostaju 0
+		// (world slot) — bez guarda se upisuju medalje u red 0 i štampa prazno ime.
+		if (!winnersId[i] || !is_user_connected(winnersId[i])) continue;
+
 		switch (i) {
 			case THIRD: playerData[winnersId[i]][BRONZE]++;
 			case SECOND: playerData[winnersId[i]][SILVER]++;
@@ -1440,7 +1496,12 @@ public say_text(msgId, msgDest, msgEnt)
 		get_msg_arg_string(2, tempMessage, charsmax(tempMessage));
 		rank = get_user_stats(id, stats, body);
 
-		if (rank > 3) return PLUGIN_CONTINUE;
+		// Custom (Gl): rank može biti 0/negativan — tada chatPrefix ostaje
+// neinicijalizovan; eksplicitno ga praznimo.
+		if (rank > 3 || rank < 1) return PLUGIN_CONTINUE;
+
+		chatPrefix[0] = EOS;
+		message[0] = EOS;
 
 		switch (rank) {
 			case 1: formatex(chatPrefix, charsmax(chatPrefix), "^4[TOP1]");
@@ -1549,12 +1610,14 @@ public save_hud(id)
 
 	switch (saveType) {
 		case SAVE_NAME: {
+			// Custom (Gl): SAFE_NAME (escaped) umesto sirovog NAME — bez toga
+			// nick sa navodnicima kvari upit (HUD se ne čuva) i otvara SQL injection.
 			formatex(tempData, charsmax(tempData), "UPDATE `csgo_hud` SET `red` = '%i', `green` = '%i', `blue` = '%i', `x` = '%i', `y` = '%i', `steamid` = ^"%s^" WHERE `name` = ^"%s^"",
-				playerData[id][PLAYER_HUD_RED], playerData[id][PLAYER_HUD_GREEN], playerData[id][PLAYER_HUD_BLUE], playerData[id][PLAYER_HUD_POSX], playerData[id][PLAYER_HUD_POSY], playerData[id][STEAM_ID], playerData[id][NAME]);
+				playerData[id][PLAYER_HUD_RED], playerData[id][PLAYER_HUD_GREEN], playerData[id][PLAYER_HUD_BLUE], playerData[id][PLAYER_HUD_POSX], playerData[id][PLAYER_HUD_POSY], playerData[id][STEAM_ID], playerData[id][SAFE_NAME]);
 		}
 		case SAVE_STEAM_ID: {
 			formatex(tempData, charsmax(tempData), "UPDATE `csgo_hud` SET `red` = '%i', `green` = '%i', `blue` = '%i', `x` = '%i', `y` = '%i', `name` = ^"%s^" WHERE `steamid` = ^"%s^"",
-				playerData[id][PLAYER_HUD_RED], playerData[id][PLAYER_HUD_GREEN], playerData[id][PLAYER_HUD_BLUE], playerData[id][PLAYER_HUD_POSX], playerData[id][PLAYER_HUD_POSY], playerData[id][NAME], playerData[id][STEAM_ID]);
+				playerData[id][PLAYER_HUD_RED], playerData[id][PLAYER_HUD_GREEN], playerData[id][PLAYER_HUD_BLUE], playerData[id][PLAYER_HUD_POSX], playerData[id][PLAYER_HUD_POSY], playerData[id][SAFE_NAME], playerData[id][STEAM_ID]);
 		}
 	}
 

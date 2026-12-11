@@ -11,7 +11,7 @@
 #define TASK_PASSWORD   1945
 #define TASK_LOAD       2491
 
-enum _:playerInfo { STATUS, FAILS, PASSWORD[32], TEMP_PASSWORD[32], NAME[32], SAFE_NAME[64], STEAM_ID[35] };
+enum _:playerInfo { STATUS, FAILS, PASSWORD[34], TEMP_PASSWORD[32], NAME[32], SAFE_NAME[64], STEAM_ID[35] };
 enum _:status { NOT_REGISTERED, NOT_LOGGED, LOGGED, GUEST };
 enum _:queries { UPDATE, INSERT, DELETE };
 
@@ -19,7 +19,7 @@ new const commandAccount[][] = { "say /haslo", "say_team /haslo", "say /password
 	"say /konto", "say_team /konto", "say /account", "say_team /account", "konto" };
 
 new playerData[MAX_PLAYERS + 1][playerInfo], setinfo[16], Handle:sql, bool:sqlConnected, dataLoaded, saveType,
-	autoLogin, accountsEnabled, loginMaxTime, passwordMaxFails, passwordMinLength, blockMovement, forwardResult, loginForward, registerForward;
+	autoLogin, accountsEnabled, loginMaxTime, passwordMaxFails, passwordMinLength, blockMovement, steamAutoLogin, forwardResult, loginForward, registerForward;
 
 public plugin_init()
 {
@@ -34,6 +34,7 @@ public plugin_init()
 	bind_pcvar_num(create_cvar("csgo_accounts_password_min_length", "5"), passwordMinLength);
 	bind_pcvar_num(create_cvar("csgo_accounts_block_movement", "1"), blockMovement);
 	bind_pcvar_string(create_cvar("csgo_accounts_setinfo", "csgopass"), setinfo, charsmax(setinfo));
+	bind_pcvar_num(create_cvar("csgo_accounts_steam_autologin", "1"), steamAutoLogin);
 
 	register_clcmd("ENTER_YOUR_PASSWORD", "login_account");
 	register_clcmd("ENTER_SELECTED_PASSWORD", "register_step_one");
@@ -52,6 +53,30 @@ public plugin_init()
 
 public plugin_natives()
 	register_native("csgo_check_account", "_csgo_check_account", 1);
+
+// Custom (Gl): hash-aware provera lozinke — novi MD5 ili legacy plaintext
+// (sa automatskom migracijom na hash preko account_query UPDATE).
+bool:VerifyPassword(id, const password[], bool:migrate = true)
+{
+	new hashed[34];
+
+	hash_string(password, Hash_Md5, hashed, charsmax(hashed));
+
+	if (equal(playerData[id][PASSWORD], hashed))
+		return true;
+
+	if (strlen(playerData[id][PASSWORD]) != 32 && playerData[id][PASSWORD][0] && equal(playerData[id][PASSWORD], password)) {
+		if (migrate) {
+			copy(playerData[id][PASSWORD], charsmax(playerData[][PASSWORD]), hashed);
+
+			account_query(id, UPDATE);
+		}
+
+		return true;
+	}
+
+	return false;
+}
 
 public plugin_cfg()
 	set_task(0.1, "sql_init");
@@ -272,13 +297,28 @@ public login_account(id)
 {
 	if (!accountsEnabled || playerData[id][STATUS] != NOT_LOGGED || !get_bit(id, dataLoaded)) return PLUGIN_HANDLED;
 
-	new password[32];
+	new password[32], hashed[34];
 
 	read_args(password, charsmax(password));
 
 	remove_quotes(password);
 
-	if (!equal(playerData[id][PASSWORD], password)) {
+	hash_string(password, Hash_Md5, hashed, charsmax(hashed));
+
+	new match = equal(playerData[id][PASSWORD], hashed);
+
+	if (!match && strlen(playerData[id][PASSWORD]) != 32) {
+		// Legacy red: plaintext u bazi — migriraj na hash
+		match = equal(playerData[id][PASSWORD], password);
+
+		if (match) {
+			copy(playerData[id][PASSWORD], charsmax(playerData[][PASSWORD]), hashed);
+
+			account_query(id, UPDATE);
+		}
+	}
+
+	if (!match) {
 		if (++playerData[id][FAILS] >= passwordMaxFails) {
 			new info[64];
 
@@ -407,9 +447,10 @@ public register_confirmation_handle(id, menu, item)
 
 	switch (item) {
 		case 0: {
-			playerData[id][STATUS] = LOGGED;
+			// Custom (Gl): lozinka se cuva kao MD5 hash (bilo je plaintext)
+			hash_string(playerData[id][TEMP_PASSWORD], Hash_Md5, playerData[id][PASSWORD], charsmax(playerData[][PASSWORD]));
 
-			copy(playerData[id][PASSWORD], charsmax(playerData[][PASSWORD]), playerData[id][TEMP_PASSWORD]);
+			playerData[id][STATUS] = LOGGED;
 
 			account_query(id, INSERT);
 
@@ -423,9 +464,9 @@ public register_confirmation_handle(id, menu, item)
 			show_hudmessage(id, "%L", id, "CSGO_ACCOUNTS_HUD_REGISTER_SUCCESS");
 
 			client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_ACCOUNTS_REGISTER_SUCCESS");
-			client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_ACCOUNTS_SETINFO_HELP", setinfo, playerData[id][PASSWORD]);
+			client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_ACCOUNTS_SETINFO_HELP", setinfo, playerData[id][TEMP_PASSWORD]);
 
-			cmd_execute(id, "setinfo _%s %s", setinfo, playerData[id][PASSWORD]);
+			cmd_execute(id, "setinfo _%s %s", setinfo, playerData[id][TEMP_PASSWORD]);
 			cmd_execute(id, "writecfg %s", setinfo);
 		} case 1: {
 			client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_ACCOUNTS_REGISTER_STARTED");
@@ -451,7 +492,7 @@ public change_step_one(id)
 	read_args(password, charsmax(password));
 	remove_quotes(password);
 
-	if (!equal(playerData[id][PASSWORD], password)) {
+	if (!VerifyPassword(id, password)) {
 		if (++playerData[id][FAILS] >= passwordMaxFails) {
 			new info[64];
 
@@ -491,7 +532,7 @@ public change_step_two(id)
 	read_args(password, charsmax(password));
 	remove_quotes(password);
 
-	if (equal(playerData[id][PASSWORD], password)) {
+	if (VerifyPassword(id, password, false)) {
 		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_ACCOUNTS_NEW_MATCHES_OLD");
 
 		set_hudmessage(255, 0, 0, 0.24, 0.07, 0, 0.0, 3.5, 0.0, 0.0);
@@ -545,7 +586,8 @@ public change_step_three(id)
 		return PLUGIN_HANDLED;
 	}
 
-	copy(playerData[id][PASSWORD], charsmax(playerData[][PASSWORD]), password);
+	// Custom (Gl): hashuj novu lozinku; setinfo koristi plaintext
+	hash_string(password, Hash_Md5, playerData[id][PASSWORD], charsmax(playerData[][PASSWORD]));
 
 	account_query(id, UPDATE);
 
@@ -553,9 +595,9 @@ public change_step_three(id)
 	show_hudmessage(id, "%L", id, "CSGO_ACCOUNTS_HUD_PASSWORD_CHANGE_SUCCESS");
 
 	client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_ACCOUNTS_PASSWORD_CHANGE_SUCCESS");
-	client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_ACCOUNTS_SETINFO_HELP", setinfo, playerData[id][PASSWORD]);
+	client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_ACCOUNTS_SETINFO_HELP", setinfo, password);
 
-	cmd_execute(id, "setinfo _%s %s", setinfo, playerData[id][PASSWORD]);
+	cmd_execute(id, "setinfo _%s %s", setinfo, password);
 	cmd_execute(id, "writecfg %s", setinfo);
 
 	return PLUGIN_HANDLED;
@@ -570,7 +612,7 @@ public delete_account(id)
 	read_args(password, charsmax(password));
 	remove_quotes(password);
 
-	if (!equal(playerData[id][PASSWORD], password)) {
+	if (!VerifyPassword(id, password)) {
 		if (++playerData[id][FAILS] >= passwordMaxFails) {
 			new info[64];
 
@@ -713,10 +755,14 @@ public load_account_handle(failState, Handle:query, error[], errorNum, tempId[],
 	}
 
 	if (SQL_MoreResults(query)) {
-		SQL_ReadResult(query, SQL_FieldNameToNum(query, "pass"), playerData[id][PASSWORD], charsmax(playerData[][PASSWORD]));
+		static storedPass[34];
 
-		if (playerData[id][PASSWORD][0]) {
-			new password[32], info[32];
+		SQL_ReadResult(query, SQL_FieldNameToNum(query, "pass"), storedPass, charsmax(storedPass));
+
+		if (storedPass[0]) {
+			copy(playerData[id][PASSWORD], charsmax(playerData[][PASSWORD]), storedPass);
+
+			new password[32], info[32], hashedInput[34];
 
 			formatex(info, charsmax(info), "_%s", setinfo);
 
@@ -724,18 +770,45 @@ public load_account_handle(failState, Handle:query, error[], errorNum, tempId[],
 
 			get_user_info(id, info, password, charsmax(password));
 
-			if (equal(playerData[id][PASSWORD], password)) {
-				playerData[id][STATUS] = LOGGED;
+			hash_string(password, Hash_Md5, hashedInput, charsmax(hashedInput));
 
-				set_bit(id, autoLogin);
+			new match = false;
 
-				ExecuteForward(loginForward, forwardResult, id);
-
+			if (strlen(storedPass) == 32) {
+				match = equal(storedPass, hashedInput);
 			} else {
+				// Legacy red: plaintext lozinka u bazi — migriraj na hash
+				match = equal(storedPass, password);
+
+				if (match) {
+					copy(playerData[id][PASSWORD], charsmax(playerData[][PASSWORD]), hashedInput);
+				}
+			}
+
+			// Custom (Gl) fix: Steam igracima auto-login (nije se kladio na
+			// nepouzdani writecfg/setinfo trik koji je kursirao Auth lock).
+			if (!match && steamAutoLogin && saveType == SAVE_STEAM_ID && equal(playerData[id][STEAM_ID], "STEAM_0:", 7)) {
+				match = true;
+			}
+
+			if (match) {
+				if (playerData[id][STATUS] < LOGGED) {
+					playerData[id][STATUS] = LOGGED;
+
+					set_bit(id, autoLogin);
+
+					ExecuteForward(loginForward, forwardResult, id);
+				}
+			} else if (playerData[id][STATUS] < LOGGED) {
+				// Custom (Gl) fix: NIKADA ne spustaj status ako je igrac
+				// vec LOGGED/GUEST u ovoj sesiji (race sa registerovanjem) —
+				// ovo je bio bug "kaze da se prijavim iako sam prijavljen".
 				playerData[id][STATUS] = NOT_LOGGED;
 			}
 
 			cmd_execute(id, "exec config.cfg");
+		} else if (playerData[id][STATUS] == NOT_REGISTERED) {
+			// Nema reda u bazi — igrac nije registrovan (ostaje NOT_REGISTERED)
 		}
 	}
 

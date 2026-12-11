@@ -6,13 +6,15 @@
 #define PLUGIN	"CS:GO StatTrak"
 #define AUTHOR	"O'Zone"
 
-#define CSW_SHIELD	2
+// Custom (Gl): pravi CSW_SHIELDGUN je 99; stari #define 2 je pogodio CSW_GLOCK
+// pa "stit" exclusion nije ni radio nista.
+#define CSW_SHIELDGUN	99
 #define TASK_LOAD	9321
 
-new const excludedWeapons = (1<<CSW_SHIELD) | (1<<CSW_SMOKEGRENADE) | (1<<CSW_FLASHBANG) | (1<<CSW_HEGRENADE) | (1<<CSW_C4);
+new const excludedWeapons = (1<<CSW_SHIELDGUN) | (1<<CSW_SMOKEGRENADE) | (1<<CSW_FLASHBANG) | (1<<CSW_HEGRENADE) | (1<<CSW_C4);
 
 new playerData[MAX_PLAYERS + 1][CSW_P90 + 1], playerName[MAX_PLAYERS + 1][64], playerSteamId[MAX_PLAYERS + 1][35],
-	Handle:sql, bool:sqlConnected, dataLoaded, saveType, statTrakEnabled;
+	Handle:sql, bool:sqlConnected, dataLoaded, saveType, statTrakEnabled, playerKills[MAX_PLAYERS + 1];
 
 public plugin_init()
 {
@@ -33,9 +35,6 @@ public plugin_cfg()
 public plugin_end()
 	SQL_FreeHandle(sql);
 
-public client_disconnected(id)
-	remove_task(id + TASK_LOAD);
-
 public client_putinserver(id)
 {
 	for (new weapon = 1; weapon <= CSW_P90; weapon++) playerData[id][weapon] = 0;
@@ -54,11 +53,44 @@ public client_putinserver(id)
 
 public client_death(killer, victim, weapon, hitPlace, TK)
 {
-	if (!is_user_connected(victim) || !is_user_connected(killer) || killer == victim) return;
+	// Custom (Gl): StatTrak broji SAMO ubistva pravih igraca —
+	// botovi i team-killovi se NE broje (glavna zalba na sistem).
+	// weapon 0 (svet/nevalidno) se takodje ne broji.
+	if (!statTrakEnabled || !is_user_connected(victim) || !is_user_connected(killer) || killer == victim) return;
+
+	if (!weapon || is_user_bot(victim) || is_user_bot(killer) || TK || (1<<weapon) & excludedWeapons) return;
 
 	playerData[killer][weapon]++;
 
-	save_data(killer);
+	// Amortizovan upis: svaki 5. kill po igracu + round end + disconnect
+	if (++playerKills[killer] % 5 == 0)
+		save_data(killer);
+	else
+		set_task(60.0, "TaskFlushSave", killer);
+}
+
+public TaskFlushSave(id)
+{
+	if (is_user_connected(id) && get_bit(id, dataLoaded)) save_data(id);
+}
+
+public EvRoundEnd()
+{
+	for (new i = 1; i <= MAX_PLAYERS; i++)
+	{
+		if (!is_user_connected(i) || is_user_bot(i) || !get_bit(i, dataLoaded)) continue;
+
+		save_data(i);
+	}
+}
+
+public client_disconnected(id)
+{
+	remove_task(id + TASK_LOAD);
+
+	if (is_user_connected(id)) remove_task(id);
+
+	if (get_bit(id, dataLoaded)) save_data(id);
 }
 
 public load_data(id)
@@ -87,6 +119,9 @@ public load_data_handle(failState, Handle:query, error[], errorNum, tempId[], da
 {
 	new id = tempId[0];
 
+	// Custom (Gl): async može stićи posle disconnecta — slot može biti novi igrač
+	if (!is_user_connected(id)) return;
+
 	if (failState) {
 		log_to_file("csgo-error.log", "[CS:GO StratTrak] SQL Error: %s (%d)", error, errorNum);
 
@@ -106,7 +141,9 @@ public load_data_handle(failState, Handle:query, error[], errorNum, tempId[], da
 	} else {
 		new queryData[192];
 
-		formatex(queryData, charsmax(queryData), "INSERT INTO `csgo_stattrak` (name, steamid) VALUES (^"%s^", ^"%s^");", playerName[id], playerSteamId[id]);
+		// Custom (Gl): INSERT IGNORE — bez toga duplikat kljuca tišo pada,
+		// dataLoaded se setuje i Update onda ne pogođа ništa (nema cuvanja).
+		formatex(queryData, charsmax(queryData), "INSERT IGNORE INTO `csgo_stattrak` (name, steamid) VALUES (^"%s^", ^"%s^");", playerName[id], playerSteamId[id]);
 
 		SQL_ThreadQuery(sql, "ignore_handle", queryData);
 	}

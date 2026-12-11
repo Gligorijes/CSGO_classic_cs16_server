@@ -11,6 +11,7 @@
 
 #define ENT_FIRE		pev_iuser3
 #define THINK_COUNT		pev_iuser4
+#define FIRE_DAMAGE_TICK	0.1
 
 enum { ViewModel, PlayerModel, WorldModel, WorldModelBroken }
 new const models[][] = {
@@ -30,12 +31,13 @@ new const sounds[][] = {
 	"weapons/molotov_draw.wav",
 };
 
-new const molotovWeaponName[] = "weapon_hegrenade", molotovClassName[] = "molotov";
+new const molotovWeaponName[] = "weapon_hegrenade", molotovClassName[] = "molotov", molotovFireClassName[] = "molotov_fire";
 
 new const commandBuy[][] = { "say /molotov", "say_team /molotov", "say /m", "say_team /m", "molotov" };
 
 new molotovEnabled, molotovPrice, molotov, mapBuyBlock, fireSprite, smokeSprite[2], bool:restarted,
 	Float:molotovRadius, Float:molotovFireTime, Float:molotovFireDamage, Float:gameTime;
+new Float:fireDamageTime[MAX_PLAYERS + 1];
 
 public plugin_init()
 {
@@ -51,6 +53,7 @@ public plugin_init()
 
 	register_event("DeathMsg", "event_deathmsg", "a", "2>0");
 	register_event("HLTV", "event_new_round", "a", "1=0", "2=0");
+	register_logevent("event_round_end", 2, "1=Round_End");
 	register_event("TextMsg", "event_game_restart", "a", "2=#Game_Commencing", "2=#Game_will_restart_in");
 
 	register_think(molotovClassName, "think_molotov");
@@ -125,6 +128,9 @@ public client_disconnected(id)
 	rem_bit(id, molotov);
 
 	remove_molotovs(id);
+	remove_fires(id);
+
+	fireDamageTime[id] = 0.0;
 }
 
 public buy_molotov(id)
@@ -219,8 +225,25 @@ public event_new_round()
 	}
 
 	remove_molotovs();
+	remove_fires();
 
 	return PLUGIN_CONTINUE;
+}
+
+public event_round_end()
+{
+	remove_molotovs();
+	remove_fires();
+
+	for (new i; i <= MAX_PLAYERS; i++) fireDamageTime[i] = 0.0;
+
+	return PLUGIN_CONTINUE;
+}
+
+public plugin_end()
+{
+	remove_molotovs();
+	remove_fires();
 }
 
 public molotov_deploy_model(weapon)
@@ -312,7 +335,7 @@ stock molotov_explode(entMolotov)
 
 	new entFire = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"));
 
-	set_pev(entFire, pev_classname, "molotov_fire");
+	set_pev(entFire, pev_classname, molotovFireClassName);
 	set_pev(entFire, pev_owner, owner);
 	set_pev(entFire, pev_origin, origin);
 	set_pev(entFire, pev_nextthink, get_gametime() + 0.1);
@@ -369,16 +392,18 @@ public fire_stop(entMolotov)
 		new entFire = pev(entMolotov, ENT_FIRE);
 
 		if (pev_valid(entFire)) {
+			set_pev(entFire, pev_owner, 0);
 			set_pev(entFire, pev_flags, pev(entFire, pev_flags) | FL_KILLME);
 		}
 
+		set_pev(entMolotov, pev_owner, 0);
 		set_pev(entMolotov, pev_flags, pev(entMolotov, pev_flags) | FL_KILLME);
 	}
 }
 
 stock radius_damage2(attacker, team, Float:origin[3], Float:damage, Float:range)
 {
-	new Float:tempOrigin[3], Float:distance, Float:tempDamange;
+	new Float:tickTime = get_gametime(), Float:tempOrigin[3], Float:distance, Float:tempDamange;
 
 	for (new i = 1; i <= MAX_PLAYERS; i++) {
 		if (!is_user_alive(i) || (attacker != i && team == get_user_team(i))) continue;
@@ -388,6 +413,10 @@ stock radius_damage2(attacker, team, Float:origin[3], Float:damage, Float:range)
 		distance = get_distance_f(origin, tempOrigin);
 
 		if (distance > range) continue;
+
+		if (tickTime - fireDamageTime[i] < FIRE_DAMAGE_TICK) continue;
+
+		fireDamageTime[i] = tickTime;
 
 		tempDamange = damage;
 
@@ -411,31 +440,33 @@ stock extinguish_molotov(entMolotov)
 	new foundGrenades = find_sphere_class(entMolotov, "grenade", molotovRadius * 0.75, entList, charsmax(entList));
 
 	for (new i = 0; i < foundGrenades; i++) {
-		if (grenade_is_smoke(entList[i])) {
-			new Float:velocity[3], Float:origin[3], Float:dmgTime;
+		new entSmoke = entList[i];
 
-			velocity[0] = 0.0;
-			velocity[1] = 0.0;
-			velocity[2] = 0.0;
+		if (!pev_valid(entSmoke) || !grenade_is_smoke(entSmoke)) continue;
 
-			entity_set_vector(entList[i], EV_VEC_velocity, velocity);
-			entity_get_vector(entList[i], EV_VEC_origin, origin);
+		new Float:velocity[3], Float:origin[3], Float:dmgTime;
 
-			origin[2] -= distance_to_floor(origin);
+		velocity[0] = 0.0;
+		velocity[1] = 0.0;
+		velocity[2] = 0.0;
 
-			entity_set_origin(entList[i], origin);
+		entity_set_vector(entSmoke, EV_VEC_velocity, velocity);
+		entity_get_vector(entSmoke, EV_VEC_origin, origin);
 
-			pev(entList[i], pev_dmgtime, dmgTime);
+		origin[2] -= distance_to_floor(origin);
 
-			set_pev(entList[i], pev_dmgtime, floatmax(0.0, dmgTime - 3.0));
-			set_pev(entList[i], pev_velocity, {0.0, 0.0, 0.0});
+		entity_set_origin(entSmoke, origin);
 
-			emit_sound(entList[i], CHAN_AUTO, sounds[Extinguish], VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+		pev(entSmoke, pev_dmgtime, dmgTime);
 
-			fire_stop(entMolotov);
+		set_pev(entSmoke, pev_dmgtime, floatmax(0.0, dmgTime - 3.0));
+		set_pev(entSmoke, pev_velocity, {0.0, 0.0, 0.0});
 
-			return true;
-		}
+		emit_sound(entSmoke, CHAN_AUTO, sounds[Extinguish], VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+
+		fire_stop(entMolotov);
+
+		return true;
 	}
 
 	return false;
@@ -605,6 +636,26 @@ stock remove_molotovs(id = 0)
 		}
 
 		ent = find_ent_by_class(ent, molotovClassName);
+	}
+}
+
+stock remove_fires(id = 0)
+{
+	new ent = find_ent_by_class(0, molotovFireClassName), entList[32], entCount;
+
+	while (ent > 0 && entCount < sizeof entList) {
+		if (pev_valid(ent) && (!id || (id && pev(ent, pev_owner) == id))) entList[entCount++] = ent;
+
+		ent = find_ent_by_class(ent, molotovFireClassName);
+	}
+
+	for (new i = 0; i < entCount; i++) {
+		if (pev_valid(entList[i])) {
+			set_pev(entList[i], pev_owner, 0);
+			set_pev(entList[i], pev_nextthink, 0.0);
+
+			remove_entity(entList[i]);
+		}
 	}
 }
 

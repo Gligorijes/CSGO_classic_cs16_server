@@ -276,6 +276,17 @@ native csgo_get_current_rank_name(id, data[], length);
 native csgo_get_weapon_stattrak(id, weapon);
 
 /**
+ * Checks if the player's currently equipped skin is a StatTrak(TM) version.
+ * StatTrak skins are rare drops (csgo_stattrak_chance, default 10%) and their
+ * kill counter is only shown for them.
+ *
+ * @param id        Player index
+ *
+ * @return          1 if the equipped skin is StatTrak, 0 otherwise
+ */
+native csgo_is_skin_stattrak(id);
+
+/**
  * Checks if player has VIP account.
  *
  * @param id        Player index

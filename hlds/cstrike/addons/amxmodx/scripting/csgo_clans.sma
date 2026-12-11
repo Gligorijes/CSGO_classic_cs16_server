@@ -263,6 +263,8 @@ public create_clan_handle(id)
 	remove_quotes(clanName);
 	trim(clanName);
 
+	filter_clan_name(clanName, charsmax(clanName));
+
 	if (!clanName[0]) {
 		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CLANS_CREATE_NO_NAME");
 
@@ -287,9 +289,15 @@ public create_clan_handle(id)
 		return PLUGIN_HANDLED;
 	}
 
-	csgo_add_money(id, -createFee);
+	if (!create_clan(id, clanName)) {
+		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_ACCOUNTS_DATABASE_ERROR");
 
-	create_clan(id, clanName);
+		log_to_file("csgo-error.log", "[CS:GO Clans] Clan creation failed. Player: %s", playerData[id][NAME]);
+
+		return PLUGIN_HANDLED;
+	}
+
+	csgo_add_money(id, -createFee);
 
 	client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CLANS_CREATE_SUCCESS", clanName);
 
@@ -779,6 +787,8 @@ public invite_confirm_menu_handle(id, menu, item)
 
 	set_user_clan(id, playerData[player][CLAN]);
 
+	if (playerData[id][CLAN] != playerData[player][CLAN]) return PLUGIN_HANDLED;
+
 	set_clan_info(playerData[id][CLAN], CLAN_MONEY, _, -joinFee);
 
 	client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CLANS_INVITE_SUCCESS", clanName);
@@ -795,6 +805,8 @@ public change_name_handle(id)
 	read_args(clanName, charsmax(clanName));
 	remove_quotes(clanName);
 	trim(clanName);
+
+	filter_clan_name(clanName, charsmax(clanName));
 
 	if (!clanName[0]) {
 		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CLANS_CREATE_NO_NAME");
@@ -1038,6 +1050,8 @@ stock update_member(id, status, const userName[] = "", const userSteamId[] = "")
 				case STATUS_NONE: {
 					set_user_clan(player);
 
+					remove_member_applications(playerData[player][STEAM_ID]);
+
 					client_print_color(player, id, "%s %L", CHAT_PREFIX, id, "CSGO_CLANS_MANAGE_UPDATE_NONE");
 				}
 			}
@@ -1058,7 +1072,11 @@ stock update_member(id, status, const userName[] = "", const userSteamId[] = "")
 	if (!playerOnline) {
 		save_member(id, status, _, userName, userSteamId);
 
-		if (status == STATUS_NONE) set_clan_info(playerData[id][CLAN], CLAN_MEMBERS, -1);
+		if (status == STATUS_NONE) {
+			set_clan_info(playerData[id][CLAN], CLAN_MEMBERS, -1);
+
+			if (strlen(userSteamId)) remove_member_applications(userSteamId);
+		}
 		if (status == STATUS_LEADER) set_user_status(id, STATUS_DEPUTY);
 	}
 
@@ -1242,8 +1260,6 @@ public applications_confirm_handle(id, menu, item)
 
 			return PLUGIN_HANDLED;
 		}
-
-		set_clan_info(playerData[id][CLAN], CLAN_MONEY, _, -joinFee);
 	} else {
 		if (is_user_connected(player)) {
 			if (csgo_get_money(player) < joinFee) {
@@ -1251,8 +1267,6 @@ public applications_confirm_handle(id, menu, item)
 
 				return PLUGIN_HANDLED;
 			}
-
-			csgo_add_money(player, -joinFee);
 		} else {
 			new queryData[128], error[128], Handle:query, Float:money = 0.0, errorNum;
 
@@ -1284,31 +1298,41 @@ public applications_confirm_handle(id, menu, item)
 
 				return PLUGIN_HANDLED;
 			}
-
-			switch (saveType) {
-				case SAVE_NAME: {
-					new safeName[64];
-
-					mysql_escape_string(userName, safeName, charsmax(safeName));
-
-					formatex(queryData, charsmax(queryData), "UPDATE `csgo_data` SET money = money - %.2f WHERE `name` = ^"%s^"", joinFee, safeName);
-				}
-				case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "UPDATE `csgo_data` SET money = money - %.2f WHERE `steamid` = ^"%s^"", joinFee, userSteamId);
-			}
-
-			query = SQL_PrepareQuery(connection, queryData);
-
-			if (!SQL_Execute(query)) {
-				errorNum = SQL_QueryError(query, error, charsmax(error));
-
-				log_to_file("csgo-error.log", "SQL Query Error. [%d] %s", errorNum, error);
-			}
-
-			SQL_FreeHandle(query);
 		}
 	}
 
-	accept_application(id, player, userName, userSteamId);
+	if (!accept_application(id, player, userName, userSteamId)) {
+		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CLANS_INVITE_UNAVAILABLE");
+
+		return PLUGIN_HANDLED;
+	}
+
+	if (!item) set_clan_info(playerData[id][CLAN], CLAN_MONEY, _, -joinFee);
+	else if (is_user_connected(player)) csgo_add_money(player, -joinFee);
+	else {
+		new queryData[128], error[128], Handle:query, errorNum;
+
+		switch (saveType) {
+			case SAVE_NAME: {
+				new safeName[64];
+
+				mysql_escape_string(userName, safeName, charsmax(safeName));
+
+				formatex(queryData, charsmax(queryData), "UPDATE `csgo_data` SET money = money - %.2f WHERE `name` = ^"%s^"", joinFee, safeName);
+			}
+			case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "UPDATE `csgo_data` SET money = money - %.2f WHERE `steamid` = ^"%s^"", joinFee, userSteamId);
+		}
+
+		query = SQL_PrepareQuery(connection, queryData);
+
+		if (!SQL_Execute(query)) {
+			errorNum = SQL_QueryError(query, error, charsmax(error));
+
+			log_to_file("csgo-error.log", "SQL Query Error. [%d] %s", errorNum, error);
+		}
+
+		SQL_FreeHandle(query);
+	}
 
 	client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CLANS_APPLICATION_ACCEPTED", userName);
 
@@ -2598,6 +2622,8 @@ public load_clan_data_handle(failState, Handle:query, error[], errorNum, tempId[
 		if (!check_clan_loaded(csgoClan[CLAN_ID])) {
 			SQL_ReadResult(query, SQL_FieldNameToNum(query, "name"), csgoClan[CLAN_NAME], charsmax(csgoClan[CLAN_NAME]));
 
+			filter_clan_name(csgoClan[CLAN_NAME], charsmax(csgoClan[CLAN_NAME]));
+
 			csgoClan[CLAN_LEVEL] = SQL_ReadResult(query, SQL_FieldNameToNum(query, "level"));
 			csgoClan[CLAN_KILLS] = SQL_ReadResult(query, SQL_FieldNameToNum(query, "kills"));
 			csgoClan[CLAN_WINS] = SQL_ReadResult(query, SQL_FieldNameToNum(query, "wins"));
@@ -3012,7 +3038,7 @@ stock check_applications(id, clanId)
 	return foundApplication;
 }
 
-stock accept_application(id, player, const userName[] = "", const userSteamId[] = "")
+stock bool:accept_application(id, player, const userName[] = "", const userSteamId[] = "")
 {
 	if (is_user_connected(player)) {
 		new clanName[32];
@@ -3021,12 +3047,16 @@ stock accept_application(id, player, const userName[] = "", const userSteamId[] 
 
 		set_user_clan(player, playerData[id][CLAN]);
 
+		if (playerData[player][CLAN] != playerData[id][CLAN]) return false;
+
 		client_print_color(player, player, "%s %L", CHAT_PREFIX, id, "CSGO_CLANS_INVITE_ACCEPTED", clanName);
 	} else {
 		set_clan_info(playerData[id][CLAN], CLAN_MEMBERS, 1);
 
 		save_member(id, STATUS_MEMBER, 1, userName, userSteamId);
 	}
+
+	return true;
 }
 
 stock remove_application(id, player, const userName[] = "", const userSteamId[] = "")
@@ -3055,6 +3085,17 @@ stock remove_application(id, player, const userName[] = "", const userSteamId[] 
 			formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_clans_applications` WHERE steamid = ^"%s^" AND clan = '%i'", userSteamId, playerData[id][CLAN]);
 		}
 	}
+
+	SQL_ThreadQuery(sql, "ignore_handle", queryData);
+}
+
+stock remove_member_applications(const userSteamId[])
+{
+	if (!strlen(userSteamId)) return;
+
+	new queryData[192];
+
+	formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_clans_applications` WHERE steamid = ^"%s^"", userSteamId);
 
 	SQL_ThreadQuery(sql, "ignore_handle", queryData);
 }
@@ -3114,9 +3155,9 @@ stock check_user_clan(const userName[] = "", const userSteamId[] = "")
 	return foundClan;
 }
 
-stock create_clan(id, const clanName[])
+stock bool:create_clan(id, const clanName[])
 {
-	new csgoClan[clanInfo], queryData[192], error[128], safeClanName[64], Handle:query, errorNum;
+	new csgoClan[clanInfo], queryData[192], error[128], safeClanName[64], Handle:query, errorNum, bool:clanCreated;
 
 	mysql_escape_string(clanName, safeClanName, charsmax(safeClanName));
 
@@ -3136,6 +3177,8 @@ stock create_clan(id, const clanName[])
 
 	if (SQL_Execute(query)) {
 		if (SQL_NumResults(query)) {
+			clanCreated = true;
+
 			playerData[id][CLAN] = SQL_ReadResult(query, 0);
 
 			copy(csgoClan[CLAN_NAME], charsmax(csgoClan[CLAN_NAME]), clanName);
@@ -3154,6 +3197,8 @@ stock create_clan(id, const clanName[])
 	}
 
 	SQL_FreeHandle(query);
+
+	return clanCreated;
 }
 
 stock remove_clan(id)
@@ -3356,6 +3401,24 @@ stock strlen_ex(const string[])
 
 		size++;
 	}
-	
+
 	return size;
+}
+
+stock filter_clan_name(clanName[], length)
+{
+	new safeClanName[32], namePosition;
+
+	for (new i = 0; clanName[i] && namePosition < length - 1 && namePosition < charsmax(safeClanName); i++) {
+		new character = clanName[i] & 0xFF;
+
+		// Custom (Gl): ASCII kodovi umesto char konstanti (Pawn ne podrzava ^/" u char)
+		if (character < 32 || character == 94 || character == 34 || character == 37 || character == 35 || character == 59) continue;
+
+		safeClanName[namePosition++] = clanName[i];
+	}
+
+	safeClanName[namePosition] = 0;
+
+	copy(clanName, length, safeClanName);
 }

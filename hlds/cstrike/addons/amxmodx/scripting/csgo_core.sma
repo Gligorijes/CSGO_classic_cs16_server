@@ -109,7 +109,8 @@ new playerData[MAX_PLAYERS + 1][playerInfo], Array:playerSkins[MAX_PLAYERS + 1],
 	bool:canPickup[MAX_PLAYERS + 1], Array:skins, Array:weapons, Array:market, Handle:sql, Handle:connection, saveType, marketSkins, multipleSkins, defaultSkins,
 	skinChance, skinChanceSVIP, silencerAttached, Float:skinChancePerMember, maxMarketSkins, Float:marketCommision, Float:killReward, Float:killHSReward,
 	Float:bombReward, Float:defuseReward, Float:hostageReward, Float:winReward, Float:botMultiplier, Float:vipMultiplier, Float:svipMultiplier, minPlayers,
-	minPlayerFilter, bool:end, bool:sqlConnected, sqlHost[64], sqlUser[64], sqlPassword[64], sqlDatabase[64], skinsPath[64], force, resetHandle, weaponHud;
+	minPlayerFilter, bool:end, bool:sqlConnected, sqlHost[64], sqlUser[64], sqlPassword[64], sqlDatabase[64], skinsPath[64], force, resetHandle, weaponHud,
+	stTrakChance, Array:stattrakSkins[MAX_PLAYERS + 1], bool:stTrakLoaded[MAX_PLAYERS + 1];   // custom (Gl): StatTrak skinovi
 
 native csgo_get_zeus(id);
 
@@ -133,6 +134,7 @@ public plugin_init()
 	bind_pcvar_num(create_cvar("csgo_min_player_filter", "0"), minPlayerFilter);
 	bind_pcvar_num(create_cvar("csgo_max_market_skins", "5"), maxMarketSkins);
 	bind_pcvar_num(create_cvar("csgo_skin_chance", "20"), skinChance);
+	bind_pcvar_num(create_cvar("csgo_stattrak_chance", "10"), stTrakChance);   // custom (Gl): sansa da skin padne kao StatTrak
 	bind_pcvar_num(create_cvar("csgo_svip_skin_chance", "25"), skinChanceSVIP);
 	bind_pcvar_num(create_cvar("csgo_silencer_attached", "1"), silencerAttached);
 	bind_pcvar_float(create_cvar("csgo_market_commision", "5"), marketCommision);
@@ -351,6 +353,7 @@ public plugin_precache()
 	if (!ArraySize(skins)) set_fail_state("[CS:GO] No skin has been loaded. Check the configuration file csgo_skins.ini!");
 
 	for (new i = 1; i <= MAX_PLAYERS; i++) playerSkins[i] = ArrayCreate(playerSkinsInfo);
+	for (new i = 1; i <= MAX_PLAYERS; i++) stattrakSkins[i] = ArrayCreate(64);   // custom (Gl): ST lista po igracu
 
 	log_amx("CS:GO Mod by O'Zone (v%s).", VERSION);
 	log_amx("Loaded %i skins from %i files.", skinsCount, ArraySize(files) + fileCount);
@@ -430,6 +433,19 @@ public plugin_cfg()
 		hasError = true;
 	}
 
+	// custom (Gl): StatTrak skinovi — koji (oruzje, skin) parovi su ST varijanta
+	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_stattrak_skins` (name VARCHAR(64), steamid VARCHAR(35), weapon VARCHAR(35), skin VARCHAR(64), PRIMARY KEY(name, steamid, weapon, skin));");
+
+	query = SQL_PrepareQuery(connection, queryData);
+
+	if (!SQL_Execute(query)) {
+		SQL_QueryError(query, error, charsmax(error));
+
+		log_to_file("csgo-error.log", "[CS:GO Mod] Init SQL Error (stattrak_skins): %s", error);
+
+		hasError = true;
+	}
+
 	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_data` (name VARCHAR(64), steamid VARCHAR(35), money FLOAT NOT NULL DEFAULT 0, exchange INT NOT NULL DEFAULT 0, menu INT NOT NULL DEFAULT 0, online INT NOT NULL DEFAULT 0, PRIMARY KEY(steamid, name));");
 
 	query = SQL_PrepareQuery(connection, queryData);
@@ -467,6 +483,7 @@ public plugin_natives()
 	register_native("csgo_get_current_skin_name", "_csgo_get_current_skin_name", 1);
 	register_native("csgo_get_min_players", "_csgo_get_min_players", 0);
 	register_native("csgo_give_random_skin", "_csgo_give_random_skin", 1);
+	register_native("csgo_is_skin_stattrak", "_csgo_is_skin_stattrak", 1);   // custom (Gl)
 }
 
 public plugin_end()
@@ -477,6 +494,7 @@ public plugin_end()
 	ArrayDestroy(skins);
 
 	for (new i = 1; i <= MAX_PLAYERS; i++) ArrayDestroy(playerSkins[i]);
+	for (new i = 1; i <= MAX_PLAYERS; i++) ArrayDestroy(stattrakSkins[i]);   // custom (Gl)
 }
 
 public client_disconnected(id)
@@ -502,6 +520,8 @@ public client_putinserver(id)
 	rem_bit(id, force);
 
 	ArrayClear(playerSkins[id]);
+	ArrayClear(stattrakSkins[id]);   // custom (Gl): ST lista se ponovo ucitava
+	stTrakLoaded[id] = false;
 
 	for (new i = SKINS_LOADED; i <= SKINS_BLOCKED; i++) playerData[id][i] = false;
 
@@ -1199,6 +1219,13 @@ public random_weapon_skin_handle(id, menu, item)
 		ArrayGetArray(skins, skinId, skin);
 
 		add_skin(id, skinId, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]);
+
+		// custom (Gl): StatTrak — rara verzija skinova (csgo_stattrak_chance %)
+		if (stTrakChance > 0 && random_num(1, 100) <= stTrakChance) {
+			mark_stattrak_skin(id, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]);
+
+			client_print_color(id, print_chat, "%s Ovaj skin je ^3StatTrak(TM)^1 verzija!", CHAT_PREFIX);
+		}
 
 		for (new player = 1; player <= MAX_PLAYERS; player++) {
 			if (!is_user_connected(player) || is_user_hltv(player) || is_user_bot(player)) continue;
@@ -3523,6 +3550,105 @@ public load_skins_handle(failState, Handle:query, error[], errorNum, playerId[],
 	}
 
 	playerData[id][SKINS_LOADED] = true;
+
+	// custom (Gl): ucitaj listu StatTrak skinova za ovog igraca
+	load_stattrak_skins(id);
+}
+
+load_stattrak_skins(id)
+{
+	new queryData[256], tempId[1];
+
+	tempId[0] = id;
+
+	switch (saveType) {
+		case SAVE_NAME: formatex(queryData, charsmax(queryData), "SELECT weapon, skin FROM `csgo_stattrak_skins` WHERE name = ^"%s^";", playerData[id][SAFE_NAME]);
+		case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "SELECT weapon, skin FROM `csgo_stattrak_skins` WHERE steamid = ^"%s^";", playerData[id][STEAM_ID]);
+	}
+
+	ArrayClear(stattrakSkins[id]);
+	stTrakLoaded[id] = false;
+
+	SQL_ThreadQuery(sql, "load_stattrak_handle", queryData, tempId, sizeof(tempId));
+}
+
+public load_stattrak_handle(failState, Handle:query, error[], errorNum, tempId[], dataSize)
+{
+	new id = tempId[0];
+
+	// custom (Gl): async stize i posle disconnecta — ne upisuj u tud slot
+	if (!is_user_connected(id)) return;
+
+	stTrakLoaded[id] = true;
+
+	if (failState) {
+		log_to_file("csgo-error.log", "[CS:GO] StatTrak list error: %s (%d)", error, errorNum);
+
+		return;
+	}
+
+	new weapon[35], skin[64], key[128];
+
+	while (SQL_MoreResults(query)) {
+		SQL_ReadResult(query, SQL_FieldNameToNum(query, "weapon"), weapon, charsmax(weapon));
+		SQL_ReadResult(query, SQL_FieldNameToNum(query, "skin"), skin, charsmax(skin));
+
+		formatex(key, charsmax(key), "%s|%s", weapon, skin);
+		ArrayPushString(stattrakSkins[id], key);
+
+		SQL_NextRow(query);
+	}
+}
+
+mark_stattrak_skin(id, weapon[], skin[])
+{
+	if (!is_user_connected(id)) return;
+
+	new queryData[256], skinSafeName[64], weaponShort[35];
+
+	mysql_escape_string(skin, skinSafeName, charsmax(skinSafeName));
+	copy(weaponShort, charsmax(weaponShort), weapon);
+
+	formatex(queryData, charsmax(queryData), "INSERT INTO `csgo_stattrak_skins` (`name`, `steamid`, `weapon`, `skin`) VALUES (^"%s^", ^"%s^", '%s', '%s');", playerData[id][SAFE_NAME], playerData[id][STEAM_ID], weaponShort, skinSafeName);
+
+	SQL_ThreadQuery(sql, "ignore_handle", queryData);
+
+	new key[128];
+
+	formatex(key, charsmax(key), "%s|%s", weaponShort, skinSafeName);
+	ArrayPushString(stattrakSkins[id], key);
+}
+
+bool:is_stattrak_key(id, weapon[], skin[])
+{
+	new key[128];
+
+	formatex(key, charsmax(key), "%s|%s", weapon, skin);
+
+	for (new i = 0; i < ArraySize(stattrakSkins[id]); i++) {
+		new existing[128];
+
+		ArrayGetString(stattrakSkins[id], i, existing, charsmax(existing));
+
+		if (equal(key, existing)) return true;
+	}
+
+	return false;
+}
+
+public _csgo_is_skin_stattrak(id)
+{
+	if (!is_user_connected(id) || !stTrakLoaded[id] || !playerData[id][SKINS_LOADED]) return 0;
+
+	new skinId = playerData[id][ACTIVE][playerData[id][TEMP][WEAPON]];
+
+	if (skinId <= NONE) return 0;
+
+	static skin[skinsInfo];
+
+	ArrayGetArray(skins, skinId, skin);
+
+	return is_stattrak_key(id, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]) ? 1 : 0;
 }
 
 public ignore_handle(failState, Handle:query, error[], errorNum, data[], dataSize)

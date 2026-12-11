@@ -17,6 +17,9 @@ public plugin_init()
 	register_clcmd("EURO_AMOUNT", "transfer_handle");
 }
 
+public client_disconnected(id)
+	transferPlayer[id] = 0;
+
 public transfer_menu(id)
 {
 	if (!csgo_check_account(id)) return PLUGIN_HANDLED;
@@ -98,7 +101,10 @@ public transfer_handle(id)
 {
 	if (!is_user_connected(id) || !csgo_check_account(id)) return PLUGIN_HANDLED;
 
-	if (!is_user_connected(transferPlayer[id])) {
+	// Custom (Gl): ne dozvoli stale/self target (meni vec bloика self, ovo je zastita)
+	if (!is_user_connected(transferPlayer[id]) || transferPlayer[id] == id) {
+		transferPlayer[id] = 0;
+
 		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_TRANSFER_NO_PLAYER");
 
 		return PLUGIN_HANDLED;

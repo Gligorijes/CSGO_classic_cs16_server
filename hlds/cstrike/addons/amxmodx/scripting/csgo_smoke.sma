@@ -1,5 +1,6 @@
 #include <amxmodx>
 #include <fakemeta>
+#include <engine>
 #include <hamsandwich>
 #include <csgomod>
 
@@ -26,8 +27,29 @@ public plugin_init()
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 
 	register_forward(FM_SetModel, "set_model", 0);
+	register_logevent("event_round_end", 2, "1=Round_End");
 
 	RegisterHam(Ham_Think, "grenade", "think_grenade", 0);
+}
+
+public event_round_end()
+{
+	new ent = find_ent_by_class(0, "grenade"), entList[32], entCount;
+
+	while (ent > 0 && entCount < sizeof entList) {
+		if (pev_valid(ent) && pev(ent, pev_iuser3) == SMOKE_ID) entList[entCount++] = ent;
+
+		ent = find_ent_by_class(ent, "grenade");
+	}
+
+	for (new i = 0; i < entCount; i++) {
+		if (pev_valid(entList[i])) {
+			set_pev(entList[i], pev_iuser4, 0);
+			remove_entity(entList[i]);
+		}
+	}
+
+	return PLUGIN_CONTINUE;
 }
 
 public plugin_precache()
@@ -87,6 +109,8 @@ public set_model(ent, model[])
 
 public think_grenade(ent)
 {
+	if (!pev_valid(ent)) return HAM_IGNORED;
+
 	if (pev(ent, pev_iuser3) == SMOKE_ID) {
 		static Float:damageTime, Float:gameTime;
 
