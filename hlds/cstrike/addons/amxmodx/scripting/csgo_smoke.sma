@@ -130,7 +130,7 @@ public think_grenade(ent)
 			return HAM_IGNORED;
 		}
 
-		static Float:origin[3], Float:newOrigin[3], Float:fraction;
+		new Float:origin[3], Float:newOrigin[3], Float:fraction;
 
 		pev(ent, pev_origin, origin);
 
@@ -143,7 +143,7 @@ public think_grenade(ent)
 		if (fraction != 1.0) get_tr2(0, TR_pHit, origin);
 		else origin = newOrigin;
 
-		static counter, Float:distance;
+		new counter, Float:distance;
 
 		for (counter = 0; counter < SMOKE_PUFFS_PER_THINK; counter++) {
 			newOrigin[0] = random_float((random(2) ? -50.0 : -80.0), 0.0);

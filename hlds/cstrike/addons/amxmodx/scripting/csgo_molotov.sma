@@ -406,7 +406,9 @@ stock radius_damage2(attacker, team, Float:origin[3], Float:damage, Float:range)
 	new Float:tickTime = get_gametime(), Float:tempOrigin[3], Float:distance, Float:tempDamange;
 
 	for (new i = 1; i <= MAX_PLAYERS; i++) {
-		if (!is_user_alive(i) || (attacker != i && team == get_user_team(i))) continue;
+		// Custom (Gl): koristi TRENUTNI tim napadača (igrac je možda promenio
+		// tim od bacanja) — store-ovani `team` je zastareo.
+		if (!is_user_alive(i) || (attacker != i && get_user_team(attacker) == get_user_team(i))) continue;
 
 		pev(i, pev_origin, tempOrigin);
 

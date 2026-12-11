@@ -1,12 +1,12 @@
-// CS:GO Inventory — GDD inventory module.
+// CS:GO Inventory - GDD inventory module.
 //
 // Reads the player's owned skins straight from the csgo_core-owned `csgo_skins`
 // table (read-only, no table management here) and presents them through:
-//   - say /inv        — two page menu: weapon filter -> skins of that weapon
-//                       (with count and StatTrak marker), selecting a skin equips it
+//   - say /inv        - two page menu: weapon filter -> skins of that weapon
+//                       (with count and StatTrak marker). Selecting a skin equips it
 //                       by writing the ACTIVE row exactly like csgo_core's set_skin.
-//   - say /invweb     — regenerates inv_<steamid>.html in the amxmodx configs dir
-//                       (all owned skins grouped by weapon, coloured by rarity read
+//   - say /invweb     - regenerates inv_<steamid>.html in the amxmodx configs dir
+//                       (all owned skins grouped by weapon, colored by rarity read
 //                       from csgo_skins.ini) and shows it as the MOTD.
 //
 // Stale inventory pages are deleted on map change (older than 24h) and on disconnect.
@@ -28,9 +28,7 @@
 #define FILE_MAX_AGE	86400
 
 // Rarity ids used by csgo_skins.ini (same layout as the skinRarity enum in csgo_core.sma)
-#define RARITY_COMMON			1
 #define RARITY_UNCOMMON		2
-#define RARITY_RARE			3
 #define RARITY_MYTHICAL		4
 #define RARITY_LEGENDARY		5
 #define RARITY_ANCIENT		6
@@ -55,11 +53,11 @@ new const weaponShorts[][] = { "AK47", "M4A1", "M4A4", "AWP", "DEAGLE", "USP", "
 new const weaponDisplays[][] = { "AK-47", "M4A1", "M4A4", "AWP", "Desert Eagle", "USP-S", "Glock-18", "Galil SAR", "Famas", "P90", "MP5-Navy",
 	"UMP-45", "MAC-10", "TMP", "Scout", "AUG", "SG 552", "P228", "Five-SeveN", "Dual Berettas", "M3 Super 90", "XM1014", "M249", "SG 550", "G3SG1", "Knife" };
 
-// Rarity colors for the MOTD page (index = rarity - 1)
+// Rarity colors and names for the MOTD page (index = rarity - 1)
 new const rarityColors[][] = { "#b0c3d9", "#5e98d9", "#4b69ff", "#8847ff", "#d32ce6", "#eb4b4b", "#ffd700", "#ffae39" };
 new const rarityNames[][] = { "Common", "Uncommon", "Rare", "Mythical", "Legendary", "Ancient", "Exceedingly Rare", "Immortal" };
 
-// One owned skin row of the csgo_skins table (ACTIVE suffix already stripped)
+// One owned skin row of the csgo_skins table (the ACTIVE suffix is already stripped)
 enum _:invSkinInfo { IS_NAME[64], IS_WEAPON[32], IS_COUNT, bool:IS_ACTIVE };
 
 // One skin row of csgo_skins.ini: "Skin Name" "Model Path" "Submodel Index" "Price" "Rarity"
@@ -160,7 +158,6 @@ public client_disconnected(id)
 	if (file_exists(filePath)) delete_file(filePath);
 }
 
-// Sides the inventory as a plain list (menu) or as an MOTD web page
 public inv_menu(id)
 {
 	if (!is_user_connected(id) || !csgo_check_account(id)) return PLUGIN_HANDLED;
@@ -195,18 +192,18 @@ public inv_web_menu(id)
 	return PLUGIN_HANDLED;
 }
 
-// Builds the skin -> weapon/rarity map from csgo_skins.ini (configs dir)
+// Builds the skin -> weapon/rarity map from csgo_skins.ini (amxmodx configs dir)
 stock load_skins_config()
 {
 	skinConfigs = ArrayCreate(skinConfigInfo);
 
-	new file[128], lineData[256], section[64], tempValue[5][128], bool:error;
+	new file[128], lineData[256], tempValue[5][128], bool:error;
 
 	get_localinfo("amxx_configsdir", file, charsmax(file));
 	formatex(file, charsmax(file), "%s/csgo_skins.ini", file);
 
 	if (!file_exists(file)) {
-		log_to_file("csgo-error.log", "[CS:GO] No skins configuration file csgo_skins.ini! The inventory MOTD will not have rarity colors.");
+		log_to_file("csgo-error.log", "[CS:GO] No skins configuration file csgo_skins.ini! The inventory MOTD will have no rarity colors.");
 
 		return;
 	}
@@ -227,7 +224,7 @@ stock load_skins_config()
 		if (lineData[0] == ';' || lineData[0] == '^0' || lineData[0] == '/' || lineData[0] == EOS) continue;
 
 		if (lineData[0] == '[') {
-			// [WEAPON - Price of drawing] — the weapon short name is what the csgo_skins table stores
+			// [WEAPON - Price of drawing] - the weapon short name is what the csgo_skins table stores
 			replace_all(lineData, charsmax(lineData), "[", "");
 			replace_all(lineData, charsmax(lineData), "]", "");
 
@@ -269,10 +266,12 @@ stock load_skins_config()
 
 	fclose(fileOpen);
 
-	log_amx("Loaded %i skins (with rarity) for the inventory.", ArraySize(skinConfigs));
+	if (error) log_to_file("csgo-error.log", "[CS:GO] Some skin models from csgo_skins.ini were not found!");
+
+	log_amx("Loaded %i skins with rarity data for the inventory.", ArraySize(skinConfigs));
 }
 
-// SQL — loads every owned skin of the player (async, read-only on the csgo_core table)
+// SQL - loads every owned skin of the player (async, read-only on the csgo_core table)
 stock load_inventory(id, state)
 {
 	if (!is_user_connected(id)) return;
@@ -311,11 +310,11 @@ public inv_skins_handle(failState, Handle:query, error[], errorNum, data[], data
 
 	ArrayClear(playerInventory[id]);
 
-	// ACTIVE rows (weapon = "<weapon> ACTIVE") mark the currently equipped skin
+	// The equipped skin is stored as an extra row whose weapon has the ACTIVE suffix
 	new Array:activeKeys = ArrayCreate(128);
 
-	new weaponField = SQL_FieldNameToNum(query, "weapon"), skinField = SQL_FieldNameToNum(query, "skin"), countField = SQL_FieldNameToNum(query, "count"),
-		weapon[35], skinName[64], key[128], count;
+	new weaponField = SQL_FieldNameToNum(query, "weapon"), skinField = SQL_FieldNameToNum(query, "skin"), countField = SQL_FieldNameToNum(query, "count");
+	new weapon[35], skinName[64], key[128], count;
 
 	while (SQL_MoreResults(query)) {
 		SQL_ReadResult(query, weaponField, weapon, charsmax(weapon));
@@ -375,7 +374,7 @@ public inv_skins_handle(failState, Handle:query, error[], errorNum, data[], data
 	}
 }
 
-// SQL — loads the StatTrak skins: per weapon for the menu, everything for the web page
+// SQL - loads the StatTrak skins: per weapon for the menu, everything for the web page
 stock load_stattrak(id, type)
 {
 	if (!is_user_connected(id)) return;
@@ -427,11 +426,8 @@ public inv_stattrak_handle(failState, Handle:query, error[], errorNum, data[], d
 	while (SQL_MoreResults(query)) {
 		SQL_ReadResult(query, SQL_FieldNameToNum(query, "skin"), skinName, charsmax(skinName));
 
-		if (queryType == ST_MENU) {
-			formatex(weapon, charsmax(weapon), playerMenuWeapon[id]);
-		} else {
-			SQL_ReadResult(query, SQL_FieldNameToNum(query, "weapon"), weapon, charsmax(weapon));
-		}
+		if (queryType == ST_MENU) copy(weapon, charsmax(weapon), playerMenuWeapon[id]);
+		else SQL_ReadResult(query, SQL_FieldNameToNum(query, "weapon"), weapon, charsmax(weapon));
 
 		formatex(key, charsmax(key), "%s%c%s", weapon, KEY_SEPARATOR, skinName);
 
@@ -586,7 +582,11 @@ public inv_skins_menu_handle(id, menu, item)
 
 	strtok2(key, weapon, charsmax(weapon), skinName, charsmax(skinName), KEY_SEPARATOR);
 
-	if (!equip_skin(id, weapon, skinName)) return PLUGIN_HANDLED;
+	if (!equip_skin(id, weapon, skinName)) {
+		client_print_color(id, id, "%s Could not equip that skin. Try again later.", CHAT_PREFIX);
+
+		return PLUGIN_HANDLED;
+	}
 
 	client_print_color(id, id, "%s Equipped ^3%s^1 (%s).", CHAT_PREFIX, skinName, weapon);
 
@@ -639,10 +639,11 @@ stock bool:equip_skin(id, weapon[], skin[])
 	return true;
 }
 
-// MOTD page: every owned skin grouped by weapon, colored by rarity from csgo_skins.ini
+// MOTD page: every owned skin grouped by weapon, coloured by rarity from csgo_skins.ini
 public write_web_page(id)
 {
-	new configsDir[64], filePath[128], playerName[32], steamId[35], fileName[35], escapedName[384], escapedPlayer[192], line[1024], displayName[32], key[128], color[8];
+	new configsDir[64], filePath[128], playerName[32], steamId[35], fileName[35], escapedName[384], escapedPlayer[192], line[1024], displayName[32], key[128],
+		color[8], rarityName[24], rarity;
 
 	get_user_name(id, playerName, charsmax(playerName));
 	get_user_authid(id, steamId, charsmax(steamId));
@@ -714,11 +715,20 @@ public write_web_page(id)
 				if (!equal(entry[IS_WEAPON], other[IS_WEAPON])) continue;
 
 				escape_html(other[IS_NAME], escapedName, charsmax(escapedName));
-				skin_rarity(other[IS_WEAPON], other[IS_NAME], color);
+
+				rarity = get_skin_rarity(other[IS_WEAPON], other[IS_NAME]);
+
+				if (rarity < 1) {
+					copy(color, charsmax(color), "#c7d5e0");
+					copy(rarityName, charsmax(rarityName), "Unknown");
+				} else {
+					copy(color, charsmax(color), rarityColors[rarity - 1]);
+					copy(rarityName, charsmax(rarityName), rarityNames[rarity - 1]);
+				}
 
 				formatex(key, charsmax(key), "%s%c%s", other[IS_WEAPON], KEY_SEPARATOR, other[IS_NAME]);
 
-				formatex(line, charsmax(line), "<tr>^n<td nowrap style=^"color:%s^" title=^"%s^">%s</td>^n<td class=count>x%i</td>^n", color, get_rarity_name(other[IS_WEAPON], other[IS_NAME]), escapedName, other[IS_COUNT]);
+				formatex(line, charsmax(line), "<tr>^n<td nowrap style=^"color:%s^" title=^"%s^">%s</td>^n<td class=count>x%i</td>^n", color, rarityName, escapedName, other[IS_COUNT]);
 
 				if (array_has_key(playerStattrak[id], key)) formatex(line, charsmax(line), "%s<td class=stattrak>StatTrak</td>^n", line);
 
@@ -740,7 +750,7 @@ public write_web_page(id)
 
 	show_motd(id, filePath, "Inventory");
 
-	log_to_file("csgo-inventory.log", "Generated inventory MOTD for player %s (%s).", playerName, steamId);
+	log_to_file("csgo-inventory.log", "Generated the inventory MOTD for player %s (%s).", playerName, steamId);
 }
 
 // Removes inv_*.html files older than 24h from the amxmodx configs dir (map change)
@@ -812,61 +822,25 @@ stock get_weapon_display_name(weapon[], output[], len)
 	copy(output, len, weapon);
 }
 
-// Looks the skin up in the csgo_skins.ini map built at startup
-stock get_skin_config(const weapon[], const skin[], config[skinConfigInfo])
-{
-	for (new i = 0; i < ArraySize(skinConfigs); i++) {
-		copy(config, 0, "");  // placeholder, never executed
-		ArrayGetArray(skinConfigs, i, config);
-
-		if (equali(weapon, config[SC_WEAPON]) && equali(skin, config[SC_NAME])) return 1;
-	}
-
-	return 0;
-}
-
-stock skin_rarity(const weapon[], const skin[], color[8])
-{
-	new config[skinConfigInfo];
-
-	if (get_skin_config(weapon, skin, config)) {
-		new rarity = config[SC_RARITY];
-
-		if (rarity < 1) rarity = 1;
-		if (rarity > MAX_RARITY) rarity = MAX_RARITY;
-
-		copy(color, 8, rarityColors[rarity - 1]);
-
-		return rarity;
-	}
-
-	copy(color, 8, "#c7d5e0");
-
-	return 0;
-}
-
-stock get_rarity_name(const weapon[], const skin[])
+// Rarity of a skin from the csgo_skins.ini map built at startup, 0 when unknown
+stock get_skin_rarity(const weapon[], const skin[])
 {
 	new config[skinConfigInfo];
 
 	if (!get_skin_config(weapon, skin, config)) return 0;
 
-	new rarity = config[SC_RARITY];
+	if (config[SC_RARITY] < 1) return 1;
+	if (config[SC_RARITY] > MAX_RARITY) return MAX_RARITY;
 
-	if (rarity < 1) rarity = 1;
-	if (rarity > MAX_RARITY) rarity = MAX_RARITY;
-
-	return rarity - 1;
+	return config[SC_RARITY];
 }
 
-stock get_skin_count(id, weapon[], skin[])
+stock get_skin_config(const weapon[], const skin[], config[skinConfigInfo])
 {
-	for (new i = 0; i < ArraySize(playerInventory[id]); i++) {
-		static entry[invSkinInfo];
+	for (new i = 0; i < ArraySize(skinConfigs); i++) {
+		ArrayGetArray(skinConfigs, i, config);
 
-		ArrayGetArray(playerInventory[id], i, entry);
-
-		if (equal(entry[IS_WEAPON], weapon) && equal(entry[IS_NAME], skin)) return entry[IS_COUNT];
+		if (equali(weapon, config[SC_WEAPON]) && equali(skin, config[SC_NAME])) return 1;
 	}
 
 	return 0;
@@ -889,10 +863,10 @@ stock escape_html(const source[], dest[], len)
 {
 	copy(dest, len, source);
 
-	replace_all(dest, len, "&", "&");
-	replace_all(dest, len, "<", "<");
-	replace_all(dest, len, ">", ">");
-	replace_all(dest, len, "^"", """);
+	replace_all(dest, len, "&", "&#38;");
+	replace_all(dest, len, "<", "&#60;");
+	replace_all(dest, len, ">", "&#62;");
+	replace_all(dest, len, "^"", "&#34;");
 }
 
 // Steam ids contain characters that are invalid in file names (":" and friends)

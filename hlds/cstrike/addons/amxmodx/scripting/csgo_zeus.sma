@@ -188,7 +188,12 @@ public event_game_restart()
 	restarted = true;
 
 public event_round_start()
+{
+	// Custom (Gl): zeus bit se resetuje na svakoj rundi — inace igrac koji
+	// je kupio zeus u prethodnoj rundi dobija besplatan zeus svake runde.
+	for (new i = 1; i <= MAX_PLAYERS; i++) rem_bit(i, zeus);
 	gameTime = get_gametime();
+}
 
 public event_new_round()
 {
@@ -249,8 +254,27 @@ public weapon_primary_attack(weapon)
 	FVecIVec(origin, end);
 	FVecIVec(vector, targetOrigin);
 
-	if (is_user_connected(target) && distance <= ZEUS_DISTANCE) {
+	if (is_user_alive(target) && distance <= ZEUS_DISTANCE) {
 		get_user_origin(target, targetOrigin, 0);
+
+		// Custom (Gl): bez provere zida je zeus pogadjao kroz zidove/vrata
+		// (get_user_aiming je čista geometrija, bez trace-a).
+		static Float:targetOriginF[3];
+
+		IVecFVec(targetOrigin, targetOriginF);
+
+		engfunc(EngFunc_TraceLine, origin, targetOriginF, IGNORE_MONSTERS, id, 0);
+
+		static Float:fraction;
+
+		get_tr2(0, TR_flFraction, fraction);
+
+		if (fraction < 1.0) {
+			// zid između — prazan hit
+			emit_sound(id, CHAN_WEAPON, sounds[Shoot], VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+
+			return PLUGIN_CONTINUE;
+		}
 
 		if (get_user_team(id) != get_user_team(target)) {
 			ExecuteHam(Ham_TakeDamage, target, 0, id, 999.0, DMG_SHOCK);

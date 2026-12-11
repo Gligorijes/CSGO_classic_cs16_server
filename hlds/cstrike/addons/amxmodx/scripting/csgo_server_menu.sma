@@ -52,7 +52,12 @@ public plugin_cfg()
 }
 
 public client_putinserver(id)
+{
+	// Custom (Gl): bind samo pravim igracima (bot/HLTV ne trebaju)
+	if (is_user_bot(id) || is_user_hltv(id)) return;
+
 	cmd_execute(id, "bind v menu");
+}
 
 public server_menu(id)
 {
