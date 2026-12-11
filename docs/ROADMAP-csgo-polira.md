@@ -21,7 +21,7 @@ Stanje prije početka (catch-up):
 |---|---|
 | 0 Build pipeline | ✅ **GOTOVO** — amxxpc 1.10.0.5490, `compile_all.bat`, **47/47 kompajlirano**, boot + RCON test |
 | A Hitreg | 🔄 **U TOKU** — A1 bench ✅, A2/A3 audit ✅, A4 ReHLDS cvars ✅, A5 motd ✅; A6 finalno merenje ⏳ |
-| B Spray | 🔄 **v1 GOTOV** (13 oruzja, ceka user test i tuning) |
+| B Spray | 🔄 **v2 GOTOV** — config patterni + trainer + range vizualizacija; čeka user test i tuning |
 | 1 Zvuk | ⏳ nije početo |
 | 2 HUD | ⏳ nije početo |
 | 3 Crosshair | ⏳ nije početo |
