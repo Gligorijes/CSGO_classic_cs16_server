@@ -19,7 +19,20 @@ Stanje prije početka (catch-up):
 
 | Faza | Status |
 |---|---|
-| 0 Build pipeline | ✅ **GOTOVO** — amxxpc 1.10.0.5490, `compile_all.bat`, **45/45 kompajlirano**, boot test |
+| 0 Build pipeline | ✅ **GOTOVO** — amxxpc 1.10.0.5490, `compile_all.bat`, **47/47 kompajlirano**, boot + RCON test |
+| A Hitreg | 🔄 **U TOKU** — A1 bench ⰜA2/A3 audit ✅, A4 ReHLDS cvars ✅, A5 motd ✅; A6 finalno merenje ⏳ |
+| B Spray | 🔄 **v1 GOTOV** (13 oruzja, ceka user test i tuning) |
+| 1 Zvuk | ⏳ nije početo |
+| 2 HUD | ⏳ nije početo |
+| 3 Crosshair | ⏳ nije početo |
+| 4 Match | ⏳ nije početo |
+| 5 Postavke | ⏳ nije početo |
+
+### Ključni nalaz FAZE A (izmereno)
+- **Plugin kôd NE degradira tick** (A/B: aktivni vs pauzirani = isti jitter)
+- ~97ms periodični stallovi (~45s) postoje i na **praznom serveru** →
+  engine/OS nivo; mitigation: HIGH prioritet ✅ + test na dedikovanoj kutiji ⏳
+- `sv_force_ent_intersection 1` + `sv_usercmd_custom_random_seed 1` uključeni (ReHLDS)
 
 ---
 
