@@ -1,0 +1,256 @@
+#include <amxmodx>
+#include <fakemeta>
+#include <cstrike>
+#include <csx>
+#include <hamsandwich>
+#include <nvault>
+
+#define PLUGIN "CS:GO Sounds"
+#define VERSION "1.0"
+#define AUTHOR "Gligorije (custom)"
+
+// ---- Kategorije (bitovi u nvault po igracu) ----
+enum { CAT_HIT = 0, CAT_HS, CAT_KILL, CAT_MAX }
+
+new const g_szCatNames[CAT_MAX][] = { "Hitmarker", "Headshot ding", "Kill confirm" };
+
+// ---- Postojeci CS asseti (nije potreban FastDL za v1) ----
+#define SOUND_HIT    "weapons/headshot2.wav"     // tih tick
+#define SOUND_HS     "weapons/headshot2.wav"     // svjezi tick (drugaciji pitch)
+#define SOUND_KILL   "player/headshot2.wav"      // nizi kill ding
+
+// CS hitgroup (nije u amx include-ima)
+#define HITGROUP_HEAD 1
+
+// ---- Cvars (server-side master prekidaci) ----
+new g_pEnabled;
+new g_pHit;
+new g_pHs;
+new g_pKill;
+new g_pVolume;
+
+// ---- Per-igraca stanje ----
+new bool:g_catOn[33][CAT_MAX];
+new Float:g_lastSound[33];
+new g_vault;
+new g_iMenuSounds;
+
+public plugin_init()
+{
+    register_plugin(PLUGIN, VERSION, AUTHOR);
+
+    g_pEnabled = register_cvar("csgo_sounds_enabled", "1");
+    g_pHit      = register_cvar("csgo_sounds_hit", "1");
+    g_pHs       = register_cvar("csgo_sounds_hs", "1");
+    g_pKill     = register_cvar("csgo_sounds_kill", "1");
+    g_pVolume   = register_cvar("csgo_sounds_volume", "0.7");
+
+    register_clcmd("say /zvukovi", "CmdSoundsMenu", 0, "- ukljuci/iskljuci zvukove");
+    register_clcmd("say_team /zvukovi", "CmdSoundsMenu");
+
+    // TraceAttack daje hitgroup (headshot tick bez cekanja na kill)
+    RegisterHam(Ham_TraceAttack, "player", "FwdTraceAttack", 1);
+
+    // DeathMsg — kill confirm + headshot kill (engine vec svira svoj hs zvuk)
+    register_event("DeathMsg", "EvDeathMsg", "ae", "2>0");
+
+    g_vault = nvault_open("csgo_sounds");
+
+    BuildMenu();
+
+    server_print("[CS:GO Sounds] v%s inicijalizovan", VERSION);
+}
+
+BuildMenu()
+{
+    g_iMenuSounds = menu_create("CS:GO Zvukovi", "MenuSoundsHandler");
+
+    // Master toggle kao prva stavka, pa kategorije
+    new szBuffer[64], num[4];
+
+    menu_additem(g_iMenuSounds, "\wSvi zvukovi \y(MASTER)", "0");
+
+    for (new i = 0; i < CAT_MAX; i++)
+    {
+        formatex(szBuffer, charsmax(szBuffer), "\w%s \y[ON/OFF]", g_szCatNames[i]);
+        num_to_str(i + 1, num, charsmax(num));
+        menu_additem(g_iMenuSounds, szBuffer, num);
+    }
+
+    menu_setprop(g_iMenuSounds, MPROP_EXIT, MEXIT_ALL);
+}
+
+public client_putinserver(id)
+{
+    for (new i = 0; i < CAT_MAX; i++)
+        g_catOn[id][i] = true;
+
+    g_lastSound[id] = 0.0;
+
+    // Ucitaj sacuvane postavke (maska kategorija kao string)
+    new key[32];
+    fmtKey(id, key, charsmax(key), "k");
+
+    new value[8];
+
+    if (nvault_get(g_vault, key, value, charsmax(value)))
+    {
+        new flags = str_to_num(value);
+
+        for (new i = 0; i < CAT_MAX; i++)
+            g_catOn[id][i] = bool:(flags & (1 << i));
+    }
+}
+
+public client_disconnected(id)
+{
+    for (new i = 0; i < CAT_MAX; i++)
+        g_catOn[id][i] = true;
+}
+
+// ---------- Hook: svaki pogodak prvog metka ----------
+public FwdTraceAttack(victim, attacker, Float:damage, Float:direction[3], tracehandle, damagebits)
+{
+    if (!get_pcvar_num(g_pEnabled) || !get_pcvar_num(g_pHit) || !is_user_connected(attacker))
+        return HAM_IGNORED;
+
+    // spam throttle: ne cujemo zvuk na svaki nadošli odmah (min 0.04s)
+    new Float:now = get_gametime();
+
+    if (now - g_lastSound[attacker] < 0.04)
+        return HAM_IGNORED;
+
+    g_lastSound[attacker] = now;
+
+    if (damage <= 0.0)
+        return HAM_IGNORED;
+
+    // headshot hit → drugaciji tick; kill posle ide preko DeathMsg
+    new hitgroup = get_tr2(tracehandle, TR_iHitgroup);
+
+    if (hitgroup == HITGROUP_HEAD)
+    {
+        if (get_pcvar_num(g_pHs) && g_catOn[attacker][CAT_HS])
+            PlaySound(attacker, SOUND_HS, 130);
+    }
+    else
+    {
+        if (g_catOn[attacker][CAT_HIT])
+            PlaySound(attacker, SOUND_HIT, 110);
+    }
+
+    return HAM_IGNORED;
+}
+
+public EvDeathMsg()
+{
+    if (!get_pcvar_num(g_pEnabled))
+        return PLUGIN_CONTINUE;
+
+    // arg1 = killer index (ue: auto-konverzija), arg2 = victim index, arg3 = headshot flag
+    new killer = read_data(1);
+    new victim = read_data(2);
+
+    if (!killer || killer == victim || !is_user_connected(killer))
+        return PLUGIN_CONTINUE;
+
+    if (get_pcvar_num(g_pKill) && g_catOn[killer][CAT_KILL])
+        PlaySound(killer, SOUND_KILL, 95);
+
+    // Headshot kill: engine vec svira svoj headshot zvuk — naseg ne dodajemo
+
+    return PLUGIN_CONTINUE;
+}
+
+// ---------- Pomocne ----------
+PlaySound(id, const sound[], pitch)
+{
+    emit_sound(id, CHAN_ITEM, sound, get_pcvar_float(g_pVolume), ATTN_NONE, 0, pitch);
+}
+
+fmtKey(id, buffer[], len, const suffix[])
+{
+    static szAuth[35];
+
+    get_user_authid(id, szAuth, charsmax(szAuth));
+
+    if (!szAuth[0])
+        formatex(buffer, len, "%d_%s", get_user_userid(id), suffix);
+    else
+        formatex(buffer, len, "%s_%s", szAuth, suffix);
+}
+
+SaveSounds(id)
+{
+    new flags = 0, key[32];
+
+    for (new i = 0; i < CAT_MAX; i++)
+        if (g_catOn[id][i])
+            flags |= (1 << i);
+
+    new value[8];
+    num_to_str(flags, value, charsmax(value));
+
+    fmtKey(id, key, charsmax(key), "k");
+
+    nvault_set(g_vault, key, value);
+}
+
+// ---------- Meni ----------
+public CmdSoundsMenu(id)
+{
+    if (!is_user_connected(id))
+        return PLUGIN_HANDLED;
+
+    menu_display(id, g_iMenuSounds);
+
+    return PLUGIN_HANDLED;
+}
+
+public MenuSoundsHandler(id, menu, item)
+{
+    if (item == MENU_EXIT)
+    {
+        menu_destroy(menu);
+        return PLUGIN_HANDLED;
+    }
+
+    new data[8], name[64], access, callback;
+    menu_item_getinfo(menu, item, access, data, charsmax(data), name, charsmax(name), callback);
+
+    menu_destroy(menu);
+
+    new choice = str_to_num(data);
+
+    if (choice == 0)
+    {
+        // master — ako je sve on/off
+        new allOn = true;
+
+        for (new i = 0; i < CAT_MAX; i++)
+            if (!g_catOn[id][i])
+                allOn = false;
+
+        for (new i = 0; i < CAT_MAX; i++)
+            g_catOn[id][i] = bool:allOn;
+
+        if (allOn)
+            client_print_color(id, print_chat, "^4[CS:GO]^1 Zvukovi: ^3svi ON");
+        else
+            client_print_color(id, print_chat, "^4[CS:GO]^1 Zvukovi: ^3svi OFF");
+    }
+    else
+    {
+        new cat = choice - 1;
+
+        g_catOn[id][cat] = !g_catOn[id][cat];
+
+        client_print_color(id, print_chat, "^4[CS:GO]^1 %s: %s",
+            g_szCatNames[cat], g_catOn[id][cat] ? "^3ON^1" : "^3OFF");
+    }
+
+    SaveSounds(id);
+    BuildMenu();
+
+    return PLUGIN_HANDLED;
+}
