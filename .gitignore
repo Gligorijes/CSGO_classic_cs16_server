@@ -40,3 +40,7 @@ hlds/cstrike/addons/yapb/data/train/*.prc
 
 # AMXX nVault runtime state
 hlds/cstrike/addons/amxmodx/data/vault/
+
+# Agent/dev debris
+hlds/cstrike/addons/amxmodx/scripting/test_*.sma
+hlds/cstrike/addons/amxmodx/scripting/zz_*.sma
