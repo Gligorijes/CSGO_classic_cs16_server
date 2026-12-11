@@ -11,6 +11,16 @@
 new const persistent[][] = { "armoury_entity" };
 new const spawnable[][] = { "weaponbox", "item_thighpack" };
 
+// custom (Gl): kes shootable entiteta — FM_TraceLine je vruci forward; pre nego
+// sto pozove engine FindEntityInSphere/TraceModel, proveri se blizina float
+// matematikom po osvezenom kesu (2.5 Hz). Traceline se NE menja, samo se
+// preskace kada nista shootable nije blizu krajnje tacke metka.
+#define SHOOTABLE_CACHE 160
+#define SHOOTABLE_MARGIN 28.0
+
+new Float:g_shootableCache[SHOOTABLE_CACHE][3];
+new g_shootableCount;
+
 public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
@@ -32,6 +42,46 @@ public plugin_init()
 		RegisterHam(Ham_TakeDamage, spawnable[i], "damage_item");
 		RegisterHam(Ham_TraceAttack, spawnable[i], "shoot_item");
 	}
+
+	RefreshShootableCache();
+	set_task(0.4, "TaskRefreshShootableCache", .flags = "b");
+}
+
+public TaskRefreshShootableCache()
+{
+	RefreshShootableCache();
+}
+
+RefreshShootableCache()
+{
+	g_shootableCount = 0;
+
+	for (new i = 0; i < sizeof persistent; i++) {
+		new entity = 0;
+
+		while ((entity = engfunc(EngFunc_FindEntityByString, entity, "classname", persistent[i])) && g_shootableCount < SHOOTABLE_CACHE) {
+			pev(entity, pev_origin, g_shootableCache[g_shootableCount++]);
+		}
+	}
+
+	for (new i = 0; i < sizeof spawnable; i++) {
+		new entity = 0;
+
+		while ((entity = engfunc(EngFunc_FindEntityByString, entity, "classname", spawnable[i])) && g_shootableCount < SHOOTABLE_CACHE) {
+			pev(entity, pev_origin, g_shootableCache[g_shootableCount++]);
+		}
+	}
+}
+
+bool:ShootableNear(const Float:endPoint[3])
+{
+	for (new i = 0; i < g_shootableCount; i++) {
+		if (get_distance_f(endPoint, g_shootableCache[i]) <= SHOOTABLE_MARGIN) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 public restart()
@@ -174,6 +224,10 @@ public forward_traceline(Float:start[3], Float:end[3], conditions, id, trace)
 	static Float:endPoint[3];
 
 	get_tr2(trace, TR_vecEndPos, endPoint);
+
+	// custom (Gl): prefilter — ako nijedan shootable entitet nije blizu
+	// krajnje tacke, preskoci engine FindEntityInSphere/TraceModel ciklus
+	if (!ShootableNear(endPoint)) return FMRES_IGNORED;
 
 	new entity = 0, traceLine = 0;
 

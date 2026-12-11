@@ -207,7 +207,7 @@ enum _:winners { THIRD, SECOND, FIRST };
 
 new playerData[MAX_PLAYERS + 1][playerInfo], sprites[MAX_RANKS + 1], Handle:sql, bool:sqlConnected, bool:mapChange,
 	bool:block, loaded, hudLoaded, visit, hud, aimHUD, defaultInfo, round, hudSite[64], hudAccount, hudClan, hudOperation,
-	iconFlags[8], unrankedKills, saveType, Float:winnerReward;
+	iconFlags[8], unrankedKills, saveType, Float:winnerReward, Float:hudRefresh;
 
 public plugin_init()
 {
@@ -218,6 +218,7 @@ public plugin_init()
 	bind_pcvar_string(create_cvar("csgo_ranks_icon_flags", "abcd"), iconFlags, charsmax(iconFlags));
 
 	bind_pcvar_string(create_cvar("csgo_ranks_hud_site", ""), hudSite, charsmax(hudSite));
+	bind_pcvar_float(create_cvar("csgo_ranks_hud_refresh", "0.5"), hudRefresh); // custom (Gl): perf interval HUD-a (0.1-1.0)
 	bind_pcvar_num(create_cvar("csgo_ranks_hud_account", "0"), hudAccount);
 	bind_pcvar_num(create_cvar("csgo_ranks_hud_clan", "0"), hudClan);
 	bind_pcvar_num(create_cvar("csgo_ranks_hud_operation", "0"), hudOperation);
@@ -486,7 +487,7 @@ public load_hud_handle(failState, Handle:query, error[], errorNum, playerId[], d
 		SQL_ThreadQuery(sql, "ignore_handle", queryData);
 	}
 
-	if (!task_exists(id + TASK_HUD)) set_task(0.1, "display_hud", id + TASK_HUD, .flags = "b");
+	if (!task_exists(id + TASK_HUD)) set_task(hudRefresh < 0.1 ? 0.1 : (hudRefresh > 1.0 ? 1.0 : hudRefresh), "display_hud", id + TASK_HUD, .flags = "b");
 
 	set_bit(id, hudLoaded);
 }
@@ -668,7 +669,7 @@ public player_spawn(id)
 {
 	if (!is_user_alive(id)) return;
 
-	if (!task_exists(id + TASK_HUD)) set_task(0.1, "display_hud", id + TASK_HUD, .flags="b");
+	if (!task_exists(id + TASK_HUD)) set_task(hudRefresh < 0.1 ? 0.1 : (hudRefresh > 1.0 ? 1.0 : hudRefresh), "display_hud", id + TASK_HUD, .flags="b");
 
 	if (!get_bit(id, visit)) set_task(3.0, "check_time", id + TASK_TIME);
 
