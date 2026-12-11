@@ -13,6 +13,10 @@
 new g_pKillfeed;
 new g_pDamage;
 new g_pScore;
+new g_pDamageReport;
+
+// Custom (Gl): medju-round pracenje stete po (napadac -> zrtva) za damage report
+new g_dmgGiven[33][33];
 
 // ---- Stanje ----
 new g_streak[33];               // streak ubistava po igracu
@@ -27,6 +31,7 @@ public plugin_init()
     g_pKillfeed = register_cvar("csgo_hud_killfeed", "1");
     g_pDamage   = register_cvar("csgo_hud_damage", "1");
     g_pScore    = register_cvar("csgo_hud_score", "1");
+    g_pDamageReport = register_cvar("csgo_hud_damage_report", "1");
 
     // DeathMsg: arg1 killer (index), arg2 victim (index), arg3 headshot, arg4 weapon
     register_event("DeathMsg", "EvDeathMsg", "ae", "2>0");
@@ -129,7 +134,17 @@ public EvTeamScore()
 // ---------- DAMAGE INDIKATOR ----------
 public FwdTakeDamage(victim, inflictor, attacker, Float:damage, damagebits)
 {
-    if (!get_pcvar_num(g_pDamage) || damage <= 0.0)
+    if (damage <= 0.0)
+        return HAM_IGNORED;
+
+    // Custom (Gl): akumulacija za kraj-runde damage report
+    if (get_pcvar_num(g_pDamageReport) && attacker >= 1 && attacker <= 32 && victim >= 1 && victim <= 32
+        && attacker != victim && !is_user_bot(attacker) && !is_user_bot(victim))
+    {
+        g_dmgGiven[attacker][victim] += floatround(damage);
+    }
+
+    if (!get_pcvar_num(g_pDamage))
         return HAM_IGNORED;
 
     if (!is_user_connected(victim) || !is_user_alive(victim))
@@ -188,6 +203,52 @@ public EvRoundStart()
 {
     if (get_pcvar_num(g_pScore))
         set_task(1.5, "TaskScoreHud");
+
+    // Custom (Gl): damage report za svaku zavrsenu rundu
+    if (get_pcvar_num(g_pDamageReport))
+        set_task(0.5, "TaskDamageReport");
+
+    for (new i = 1; i <= get_maxplayers(); i++)
+        for (new j = 1; j <= get_maxplayers(); j++)
+            g_dmgGiven[i][j] = 0;
+}
+
+public TaskDamageReport()
+{
+    for (new attacker = 1; attacker <= get_maxplayers(); attacker++)
+    {
+        if (!is_user_connected(attacker) || is_user_bot(attacker) || is_user_hltv(attacker))
+            continue;
+
+        new bool:hasDamage = false;
+
+        for (new victim = 1; victim <= get_maxplayers(); victim++)
+        {
+            if (g_dmgGiven[attacker][victim] > 0)
+            {
+                hasDamage = true;
+                break;
+            }
+        }
+
+        if (!hasDamage)
+            continue;
+
+        client_print_color(attacker, print_chat, "^4[CS:GO]^1 Damage report (runda):");
+
+        for (new victim = 1; victim <= get_maxplayers(); victim++)
+        {
+            if (g_dmgGiven[attacker][victim] <= 0)
+                continue;
+
+            new victimName[32];
+
+            get_user_name(victim, victimName, charsmax(victimName));
+
+            client_print(attacker, print_chat, "  %s: %d dmg", victimName, g_dmgGiven[attacker][victim]);
+            g_dmgGiven[attacker][victim] = 0;
+        }
+    }
 }
 
 public FwdKilled(id)
