@@ -3,6 +3,7 @@
 #include <hamsandwich>
 #include <sqlx>
 #include <csgomod>
+#include <csgo_data>
 
 #define PLUGIN "CS:GO Crafting & Scraps"
 #undef VERSION
@@ -36,9 +37,9 @@ new playerData[MAX_PLAYERS + 1][craftInfo], playerName[MAX_PLAYERS + 1][64], pla
 	saveTypePointer;
 
 // Trade-up stanje po igracu
-new g_tradeInputs[33][TRADEUP_INPUTS];
-new g_tradeCount[33];
-new g_tradeWeapon[33][32];
+new g_tradeInputs[MAX_PLAYERS + 1][TRADEUP_INPUTS];
+new g_tradeCount[MAX_PLAYERS + 1];
+new g_tradeWeapon[MAX_PLAYERS + 1][32];
 
 public plugin_init()
 {
@@ -126,40 +127,14 @@ public load_skins_config()
 
 public sql_init()
 {
-    new host[64], user[64], pass[64], db[64], error[256], errorNum;
+	// Custom (Gl): koristi deljeni csgo_data.inc sloj (cd_sql_init)
+	new queryData[192];
 
-    get_cvar_string("csgo_sql_host", host, charsmax(host));
-    get_cvar_string("csgo_sql_user", user, charsmax(user));
-    get_cvar_string("csgo_sql_pass", pass, charsmax(pass));
-    get_cvar_string("csgo_sql_db", db, charsmax(db));
+	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_scraps` (name VARCHAR(64), steamid VARCHAR(35), scraps INT NOT NULL DEFAULT 0, PRIMARY KEY(name, steamid));");
 
-    sql = SQL_MakeDbTuple(host, user, pass, db);
+	cd_sql_init(sql, queryData, "[CS:GO Craft]");
 
-    new Handle:connectHandle = SQL_Connect(sql, errorNum, error, charsmax(error));
-
-    if (errorNum)
-    {
-        log_to_file("csgo-error.log", "[CS:GO Craft] Init SQL Error: %s (%i)", error, errorNum);
-        return;
-    }
-
-    new queryData[192];
-
-    formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_scraps` (name VARCHAR(64), steamid VARCHAR(35), scraps INT NOT NULL DEFAULT 0, PRIMARY KEY(name, steamid));");
-
-    new Handle:query = SQL_PrepareQuery(connectHandle, queryData);
-
-    if (!SQL_Execute(query))
-    {
-        SQL_QueryError(query, error, charsmax(error));
-
-        log_to_file("csgo-error.log", "[CS:GO Craft] Init SQL Error: %s", error);
-    }
-
-    SQL_FreeHandle(query);
-    SQL_FreeHandle(connectHandle);
-
-    sqlConnected = true;
+	sqlConnected = true;
 }
 
 public client_putinserver(id)
@@ -189,10 +164,11 @@ load_scraps(id)
 
     tempId[0] = id;
 
-    switch (saveType) {
-        case SAVE_NAME: formatex(queryData, charsmax(queryData), "SELECT * FROM `csgo_scraps` WHERE name = ^"%s^" LIMIT 1;", playerSafeName[id]);
-        case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "SELECT * FROM `csgo_scraps` WHERE steamid = ^"%s^" LIMIT 1;", playerSteamId[id]);
-    }
+    new where[128];
+
+    cd_where(where, charsmax(where), playerSafeName[id], playerSteamId[id], saveType);
+
+    formatex(queryData, charsmax(queryData), "SELECT * FROM `csgo_scraps` WHERE %s LIMIT 1;", where);
 
     SQL_ThreadQuery(sql, "load_scraps_handle", queryData, tempId, sizeof(tempId));
 }
@@ -233,10 +209,11 @@ save_scraps(id)
 
     new queryData[192];
 
-    switch (saveType) {
-        case SAVE_NAME: formatex(queryData, charsmax(queryData), "UPDATE `csgo_scraps` SET scraps = %i WHERE name = ^"%s^";", playerData[id][SCRAPS], playerSafeName[id]);
-        case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "UPDATE `csgo_scraps` SET scraps = %i WHERE steamid = ^"%s^";", playerData[id][SCRAPS], playerSteamId[id]);
-    }
+    new where[128];
+
+    cd_where(where, charsmax(where), playerSafeName[id], playerSteamId[id], saveType);
+
+    formatex(queryData, charsmax(queryData), "UPDATE `csgo_scraps` SET scraps = %i WHERE %s;", playerData[id][SCRAPS], where);
 
     SQL_ThreadQuery(sql, "ignore_handle", queryData);
 }

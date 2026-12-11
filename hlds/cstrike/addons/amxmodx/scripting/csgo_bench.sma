@@ -22,8 +22,8 @@ new g_fillTarget;
 new g_fillStep;
 
 // Per-igrac brojaci (bucketi: [shots][hits])
-new g_shots[33][B_MAX];
-new g_hits[33][B_MAX];
+new g_shots[MAX_PLAYERS + 1][B_MAX];
+new g_hits[MAX_PLAYERS + 1][B_MAX];
 
 // Jitter merenje pomocu 1s taska
 new Float:g_nextExpect;
@@ -90,7 +90,7 @@ public FwdWeaponFire(ent)
 
     new id = pev(ent, pev_owner);
 
-    if (id < 1 || id > 32 || !is_user_alive(id))
+    if (id < 1 || id > MAX_PLAYERS || !is_user_alive(id))
         return HAM_IGNORED;
 
     // bucket merimo po razdaljini do najblizeg zivog neprijatelja u trenutku pucnja
@@ -106,7 +106,7 @@ public FwdTakeDamage(victim, inflictor, attacker, Float:damage, damagebits)
     if (!get_pcvar_num(g_pEnabled) || damage <= 0.0)
         return HAM_IGNORED;
 
-    if (attacker < 1 || attacker > 32 || attacker == victim)
+    if (attacker < 1 || attacker > MAX_PLAYERS || attacker == victim)
         return HAM_IGNORED;
 
     // isti bucket kao i pri pucnju: izmedju napadaca i zrtve

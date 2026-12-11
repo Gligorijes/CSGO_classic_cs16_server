@@ -4,6 +4,7 @@
 #include <cstrike>
 #include <sqlx>
 #include <csgomod>
+#include <csgo_data>
 
 #define PLUGIN	"CS:GO Daily Reward"
 #define AUTHOR	"O'Zone"
@@ -190,10 +191,15 @@ public save_daily(id)
 
 	new queryData[256];
 
-	switch (saveType) {
-		case SAVE_NAME: formatex(queryData, charsmax(queryData), "UPDATE `csgo_daily` SET last_daily = %d, streak = %d, steamid = ^"%s^" WHERE name = ^"%s^";", playerData[id][DAILY_LAST], playerData[id][DAILY_STREAK], playerSteamId[id], playerName[id]);
-		case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "UPDATE `csgo_daily` SET last_daily = %d, streak = %d, name = ^"%s^" WHERE steamid = ^"%s^";", playerData[id][DAILY_LAST], playerData[id][DAILY_STREAK], playerName[id], playerSteamId[id]);
-	}
+	// Custom (Gl): cd_where iz deljenog include-a (umesto switch duplikata)
+	new where[128], setCol[96];
+
+	if (saveType) formatex(setCol, charsmax(setCol), "name = ^"%s^"", playerName[id]);
+	else formatex(setCol, charsmax(setCol), "steamid = ^"%s^"", playerSteamId[id]);
+
+	cd_where(where, charsmax(where), playerName[id], playerSteamId[id], saveType);
+
+	formatex(queryData, charsmax(queryData), "UPDATE `csgo_daily` SET last_daily = %d, streak = %d, %s WHERE %s;", playerData[id][DAILY_LAST], playerData[id][DAILY_STREAK], setCol, where);
 
 	SQL_ThreadQuery(sql, "ignore_handle", queryData);
 }
@@ -212,10 +218,11 @@ public load_daily(id)
 
 	tempId[0] = id;
 
-	switch (saveType) {
-		case SAVE_NAME: formatex(queryData, charsmax(queryData), "SELECT * FROM `csgo_daily` WHERE name = ^"%s^" LIMIT 1;", playerName[id]);
-		case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "SELECT * FROM `csgo_daily` WHERE steamid = ^"%s^" LIMIT 1;", playerSteamId[id]);
-	}
+	new where[128];
+
+	cd_where(where, charsmax(where), playerName[id], playerSteamId[id], saveType);
+
+	formatex(queryData, charsmax(queryData), "SELECT * FROM `csgo_daily` WHERE %s LIMIT 1;", where);
 
 	SQL_ThreadQuery(sql, "load_daily_handle", queryData, tempId, sizeof(tempId));
 }
@@ -262,41 +269,12 @@ public ignore_handle(failState, Handle:query, error[], errorNum, data[], dataSiz
 
 public sql_init()
 {
-	new host[64], user[64], pass[64], db[64], error[256], errorNum;
-
-	get_cvar_string("csgo_sql_host", host, charsmax(host));
-	get_cvar_string("csgo_sql_user", user, charsmax(user));
-	get_cvar_string("csgo_sql_pass", pass, charsmax(pass));
-	get_cvar_string("csgo_sql_db", db, charsmax(db));
-
-	sql = SQL_MakeDbTuple(host, user, pass, db);
-
-	new Handle:connectHandle = SQL_Connect(sql, errorNum, error, charsmax(error));
-
-	if (errorNum) {
-		log_to_file("csgo-error.log", "[CS:GO Daily Reward] Init SQL Error: %s (%i)", error, errorNum);
-
-		return;
-	}
-
-	new queryData[512], bool:hasError;
+	// Custom (Gl): koristi deljeni csgo_data.inc sloj (cd_sql_init)
+	new queryData[512];
 
 	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_daily` (`name` VARCHAR(64), `steamid` VARCHAR(35), `last_daily` INT NOT NULL DEFAULT 0, `streak` INT NOT NULL DEFAULT 0, PRIMARY KEY(name, steamid));");
 
-	new Handle:query = SQL_PrepareQuery(connectHandle, queryData);
+	cd_sql_init(sql, queryData, "[CS:GO Daily Reward]");
 
-	if (!SQL_Execute(query)) {
-		SQL_QueryError(query, error, charsmax(error));
-
-		log_to_file("csgo-error.log", "[CS:GO Daily Reward] Init SQL Error: %s", error);
-
-		hasError = true;
-
-		return;
-	}
-
-	SQL_FreeHandle(query);
-	SQL_FreeHandle(connectHandle);
-
-	if (!hasError) sqlConnected = true;
+	sqlConnected = true;
 }

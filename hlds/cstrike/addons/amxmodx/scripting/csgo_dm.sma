@@ -136,9 +136,11 @@ public CmdOpenLoadout(id)
 
 public MenuPrimaryHandler(id, menu, item)
 {
+    // Custom (Gl): meni je STATIČKI (g_iMenuPrimary) — menu_destroy ga je
+    // uništavao pa je sledeći menu_display padao sa runtime error 10
+    // (16 botova u DM modu = svaki respawn otvara meni).
     if (item == MENU_EXIT)
     {
-        menu_destroy(menu);
         return PLUGIN_HANDLED;
     }
 
@@ -146,8 +148,6 @@ public MenuPrimaryHandler(id, menu, item)
     menu_item_getinfo(menu, item, iAccess, szData, charsmax(szData), szName, charsmax(szName), iCallback);
 
     g_iPrimary[id] = str_to_num(szData);
-
-    menu_destroy(menu);
 
     if (is_user_alive(id))
         GiveLoadout(id);
@@ -158,9 +158,9 @@ public MenuPrimaryHandler(id, menu, item)
 
 public MenuSecondaryHandler(id, menu, item)
 {
+    // Custom (Gl): statički meni — bez menu_destroy (vidi gore).
     if (item == MENU_EXIT)
     {
-        menu_destroy(menu);
         return PLUGIN_HANDLED;
     }
 
@@ -168,8 +168,6 @@ public MenuSecondaryHandler(id, menu, item)
     menu_item_getinfo(menu, item, iAccess, szData, charsmax(szData), szName, charsmax(szName), iCallback);
 
     g_iSecondary[id] = str_to_num(szData);
-
-    menu_destroy(menu);
 
     if (is_user_alive(id))
         GiveLoadout(id);

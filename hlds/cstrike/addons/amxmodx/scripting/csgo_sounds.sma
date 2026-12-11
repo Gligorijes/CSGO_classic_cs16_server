@@ -30,8 +30,8 @@ new g_pKill;
 new g_pVolume;
 
 // ---- Per-igraca stanje ----
-new bool:g_catOn[33][CAT_MAX];
-new Float:g_lastSound[33];
+new bool:g_catOn[MAX_PLAYERS + 1][CAT_MAX];
+new Float:g_lastSound[MAX_PLAYERS + 1];
 new g_vault;
 new g_iMenuSounds;
 

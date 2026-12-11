@@ -16,10 +16,10 @@ new g_pScore;
 new g_pDamageReport;
 
 // Custom (Gl): medju-round pracenje stete po (napadac -> zrtva) za damage report
-new g_dmgGiven[33][33];
+new g_dmgGiven[MAX_PLAYERS + 1][MAX_PLAYERS + 1];
 
 // ---- Stanje ----
-new g_streak[33];               // streak ubistava po igracu
+new g_streak[MAX_PLAYERS + 1];               // streak ubistava po igracu
 new g_tScore, g_ctScore;         // rezultat timova
 new g_syncDamage;
 new g_syncScore;
@@ -138,7 +138,7 @@ public FwdTakeDamage(victim, inflictor, attacker, Float:damage, damagebits)
         return HAM_IGNORED;
 
     // Custom (Gl): akumulacija za kraj-runde damage report
-    if (get_pcvar_num(g_pDamageReport) && attacker >= 1 && attacker <= 32 && victim >= 1 && victim <= 32
+    if (get_pcvar_num(g_pDamageReport) && attacker >= 1 && attacker <= MAX_PLAYERS && victim >= 1 && victim <= MAX_PLAYERS
         && attacker != victim && !is_user_bot(attacker) && !is_user_bot(victim))
     {
         g_dmgGiven[attacker][victim] += floatround(damage);

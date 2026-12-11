@@ -65,15 +65,15 @@ new g_pTrainer;
 new g_pNoRecoil;   // Custom (Gl): no-recoil mod za merenje patterna
 
 // Pattern po igracu: trenutno oruzje (index) + broj metaka u seriji
-new g_sprayWeapon[33];
-new g_sprayStep[33];
-new Float:g_lastFire[33];
+new g_sprayWeapon[MAX_PLAYERS + 1];
+new g_sprayStep[MAX_PLAYERS + 1];
+new Float:g_lastFire[MAX_PLAYERS + 1];
 
 // Generisani patterni (kumulativni uglovi): [oruzje][metak][0=pitch,1=yaw]
 new Float:g_pattern[SPRAY_WEAPONS][SPRAY_STEPS][2];
 
 // Vizualizacija pattern-a (env_sprite tacke ispred igraca)
-new g_dots[33][SPRAY_STEPS];
+new g_dots[MAX_PLAYERS + 1][SPRAY_STEPS];
 
 // HUD sync za trainer
 new g_syncHud;
@@ -203,7 +203,7 @@ public FwdWeaponDeploy(ent)
 {
     new id = pev(ent, pev_owner);
 
-    if (id < 1 || id > 32)
+    if (id < 1 || id > MAX_PLAYERS)
         return HAM_IGNORED;
 
     ResetSpray(id, ent);
@@ -237,7 +237,7 @@ public FwdWeaponFire(ent)
 
     new id = pev(ent, pev_owner);
 
-    if (id < 1 || id > 32 || !is_user_alive(id))
+    if (id < 1 || id > MAX_PLAYERS || !is_user_alive(id))
         return HAM_IGNORED;
 
     // Trainer: infinite ammo + HUD sa trenutnim step-om pattern-a
@@ -451,7 +451,7 @@ public TaskRemoveDots(id)
 
 RemoveSprayDots(id)
 {
-    if (id < 1 || id > 32)
+    if (id < 1 || id > MAX_PLAYERS)
         return;
 
     remove_task(id);

@@ -15,7 +15,7 @@ enum { SET_KILLFLASH = 0, SET_RIGHTHAND, SET_FOV_HIGH, SET_MAX }
 
 new const g_szSetNames[SET_MAX][] = { "Kill flash (efekat na ubistvu)", "Leva ruka (off = leva)", "Veliki FOV (68 stepeni)" };
 
-new bool:g_setOn[33][SET_MAX];
+new bool:g_setOn[MAX_PLAYERS + 1][SET_MAX];
 new g_vault;
 new g_iMenuSettings;
 new g_msgScreenFade;

@@ -1,4 +1,5 @@
 #include <amxmodx>
+#include <csgo_data>
 #include <amxmisc>
 #include <fakemeta>
 #include <hamsandwich>
@@ -108,42 +109,15 @@ public csgo_reset_data()
 
 public sql_init()
 {
-	new host[64], user[64], pass[64], database[64], error[256], errorNum;
-
-	get_cvar_string("csgo_sql_host", host, charsmax(host));
-	get_cvar_string("csgo_sql_user", user, charsmax(user));
-	get_cvar_string("csgo_sql_pass", pass, charsmax(pass));
-	get_cvar_string("csgo_sql_db", database, charsmax(database));
-
-	sql = SQL_MakeDbTuple(host, user, pass, database);
-
-	new Handle:connectHandle = SQL_Connect(sql, errorNum, error, charsmax(error));
-
-	if (errorNum) {
-		log_to_file("csgo-error.log", "[CS:GO Levels] Init SQL Error: %s (%i)", error, errorNum);
-
-		return;
-	}
-
-	new queryData[256], bool:hasError;
+	// Custom (Gl): koristi deljeni csgo_data.inc sloj (cd_sql_init)
+	new queryData[256];
 
 	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_levels` (`name` VARCHAR(64), `steamid` VARCHAR(35), `xp` INT NOT NULL DEFAULT 0, `level` INT NOT NULL DEFAULT 1, ");
 	add(queryData, charsmax(queryData), "`cases` INT NOT NULL DEFAULT 0, PRIMARY KEY(name, steamid));");
 
-	new Handle:query = SQL_PrepareQuery(connectHandle, queryData);
+	cd_sql_init(sql, queryData, "[CS:GO Levels]");
 
-	if (!SQL_Execute(query)) {
-		SQL_QueryError(query, error, charsmax(error));
-
-		log_to_file("csgo-error.log", "[CS:GO Levels] Init SQL Error: %s", error);
-
-		hasError = true;
-	}
-
-	SQL_FreeHandle(query);
-	SQL_FreeHandle(connectHandle);
-
-	if (!hasError) sqlConnected = true;
+	sqlConnected = true;
 }
 
 public client_putinserver(id)
@@ -209,10 +183,11 @@ public load_data(id)
 
 	tempId[0] = id;
 
-	switch (saveType) {
-		case SAVE_NAME: formatex(queryData, charsmax(queryData), "SELECT * FROM `csgo_levels` WHERE name = ^"%s^" LIMIT 1;", playerData[id][PLAYER_SAFE_NAME]);
-		case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "SELECT * FROM `csgo_levels` WHERE steamid = ^"%s^" LIMIT 1;", playerData[id][PLAYER_STEAM_ID]);
-	}
+	new where[128];
+
+	cd_where(where, charsmax(where), playerData[id][PLAYER_SAFE_NAME], playerData[id][PLAYER_STEAM_ID], saveType);
+
+	formatex(queryData, charsmax(queryData), "SELECT * FROM `csgo_levels` WHERE %s LIMIT 1;", where);
 
 	SQL_ThreadQuery(sql, "load_data_handle", queryData, tempId, sizeof(tempId));
 }
@@ -256,12 +231,15 @@ public save_data(id)
 
 	new queryData[256];
 
-	switch (saveType) {
-		case SAVE_NAME: formatex(queryData, charsmax(queryData), "UPDATE `csgo_levels` SET `steamid` = ^"%s^", `xp` = %i, `level` = %i, `cases` = %i WHERE name = ^"%s^";",
-			playerData[id][PLAYER_STEAM_ID], playerData[id][PLAYER_XP], playerData[id][PLAYER_LEVEL], playerData[id][PLAYER_CASES], playerData[id][PLAYER_SAFE_NAME]);
-		case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "UPDATE `csgo_levels` SET `name` = ^"%s^", `xp` = %i, `level` = %i, `cases` = %i WHERE steamid = ^"%s^";",
-			playerData[id][PLAYER_SAFE_NAME], playerData[id][PLAYER_XP], playerData[id][PLAYER_LEVEL], playerData[id][PLAYER_CASES], playerData[id][PLAYER_STEAM_ID]);
-	}
+	// Custom (Gl): cd_where + set column po saveType-u (umesto switch duplikata)
+	new where[128], setCol[96];
+
+	if (saveType) formatex(setCol, charsmax(setCol), "`name` = ^"%s^"", playerData[id][PLAYER_SAFE_NAME]);
+	else formatex(setCol, charsmax(setCol), "`steamid` = ^"%s^"", playerData[id][PLAYER_STEAM_ID]);
+
+	cd_where(where, charsmax(where), playerData[id][PLAYER_SAFE_NAME], playerData[id][PLAYER_STEAM_ID], saveType);
+
+	formatex(queryData, charsmax(queryData), "UPDATE `csgo_levels` SET %s, `xp` = %i, `level` = %i, `cases` = %i WHERE %s;", setCol, playerData[id][PLAYER_XP], playerData[id][PLAYER_LEVEL], playerData[id][PLAYER_CASES], where);
 
 	SQL_ThreadQuery(sql, "ignore_handle", queryData);
 }
