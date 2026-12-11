@@ -19,14 +19,15 @@ Stanje prije početka (catch-up):
 
 | Faza | Status |
 |---|---|
-| 0 Build pipeline | ✅ **GOTOVO** — amxxpc 1.10.0.5490, `compile_all.bat`, **47/47 kompajlirano**, boot + RCON test |
-| A Hitreg | 🔄 **U TOKU** — A1 bench ✅, A2/A3 audit ✅, A4 ReHLDS cvars ✅, A5 motd ✅; A6 finalno merenje ⏳ |
-| B Spray | 🔄 **v2 GOTOV** — config patterni + trainer + range vizualizacija; čeka user test i tuning |
-| 1 Zvuk | 🔄 **v1 GOTOV** (hit/HS/kill + meni; bomba/runda/DM = Faza 1b sa FastDL zvuovima) |
-| 2 HUD | 🔄 **v1 GOTOV** (killfeed+streak, damage indikator, skor HUD; rank HUD ostaje u csgo_ranks) |
-| 3 Crosshair | ⏳ nije početo |
-| 4 Match | ⏳ nije početo |
-| 5 Postavke | ⏳ nije početo |
+| 0 Build pipeline | ✅ **GOTOVO** — amxxpc 1.10.0.5490, `compile_all.bat`, **50/50 kompajlirano**, boot + RCON test |
+| A Hitreg | ✅ **GOTOVO** — A1 bench, A2/A3 audit+fixovi, A4 ReHLDS cvars, A5 motd; mereno: pluginи ne degriraju tick |
+| B Spray | ✅ **v2 GOTOV** — config patterni, trainer, range vizualizacija; čeka user test |
+| 1 Zvuk | ✅ **v1 GOTOV** — hitmarker/HS ding/kill confirm + /zvukovi meni |
+| 2 HUD | ✅ **v1 GOTOV** — killfeed+streak, damage indikator, skor HUD |
+| 3 Crosshair | ✅ **v1 GOTOV** — /crosshair meni (velicina/boja), nvault |
+| GDD fixovi | 🔄 **U TOKU** — paket 1-3: accounts race+hash, StatTrak sistem, clans fee, assist/revenge economy, molotov/smoke cleanup |
+| GDD novi moduli | 🔄 **U TOKU** — 6 agentа: levels, craft, cases, daily, inventory, trade |
+| Web GUI (faza 6) | ⏳ MOTD /invweb prvo, pravi web kasnije |
 
 ### Ključni nalaz FAZE A (izmereno)
 - **Plugin kôd NE degradira tick** (A/B: aktivni vs pauzirani = isti jitter)
