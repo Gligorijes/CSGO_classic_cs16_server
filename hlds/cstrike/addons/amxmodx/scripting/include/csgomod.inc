@@ -335,6 +335,7 @@ native csgo_get_owned_skin_count(id);
  * @return          Count given
  */
 native csgo_give_case(id, caseType, count);
+native csgo_take_pending_cases(id);
 
 /**
  * Checks if player has VIP account.

@@ -72,8 +72,31 @@ public plugin_init()
 	bind_pcvar_num(saveTypePointer ? saveTypePointer : create_cvar("csgo_save_type", "0"), saveType);
 	bind_pcvar_num(statTrakPointer ? statTrakPointer : create_cvar("csgo_stattrak_chance", "10"), stTrakChance);
 
-	// Custom (Gl): native za nagrade (MVP, daily, level up)
-	register_native("csgo_give_case", "_csgo_give_case", 1);
+	}
+
+// Custom (Gl): nagrade (MVP, daily, level up) dolaze preko csgo_core
+// case-queue (nVault) — zato što ti moduli učitavaju PRE csgo_cases.
+// Ovdje samo primamo što je u redu.
+public _csgo_give_case(id, caseType, count)
+{
+	if (!is_user_connected(id) || caseType < 0 || caseType >= sizeof caseTypes || count <= 0) return 0;
+
+	playerData[id][PCASE_CASE][caseType] += count;
+
+	save_inventory(id);
+
+	client_print_color(id, print_chat, "%s Dobio si ^3%i^1x kutiju ^3%s^1!", CHAT_PREFIX, count, caseTypes[caseType][CASE_NAME]);
+
+	return count;
+}
+
+public drain_case_queue(id)
+{
+	if (!is_user_connected(id)) return;
+
+	new queued = csgo_take_pending_cases(id);
+
+	if (queued > 0) _csgo_give_case(id, 0, queued);
 }
 
 public plugin_precache()
@@ -195,6 +218,10 @@ public client_putinserver(id)
 	ArrayClear(playerSkins[id]);
 
 	set_task(0.1, "load_inventory", id + TASK_LOAD);
+
+	// Custom (Gl): praznimo nVault queue iz csgo_core (nagrade koje su
+	// stigle pre nego što se ovaj plugin učitao)
+	set_task(1.0, "drain_case_queue", id + TASK_LOAD + 1);
 	set_task(0.1, "load_owned_skins", id + TASK_SKINS);
 }
 
@@ -664,20 +691,6 @@ public load_inventory_handle(failState, Handle:query, error[], errorNum, tempId[
 
 		SQL_NextRow(query);
 	}
-}
-
-// Custom (Gl): native za druge plugine — nagrada kuticom (MVP, daily, level up)
-public _csgo_give_case(id, caseType, count)
-{
-	if (!is_user_connected(id) || caseType < 0 || caseType >= sizeof caseTypes || count <= 0) return 0;
-
-	playerData[id][PCASE_CASE][caseType] += count;
-
-	save_inventory(id);
-
-	client_print_color(id, print_chat, "%s Dobio si ^3%i^1x kutiju ^3%s^1!", CHAT_PREFIX, count, caseTypes[caseType][CASE_NAME]);
-
-	return count;
 }
 
 // SQL - persist all case/key counts (one atomic INSERT ... ON DUPLICATE KEY UPDATE per case type)

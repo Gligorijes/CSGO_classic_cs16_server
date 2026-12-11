@@ -7,6 +7,7 @@
 #include <engine>
 #include <sqlx>
 #include <xs>
+#include <nvault>
 #include <csgomod>
 
 #define PLUGIN	"CS:GO Mod Core"
@@ -500,9 +501,58 @@ public plugin_natives()
 	register_native("csgo_give_random_skin", "_csgo_give_random_skin", 1);
 	register_native("csgo_is_skin_stattrak", "_csgo_is_skin_stattrak", 1);   // custom (Gl)
 	register_native("csgo_give_skin", "_csgo_give_skin", 1);   // custom (Gl): daje konkretan skin (cases/craft/trade)
+	register_native("csgo_give_case", "_csgo_give_case", 1);   // custom (Gl): native za nagrade (MVP, daily, level up)
+	register_native("csgo_take_pending_cases", "_csgo_take_pending_cases", 1);   // custom (Gl): csgo_cases prazni queue
 	register_native("csgo_remove_skin", "_csgo_remove_skin", 1);   // custom (Gl): uklanjaskin iz inventara
 	register_native("csgo_mark_skin_stattrak", "_csgo_mark_skin_stattrak", 1);   // custom (Gl): ST mark na skin
 	register_native("csgo_get_owned_skin_count", "_csgo_get_owned_skin_count", 1);   // custom (Gl): broj skinova u inventaru
+}
+
+// Custom (Gl): case-queue preko nVault — moduli koji učitavaju PRIJE
+// csgo_cases (ranks/daily/levels) ovde ostavljaju nagrade, a csgo_cases
+// ih pohlepno počni kada se učita. Tako nema zavisnosti od redosleda.
+new g_caseQueueVault;
+
+public _csgo_give_case(id, caseType, count)
+{
+	#pragma unused caseType
+
+	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || count <= 0) return 0;
+
+	if (!g_caseQueueVault) g_caseQueueVault = nvault_open("csgo_case_queue");
+
+	new key[96], steam[35], name[64];
+
+	get_user_authid(id, steam, charsmax(steam));
+	get_user_name(id, name, charsmax(name));
+
+	formatex(key, charsmax(key), "%s_%s", steam, name);
+
+	new queued = nvault_get(g_caseQueueVault, key), value[12];
+
+	num_to_str(queued + count, value, charsmax(value));
+
+	nvault_set(g_caseQueueVault, key, value);
+
+	return count;
+}
+
+public _csgo_take_pending_cases(id)
+{
+	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !g_caseQueueVault) return 0;
+
+	new key[96], steam[35], name[64];
+
+	get_user_authid(id, steam, charsmax(steam));
+	get_user_name(id, name, charsmax(name));
+
+	formatex(key, charsmax(key), "%s_%s", steam, name);
+
+	new queued = nvault_get(g_caseQueueVault, key);
+
+	if (queued > 0) nvault_set(g_caseQueueVault, key, "0");
+
+	return queued;
 }
 
 public plugin_end()
