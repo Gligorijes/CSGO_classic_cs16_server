@@ -1,4 +1,5 @@
 #include <amxmodx>
+#include <amxmisc>
 #include <fakemeta>
 #include <hamsandwich>
 #include <cstrike>
@@ -40,9 +41,9 @@ enum _:caseInfo { CASE_TYPE, CASE_NAME[32], CASE_CVAR[24], CASE_DEFVAL[8], CASE_
 enum _:playerCase { PCASE_CASE, PCASE_KEY };
 
 new caseTypes[][caseInfo] = {
-	{ 0,	"CS:GO Weapon Case",	"csgo_case_price_1",	"2.50",	RARITY_RATE,	0 },
-	{ 0,	"Operation Bravo Case",	"csgo_case_price_2",	"5.00",	RARITY_MYTHICAL,	0 },
-	{ 0,	"Chroma Case",		"csgo_case_price_3",	"10.00",	RARITY_EXCEEDINGLY_RARE,	0 }
+	{ 0,	"CS:GO Weapon Case",	"csgo_case_price_1",	"2.50",	RARITY_RATE,	0.0 },
+	{ 0,	"Operation Bravo Case",	"csgo_case_price_2",	"5.00",	RARITY_MYTHICAL,	0.0 },
+	{ 0,	"Chroma Case",		"csgo_case_price_3",	"10.00",	RARITY_EXCEEDINGLY_RARE,	0.0 }
 };
 
 new Array:skins, Array:playerSkins[MAX_PLAYERS + 1];
@@ -270,6 +271,8 @@ public cases_buy_menu(id)
 	menu_setprop(menu, MPROP_EXITNAME, menuData);
 
 	menu_display(id, menu);
+
+	return PLUGIN_HANDLED;
 }
 
 public cases_buy_menu_handle(id, menu, item)
@@ -326,6 +329,8 @@ public cases_open_menu(id)
 	menu_setprop(menu, MPROP_EXITNAME, menuData);
 
 	menu_display(id, menu);
+
+	return PLUGIN_HANDLED;
 }
 
 public cases_open_menu_handle(id, menu, item)
@@ -474,12 +479,14 @@ public cases_show_inventory(id)
 	client_print_color(id, id, "%s Total skins owned: ^3%d^1", CHAT_PREFIX, csgo_get_owned_skin_count(id));
 
 	cases_menu(id);
+
+	return PLUGIN_HANDLED;
 }
 
 // ADMIN: amx_case_give <name/#id> <type> <count> — gives cases
 public cmd_case_give(id, level, cid)
 {
-	if (!(get_user_flags(id) & level)) return PLUGIN_HANDLED_ACCESS_DENIED;
+	if (!(get_user_flags(id) & level)) return PLUGIN_HANDLED;
 
 	new targetName[32], targetType[4], targetCount[8];
 
@@ -518,7 +525,7 @@ public cmd_case_give(id, level, cid)
 // ADMIN: amx_case_give_key <name/#id> <type> <count> — gives keys
 public cmd_case_give_key(id, level, cid)
 {
-	if (!(get_user_flags(id) & level)) return PLUGIN_HANDLED_ACCESS_DENIED;
+	if (!(get_user_flags(id) & level)) return PLUGIN_HANDLED;
 
 	new targetName[32], targetType[4], targetCount[8];
 
