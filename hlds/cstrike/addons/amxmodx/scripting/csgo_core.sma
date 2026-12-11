@@ -100,7 +100,9 @@ enum _:playerInfo { ACTIVE[CSW_P90 + 1], Float:MONEY, SKIN, SUBMODEL, bool:SKINS
 	bool:MENU_BLOCKED, bool:SKINS_BLOCKED, bool:HUD_BLOCKED, TEMP[tempInfo], NAME[32], SAFE_NAME[64], STEAM_ID[35] };
 enum _:playerSkinsInfo { SKIN_ID, SKIN_COUNT };
 enum _:skinsInfo { SKIN_NAME[64], SKIN_WEAPON[32], SKIN_WEAPON_SHORT[32], SKIN_MODEL[128], SKIN_SUBMODEL, SKIN_PRICE, SKIN_RARITY };
-enum _:marketInfo { MARKET_ID, MARKET_SKIN, MARKET_OWNER, Float:MARKET_PRICE };
+// Custom (Gl): MARKET_OWNER_* cuvaju identitet vlasnika listinga da bi skin
+// mogao da se vrati u bazu i kada vlasnik nije na serveru (refund).
+enum _:marketInfo { MARKET_ID, MARKET_SKIN, MARKET_OWNER, Float:MARKET_PRICE, MARKET_OWNER_NAME[64], MARKET_OWNER_STEAM[35], MARKET_WEAPON[32], MARKET_SKIN_NAME[64] };
 enum _:typeInfo { TYPE_NAME, TYPE_STEAM_ID };
 enum _:skinRarity { RARITY_COMMON = 1, RARITY_UNCOMMON, RARITY_RATE, RARITY_MYTHICAL, RARIRTY_LEGENDARY, RARITY_ANCIENT, RARITY_EXCEEDINGLY_RARE, RARITY_IMMORTAL };
 enum _:menuTypes { MENU_SET, MENU_BUY, MENU_RANDOM, MENU_ADD };
@@ -397,6 +399,19 @@ public load_skins_details()
 
 public plugin_cfg()
 {
+	// Custom (Gl): na svakoj promeni mape — refund svih preostalih market
+	// listingа u bazu (listingovi su session-scoped; DB ostaje izvor istine).
+	new marketSkin[marketInfo];
+
+	for (new i = ArraySize(market) - 1; i >= 0; i--)
+	{
+		ArrayGetArray(market, i, marketSkin);
+
+		refund_skin_to_db(marketSkin[MARKET_OWNER_NAME], marketSkin[MARKET_OWNER_STEAM], marketSkin[MARKET_WEAPON], marketSkin[MARKET_SKIN_NAME]);
+
+		ArrayDeleteItem(market, i);
+	}
+
 	new configPath[64], host[64], user[64], pass[64], db[64], error[256], errorNum;
 
 	get_localinfo("amxx_configsdir", configPath, charsmax(configPath));
@@ -511,6 +526,46 @@ public client_disconnected(id)
 	remove_task(id + TASK_AD);
 
 	remove_seller(id);
+
+	// Custom (Gl): market listingovi se refunduju u bazu kada vlasnik
+	// izadje (skin ne sme da vise "u letu" bez vlasnika).
+	refund_player_listings(id);
+}
+
+// Custom (Gl): vraca sve listinge igraca u bazu (direktno, bez lokalnog niza —
+// igrac moze biti nepovezan/spremno u novom slou).
+refund_player_listings(id)
+{
+	new marketSkin[marketInfo], name[64], steam[35];
+
+	for (new i = ArraySize(market) - 1; i >= 0; i--)
+	{
+		ArrayGetArray(market, i, marketSkin);
+
+		if (marketSkin[MARKET_OWNER] != id) continue;
+
+		copy(name, charsmax(name), marketSkin[MARKET_OWNER_NAME]);
+		copy(steam, charsmax(steam), marketSkin[MARKET_OWNER_STEAM]);
+
+		refund_skin_to_db(name, steam, marketSkin[MARKET_WEAPON], marketSkin[MARKET_SKIN_NAME]);
+
+		ArrayDeleteItem(market, i);
+	}
+}
+
+stock refund_skin_to_db(name[], steam[], weapon[], skin[])
+{
+	new queryData[256], skinSafeName[64], weaponShort[32];
+
+	mysql_escape_string(skin, skinSafeName, charsmax(skinSafeName));
+	copy(weaponShort, charsmax(weaponShort), weapon);
+
+	switch (saveType) {
+		case SAVE_NAME: formatex(queryData, charsmax(queryData), "INSERT INTO `csgo_skins` (`name`, `steamid`, `weapon`, `skin`) VALUES (^"%s^", ^"%s^", '%s', '%s') ON DUPLICATE KEY UPDATE count = count + 1;", name, steam, weaponShort, skinSafeName);
+		case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "INSERT INTO `csgo_skins` (`steamid`, `name`, `weapon`, `skin`) VALUES (^"%s^", ^"%s^", '%s', '%s') ON DUPLICATE KEY UPDATE count = count + 1;", steam, name, weaponShort, skinSafeName);
+	}
+
+	SQL_ThreadQuery(sql, "ignore_handle", queryData);
 }
 
 public client_putinserver(id)
@@ -2057,16 +2112,25 @@ public set_skin_price(id)
 
 	new marketSkin[marketInfo], skin[skinsInfo];
 
+	ArrayGetArray(skins, playerData[id][SALE_SKIN], skin);
+
 	marketSkin[MARKET_ID] = marketSkins++;
 	marketSkin[MARKET_SKIN] = playerData[id][SALE_SKIN];
 	marketSkin[MARKET_OWNER] = id;
 	marketSkin[MARKET_PRICE] = price;
 
+	// Custom (Gl): identitet vlasnika za refund pri disconnectu/map change
+	copy(marketSkin[MARKET_OWNER_NAME], charsmax(marketSkin[MARKET_OWNER_NAME]), playerData[id][SAFE_NAME]);
+	copy(marketSkin[MARKET_OWNER_STEAM], charsmax(marketSkin[MARKET_OWNER_STEAM]), playerData[id][STEAM_ID]);
+	copy(marketSkin[MARKET_WEAPON], charsmax(marketSkin[MARKET_WEAPON]), skin[SKIN_WEAPON_SHORT]);
+	copy(marketSkin[MARKET_SKIN_NAME], charsmax(marketSkin[MARKET_SKIN_NAME]), skin[SKIN_NAME]);
+
 	ArrayPushArray(market, marketSkin);
 
-	ArrayGetArray(skins, playerData[id][SALE_SKIN], skin);
-
+	// Custom (Gl): DB count se menja ODMAH pri listingu — bez toga je
+	// list->withdraw->list->sell bio dupe (DB je ostajao nepromenjen).
 	change_local_skin(id, playerData[id][SALE_SKIN]);
+	remove_skin(id, playerData[id][SALE_SKIN], skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]);
 
 	if (playerData[id][ACTIVE][get_weapon_id(skin[SKIN_WEAPON_SHORT])] == playerData[id][SALE_SKIN] && has_skin(id, playerData[id][SALE_SKIN], 1) == NONE) {
 		set_skin(id, skin[SKIN_WEAPON_SHORT]);
@@ -2102,7 +2166,8 @@ public market_buy_skin(id)
 	for (new i = 0; i < ArraySize(market); i++) {
 		ArrayGetArray(market, i, marketSkin);
 
-		if ((marketSkin[MARKET_OWNER] == id) || (!multipleSkins && has_skin(id, marketSkin[MARKET_SKIN]))) continue;
+		// Custom (Gl): offline vlasnik (refund pending) ne moze da se kupi
+		if ((marketSkin[MARKET_OWNER] == id) || !is_user_connected(marketSkin[MARKET_OWNER]) || (!multipleSkins && has_skin(id, marketSkin[MARKET_SKIN]))) continue;
 
 		ArrayGetArray(skins, marketSkin[MARKET_SKIN], skin);
 
@@ -2213,16 +2278,26 @@ public market_buy_confirm_handle(id, menu, item)
 
 	ArrayGetArray(market, skinId, marketSkin);
 
+	// Custom (Gl): listing vlasnika koji nije na serveru se ne može kupiti
+	// (refund je vec odradjen na disconnectu; ovo je zastita za brze klikove).
+	if (!is_user_connected(marketSkin[MARKET_OWNER])) {
+		market_menu(id);
+
+		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CORE_PURCHASE_NO_SKIN");
+
+		return PLUGIN_HANDLED;
+	}
+
 	if (playerData[id][MONEY] < marketSkin[MARKET_PRICE]) {
 		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CORE_NO_MONEY");
 
 		return PLUGIN_HANDLED;
 	}
 
-	new skin[skinsInfo], Float:priceAfterCommision = marketSkin[MARKET_PRICE] * ((100.0 - marketCommision) / 100.0);
+	new skin[skinsInfo], Float:priceAfterCommision = floatround(marketSkin[MARKET_PRICE] * ((100.0 - marketCommision) / 100.0) * 100.0) / 100.0;
 
-	change_local_skin(marketSkin[MARKET_OWNER], marketSkin[MARKET_SKIN], 1);
-
+	// Custom (Gl): uklonjen change_local_skin(owner, +1) — vlasnik je vec
+	// izgubio lokalni copy pri listingu; DB -1 (remove_skin) ga drzi konzistentnim.
 	ArrayDeleteItem(market, skinId);
 
 	ArrayGetArray(skins, marketSkin[MARKET_SKIN], skin);
@@ -2374,7 +2449,9 @@ public market_withdraw_confirm_handle(id, menu, item)
 	ArrayGetArray(market, skinId, marketSkin);
 	ArrayGetArray(skins, marketSkin[MARKET_SKIN], skin);
 
-	change_local_skin(id, marketSkin[MARKET_SKIN], 1);
+	// Custom (Gl): withdraw vraca skin u DB (+1) I lokalno — pre je bio samo
+	// lokalni povratak pa je DB ostajao umanjеn (skin se "materializovao").
+	add_skin(id, marketSkin[MARKET_SKIN], skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]);
 
 	ArrayDeleteItem(market, skinId);
 
