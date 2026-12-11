@@ -1,0 +1,346 @@
+#include <amxmodx>
+#include <fakemeta>
+#include <cstrike>
+#include <engine>
+#include <fun>
+#include <hamsandwich>
+
+#define PLUGIN "CS:GO DeathMatch Mode"
+#define VERSION "1.0"
+#define AUTHOR "Gligorije (custom)"
+
+#define MAX_POINTS 96
+
+new const g_szPrimaries[][] =
+{
+    "weapon_ak47",
+    "weapon_m4a1",
+    "weapon_awp",
+    "weapon_famas",
+    "weapon_galil",
+    "weapon_mp5navy",
+    "weapon_sg552",
+    "weapon_aug",
+    "weapon_scout"
+};
+
+new const g_szPrimaryNames[][] =
+{
+    "AK-47",
+    "M4A1",
+    "AWP",
+    "FAMAS",
+    "Galil",
+    "MP5 Navy",
+    "SG 552",
+    "Aug",
+    "Scout"
+};
+
+new const g_szSecondaries[][] =
+{
+    "weapon_deagle",
+    "weapon_usp",
+    "weapon_glock18",
+    "weapon_fiveseven",
+    "weapon_p228",
+    "weapon_elite"
+};
+
+new const g_szSecondaryNames[][] =
+{
+    "Deagle",
+    "USP",
+    "Glock",
+    "Five-SeveN",
+    "P228",
+    "Elite"
+};
+
+new g_pRespawn, g_pArmor, g_pProtect, g_pGrenades;
+new g_iMenuPrimary, g_iMenuSecondary;
+new g_iPrimary[33], g_iSecondary[33];
+new bool:g_bMenuShown[33];
+
+public plugin_init()
+{
+    register_plugin(PLUGIN, VERSION, AUTHOR);
+    server_print("[CS:GO] %s v%s initialized.", PLUGIN, VERSION);
+
+    g_pRespawn = register_cvar("csgo_dm_respawn_time", "0.5");
+    g_pArmor = register_cvar("csgo_dm_armor", "1");
+    g_pProtect = register_cvar("csgo_dm_spawn_protect", "1");
+    g_pGrenades = register_cvar("csgo_dm_grenades", "1");
+
+    register_clcmd("say /dm", "CmdOpenLoadout");
+    register_clcmd("say_team /dm", "CmdOpenLoadout");
+
+    g_iMenuPrimary = menu_create("\wIzaberite oruzje (primary)^n", "MenuPrimaryHandler");
+    g_iMenuSecondary = menu_create("\wIzaberite pistolj (secondary)^n", "MenuSecondaryHandler");
+
+    new szBuffer[128], szNumber[12];
+    for (new i = 0; i < sizeof(g_szPrimaries); i++)
+    {
+        formatex(szBuffer, charsmax(szBuffer), "\w%s", g_szPrimaryNames[i]);
+        formatex(szNumber, charsmax(szNumber), "%d", i);
+        menu_additem(g_iMenuPrimary, szBuffer, szNumber);
+    }
+
+    for (new i = 0; i < sizeof(g_szSecondaries); i++)
+    {
+        formatex(szBuffer, charsmax(szBuffer), "\w%s", g_szSecondaryNames[i]);
+        formatex(szNumber, charsmax(szNumber), "%d", i);
+        menu_additem(g_iMenuSecondary, szBuffer, szNumber);
+    }
+
+    menu_setprop(g_iMenuPrimary, MPROP_EXIT, MEXIT_ALL);
+    menu_setprop(g_iMenuSecondary, MPROP_EXIT, MEXIT_ALL);
+
+    RegisterHam(Ham_Spawn, "player", "FwdPlayerSpawn", 1);
+    RegisterHam(Ham_Killed, "player", "FwdPlayerKilled", 0);
+}
+
+public plugin_precache()
+{
+    for (new i = 1; i < 33; i++)
+    {
+        g_iPrimary[i] = -1;
+        g_iSecondary[i] = -1;
+    }
+}
+
+public CmdOpenLoadout(id)
+{
+    if (!is_user_connected(id))
+        return PLUGIN_HANDLED;
+
+    if (get_cvar_num("csgo_mode") != 1)
+    {
+        client_print_color(id, print_chat, "^4[CS:GO]^1 DeathMatch rezim nije aktivan.");
+        return PLUGIN_HANDLED;
+    }
+
+    menu_display(id, g_iMenuPrimary);
+    return PLUGIN_HANDLED;
+}
+
+public MenuPrimaryHandler(id, menu, item)
+{
+    if (item == MENU_EXIT)
+    {
+        menu_destroy(menu);
+        return PLUGIN_HANDLED;
+    }
+
+    new szData[12], szName[64], iAccess, iCallback;
+    menu_item_getinfo(menu, item, iAccess, szData, charsmax(szData), szName, charsmax(szName), iCallback);
+
+    g_iPrimary[id] = str_to_num(szData);
+
+    menu_destroy(menu);
+
+    if (is_user_alive(id))
+        GiveLoadout(id);
+
+    menu_display(id, g_iMenuSecondary);
+    return PLUGIN_HANDLED;
+}
+
+public MenuSecondaryHandler(id, menu, item)
+{
+    if (item == MENU_EXIT)
+    {
+        menu_destroy(menu);
+        return PLUGIN_HANDLED;
+    }
+
+    new szData[12], szName[64], iAccess, iCallback;
+    menu_item_getinfo(menu, item, iAccess, szData, charsmax(szData), szName, charsmax(szName), iCallback);
+
+    g_iSecondary[id] = str_to_num(szData);
+
+    menu_destroy(menu);
+
+    if (is_user_alive(id))
+        GiveLoadout(id);
+
+    client_print_color(id, print_chat, "^4[CS:GO]^1 Oruzje izabrano. Meni ponovo otvoris sa ^3/dm^1.");
+    return PLUGIN_HANDLED;
+}
+
+public FwdPlayerSpawn(id)
+{
+    if (get_cvar_num("csgo_mode") != 1)
+        return HAM_IGNORED;
+
+    if (!is_user_alive(id))
+        return HAM_IGNORED;
+
+    new iTeam = cs_get_user_team(id);
+
+    if (iTeam == CS_TEAM_SPECTATOR || iTeam == CS_TEAM_UNASSIGNED)
+        return HAM_IGNORED;
+
+    // broj rundi u kojima je igrac = novo pojavljivanje
+    new Float:fOrigin[3];
+    if (GetBestSpawn(id, fOrigin))
+    {
+        fOrigin[0] += random_float(-48.0, 48.0);
+        fOrigin[1] += random_float(-48.0, 48.0);
+        set_pev(id, pev_origin, fOrigin);
+    }
+
+    GiveLoadout(id);
+
+    if (get_pcvar_num(g_pProtect))
+    {
+        set_pev(id, pev_takedamage, DAMAGE_NO);
+        set_task(1.5, "TaskUnprotect", id);
+    }
+
+    if (!g_bMenuShown[id] && get_cvar_num("csgo_mode") == 1)
+    {
+        g_bMenuShown[id] = true;
+        set_task(1.0, "TaskShowMenu", id);
+    }
+
+    return HAM_IGNORED;
+}
+
+public TaskShowMenu(id)
+{
+    if (is_user_connected(id))
+        CmdOpenLoadout(id);
+}
+
+public TaskUnprotect(id)
+{
+    if (is_user_alive(id))
+        set_pev(id, pev_takedamage, DAMAGE_AIM);
+}
+
+public FwdPlayerKilled(id, attacker, shouldgib)
+{
+    if (get_cvar_num("csgo_mode") != 1)
+        return HAM_IGNORED;
+
+    if (!is_user_connected(id))
+        return HAM_IGNORED;
+
+    if (cs_get_user_team(id) == CS_TEAM_SPECTATOR)
+        return HAM_IGNORED;
+
+    remove_task(id);
+    set_task(get_pcvar_float(g_pRespawn), "TaskRespawn", id);
+    return HAM_IGNORED;
+}
+
+public TaskRespawn(id)
+{
+    if (!is_user_connected(id))
+        return;
+
+    if (cs_get_user_team(id) == CS_TEAM_SPECTATOR || !is_user_alive(id))
+        return;
+
+    ExecuteHamB(Ham_CS_RoundRespawn, id);
+    set_task(0.1, "TaskPostSpawn", id);
+}
+
+public TaskPostSpawn(id)
+{
+    if (!is_user_alive(id))
+        return;
+
+    GiveLoadout(id);
+}
+
+GiveLoadout(id)
+{
+    strip_user_weapons(id);
+
+    if (!user_has_weapon(id, CSW_KNIFE))
+        give_item(id, "weapon_knife");
+
+    new iTeam = cs_get_user_team(id);
+
+    if (g_iPrimary[id] >= 0 && g_iPrimary[id] < sizeof(g_szPrimaries))
+        give_item(id, g_szPrimaries[g_iPrimary[id]]);
+    else
+        give_item(id, iTeam == CS_TEAM_CT ? "weapon_m4a1" : "weapon_ak47");
+
+    if (g_iSecondary[id] >= 0 && g_iSecondary[id] < sizeof(g_szSecondaries))
+        give_item(id, g_szSecondaries[g_iSecondary[id]]);
+    else
+        give_item(id, iTeam == CS_TEAM_CT ? "weapon_usp" : "weapon_glock18");
+
+    if (get_pcvar_num(g_pGrenades))
+    {
+        give_item(id, "weapon_hegrenade");
+        give_item(id, "weapon_flashbang");
+        give_item(id, "weapon_smokegrenade");
+        give_item(id, "weapon_molotov");
+    }
+
+    if (get_pcvar_num(g_pArmor))
+        give_item(id, "item_assaultsuit");
+}
+
+bool:GetBestSpawn(self, Float:outOrigin[3])
+{
+    new Float:points[MAX_POINTS][3];
+    new count = 0;
+    new ent = -1;
+
+    while ((ent = find_ent_by_class(ent, "info_player_start")) && count < MAX_POINTS)
+        pev(ent, pev_origin, points[count++]);
+
+    if (!count)
+        return false;
+
+    new bestIndex = 0;
+    new Float:bestDist = -1.0;
+
+    for (new i = 0; i < count; i++)
+    {
+        new Float:dist = NearestEnemyDistance(self, points[i]);
+
+        if (dist > bestDist + 0.1)
+        {
+            bestDist = dist;
+            bestIndex = i;
+        }
+        else if (floatabs(dist - bestDist) < 0.1 && random(2))
+        {
+            bestIndex = i;
+        }
+    }
+
+    outOrigin = points[bestIndex];
+    return true;
+}
+
+Float:NearestEnemyDistance(self, const Float:origin[3])
+{
+    new Float:best = 99999.0;
+    new myTeam = cs_get_user_team(self);
+
+    for (new i = 1; i <= get_maxplayers(); i++)
+    {
+        if (i == self || !is_user_alive(i))
+            continue;
+
+        if (cs_get_user_team(i) != myTeam)
+            continue;
+
+        new Float:o[3];
+        pev(i, pev_origin, o);
+
+        new Float:dist = get_distance_f(origin, o);
+
+        if (dist < best)
+            best = dist;
+    }
+
+    return best;
+}

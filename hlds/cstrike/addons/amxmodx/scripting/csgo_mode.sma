@@ -1,0 +1,286 @@
+#include <amxmodx>
+#include <amxmisc>
+#include <nvault>
+#include <csgomod>
+
+#define PLUGIN "CS:GO Mode Manager"
+#define VERSION "1.1"
+#define AUTHOR "Gligorije (custom)"
+
+#define MODE_CLASSIC 0
+#define MODE_DM 1
+#define MODE_RETAKES 2
+
+new const g_szModeNames[][] =
+{
+    "Klasika (Bomb / Hostage)",
+    "DeathMatch (respawn + meni)",
+    "Retakes (bomb site obracuni)"
+};
+
+new g_iMenuMode;
+new g_iMenuMain;
+new g_vault;
+
+public plugin_init()
+{
+    register_plugin(PLUGIN, VERSION, AUTHOR);
+
+    g_vault = nvault_open("csgo_mode");
+
+    register_cvar("csgo_mode", "0");
+    register_cvar("csgo_mode_info", "1");
+
+    register_clcmd("say /rezim", "CmdOpenModeMenu");
+    register_clcmd("say_team /rezim", "CmdOpenModeMenu");
+    register_clcmd("say /mode", "CmdOpenModeMenu");
+    register_clcmd("say /modovi", "CmdOpenModeMenu");
+    register_concmd("amx_rezim", "CmdSetModeConsole", ADMIN_CVAR);
+
+    register_clcmd("say /meni", "CmdOpenMainMenu");
+    register_clcmd("say_team /meni", "CmdOpenMainMenu");
+
+    g_iMenuMode = menu_create("\wCS:GO \yRezim igre\w:", "MenuModeHandler");
+
+    new szBuffer[128], szNumber[12];
+    for (new i = 0; i < sizeof(g_szModeNames); i++)
+    {
+        formatex(szBuffer, charsmax(szBuffer), "\w[%d] \y%s", i + 1, g_szModeNames[i]);
+        formatex(szNumber, charsmax(szNumber), "%d", i);
+        menu_additem(g_iMenuMode, szBuffer, szNumber);
+    }
+
+    menu_setprop(g_iMenuMode, MPROP_EXIT, MEXIT_ALL);
+
+    g_iMenuMain = menu_create("\wCS:GO \yMeni\w:", "MenuMainHandler");
+
+    menu_additem(g_iMenuMain, "\wRezim igre \y(Klasika / DM / Retakes)", "1");
+    menu_additem(g_iMenuMain, "\wMoj profil \y(rank, skin, novac)", "2");
+    menu_additem(g_iMenuMain, "\wOruzje za DM \y(meni oruzja)", "3");
+    menu_additem(g_iMenuMain, "\wStatus servera \y(igraci, mapa)", "4");
+
+    menu_setprop(g_iMenuMain, MPROP_EXIT, MEXIT_ALL);
+}
+
+public CmdOpenMainMenu(id)
+{
+    if (!is_user_connected(id))
+        return PLUGIN_HANDLED;
+
+    menu_display(id, g_iMenuMain);
+    return PLUGIN_HANDLED;
+}
+
+public MenuMainHandler(id, menu, item)
+{
+    if (item == MENU_EXIT)
+    {
+        menu_destroy(menu);
+        return PLUGIN_HANDLED;
+    }
+
+    new szData[12], szName[64], iAccess, iCallback;
+    menu_item_getinfo(menu, item, iAccess, szData, charsmax(szData), szName, charsmax(szName), iCallback);
+
+    menu_destroy(menu);
+
+    new iChoice = str_to_num(szData);
+
+    switch (iChoice)
+    {
+        case 1:
+        {
+            CmdOpenModeMenu(id);
+        }
+        case 2:
+        {
+            ShowProfile(id);
+        }
+        case 3:
+        {
+            client_cmd(id, "say /dm");
+        }
+        case 4:
+        {
+            ShowServerInfo(id);
+        }
+    }
+
+    return PLUGIN_HANDLED;
+}
+
+ShowProfile(id)
+{
+    new szRank[32], szSkin[32];
+    csgo_get_current_rank_name(id, szRank, charsmax(szRank));
+    csgo_get_current_skin_name(id, szSkin, charsmax(szSkin));
+
+    new szStatus[64];
+    if (csgo_get_user_svip(id))
+        copy(szStatus, charsmax(szStatus), "SVIP");
+    else if (csgo_get_user_vip(id))
+        copy(szStatus, charsmax(szStatus), "VIP");
+    else
+        copy(szStatus, charsmax(szStatus), "Igrac");
+
+    new szClan[32];
+    if (csgo_get_user_clan(id))
+    {
+        csgo_get_user_clan_name(id, szClan, charsmax(szClan));
+        client_print_color(id, print_chat, "^4[CS:GO]^1 Rank: ^3%s^1 | Clan: ^3%s^1 | Skin: ^3%s^1 | Novac: ^3%.2f EUR^1 | Status: ^3%s",
+            szRank, szClan, szSkin, csgo_get_money(id), szStatus);
+    }
+    else
+    {
+        client_print_color(id, print_chat, "^4[CS:GO]^1 Rank: ^3%s^1 | Clan: ^3nema^1 | Skin: ^3%s^1 | Novac: ^3%.2f EUR^1 | Status: ^3%s",
+            szRank, szSkin, csgo_get_money(id), szStatus);
+    }
+}
+
+ShowServerInfo(id)
+{
+    new szMode = get_cvar_num("csgo_mode");
+
+    new players[32], num;
+    get_players(players, num);
+
+    new szMap[32];
+    get_mapname(szMap, charsmax(szMap));
+
+    client_print_color(id, print_chat, "^4[CS:GO]^1 Mapa: ^3%s^1 | Igraca: ^3%d^1 | Rezim: ^3%s^1",
+        szMap, num, g_szModeNames[(szMode < 0 || szMode > 2) ? 0 : szMode]);
+}
+
+public plugin_cfg()
+{
+    // Ucitavamo rezim iz baze da prezivi restart servera
+    new iMode = nvault_get(g_vault, "mode");
+
+    if (iMode >= MODE_CLASSIC && iMode <= MODE_RETAKES)
+    {
+        set_task(5.0, "TaskInitMode", iMode);
+    }
+    else
+    {
+        new szMode[4];
+        num_to_str(get_cvar_num("csgo_mode"), szMode, charsmax(szMode));
+        nvault_set(g_vault, "mode", szMode);
+    }
+}
+
+public TaskInitMode(iMode)
+{
+    ApplyMode(iMode);
+}
+
+public CmdOpenModeMenu(id)
+{
+    if (!is_user_connected(id))
+        return PLUGIN_HANDLED;
+
+    menu_display(id, g_iMenuMode);
+    return PLUGIN_HANDLED;
+}
+
+public MenuModeHandler(id, menu, item)
+{
+    if (item == MENU_EXIT)
+    {
+        menu_destroy(menu);
+        return PLUGIN_HANDLED;
+    }
+
+    new szData[12], szName[64], iAccess, iCallback;
+    menu_item_getinfo(menu, item, iAccess, szData, charsmax(szData), szName, charsmax(szName), iCallback);
+
+    menu_destroy(menu);
+
+    new iMode = str_to_num(szData);
+
+    if (!(get_user_flags(id) & ADMIN_CVAR))
+    {
+        client_print_color(id, print_chat, "^4[CS:GO]^1 Samo admini mogu promeniti rezim igre.");
+        return PLUGIN_HANDLED;
+    }
+
+    ApplyMode(iMode);
+
+    new szAdmin[32], szAuthid[32];
+    get_user_name(id, szAdmin, charsmax(szAdmin));
+    get_user_authid(id, szAuthid, charsmax(szAuthid));
+    log_amx("%s (%s) promenio rezim igre na: %s", szAdmin, szAuthid, g_szModeNames[iMode]);
+
+    return PLUGIN_HANDLED;
+}
+
+public CmdSetModeConsole(id, level, cid)
+{
+    new szMode[4];
+    read_argv(1, szMode, charsmax(szMode));
+
+    new iMode = str_to_num(szMode);
+
+    if (iMode < MODE_CLASSIC || iMode > MODE_RETAKES)
+    {
+        console_print(id, "* Koristenje: amx_rezim <0-2>  (0-Klasika, 1-DeathMatch, 2-Retakes)");
+        return PLUGIN_HANDLED;
+    }
+
+    ApplyMode(iMode);
+    console_print(id, "* Rezim igre promenjen na: %s", g_szModeNames[iMode]);
+
+    return PLUGIN_HANDLED;
+}
+
+ApplyMode(iMode)
+{
+    if (iMode < MODE_CLASSIC || iMode > MODE_RETAKES)
+        iMode = MODE_CLASSIC;
+
+    set_cvar_num("csgo_mode", iMode);
+
+    new szVaultValue[4];
+    num_to_str(iMode, szVaultValue, charsmax(szVaultValue));
+    nvault_set(g_vault, "mode", szVaultValue);
+
+    switch (iMode)
+    {
+        case MODE_DM:
+        {
+            set_cvar_num("mp_freezetime", 0);
+            set_cvar_num("mp_buytime", 20);
+            set_cvar_num("mp_roundtime", 10);
+            set_cvar_num("mp_startmoney", 16000);
+        }
+        case MODE_RETAKES:
+        {
+            set_cvar_num("mp_freezetime", 0);
+            set_cvar_num("mp_buytime", 10);
+            set_cvar_num("mp_roundtime", 1);
+            set_cvar_num("mp_c4timer", 40);
+            set_cvar_num("mp_startmoney", 16000);
+        }
+        default:
+        {
+            set_cvar_num("mp_freezetime", 6);
+            set_cvar_num("mp_buytime", 1);
+            set_cvar_num("mp_roundtime", 2);
+            set_cvar_num("mp_c4timer", 35);
+            set_cvar_num("mp_startmoney", 800);
+        }
+    }
+
+    if (get_cvar_num("csgo_mode_info"))
+    {
+        client_print(0, print_chat, "[CS:GO] Rezim igre: %s", g_szModeNames[iMode]);
+        client_print(0, print_chat, "[CS:GO] Novo podesavanje je aktivno od ove runde.");
+    }
+
+    // restartujemo rundu da se nova podesavanja odmah primene
+    set_task(0.2, "TaskRestartRound");
+}
+
+public TaskRestartRound()
+{
+    server_cmd("sv_restart 1");
+}

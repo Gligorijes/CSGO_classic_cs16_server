@@ -1,0 +1,175 @@
+#include <amxmodx>
+#include <fakemeta>
+#include <cstrike>
+#include <engine>
+#include <hamsandwich>
+
+#define PLUGIN "CS:GO QoL (AFK + Ping)"
+#define VERSION "1.0"
+#define AUTHOR "Gligorije (custom)"
+
+#define AFK_CHECK_INTERVAL 3.0
+
+new Float:g_zeroVec[3] = { 0.0, 0.0, 0.0 };
+
+new g_pAfkLimit, g_pPingLimit, g_pPingChecks, g_pAfkWarn;
+new Float:g_fLastOrigin[33][3];
+new Float:g_fLastAngles[33][3];
+new g_iAfk[33];
+new g_iPingWarnings[33];
+new g_iPingCount[33];
+
+public plugin_init()
+{
+    register_plugin(PLUGIN, VERSION, AUTHOR);
+    server_print("[CS:GO] %s v%s initialized.", PLUGIN, VERSION);
+
+    g_pAfkLimit = register_cvar("csgo_afk_limit", "45");
+    g_pAfkWarn = register_cvar("csgo_afk_warn", "20");
+    g_pPingLimit = register_cvar("csgo_max_ping", "120");
+    g_pPingChecks = register_cvar("csgo_max_ping_warnings", "2");
+
+    set_task(AFK_CHECK_INTERVAL, "TaskCheckAfk", 47, "", 0, "b");
+    set_task(15.0, "TaskCheckPing", 48, "", 0, "b");
+}
+
+public client_putinserver(id)
+{
+    ResetPlayer(id);
+}
+
+public client_disconnected(id)
+{
+    ResetPlayer(id);
+}
+
+public TaskCheckAfk()
+{
+    new iLimit = get_pcvar_num(g_pAfkLimit);
+    new iWarn = get_pcvar_num(g_pAfkWarn);
+
+    for (new i = 1; i <= get_maxplayers(); i++)
+    {
+        if (!is_user_connected(i))
+        {
+            ResetPlayer(i);
+            continue;
+        }
+
+        if (is_user_bot(i))
+            continue;
+
+        if (cs_get_user_team(i) != CS_TEAM_T && cs_get_user_team(i) != CS_TEAM_CT)
+        {
+            ResetPlayer(i);
+            continue;
+        }
+
+        if (get_user_flags(i) & ADMIN_IMMUNITY)
+        {
+            ResetPlayer(i);
+            continue;
+        }
+
+        new Float:origin[3], Float:angles[3];
+        pev(i, pev_origin, origin);
+        pev(i, pev_v_angle, angles);
+
+        if (get_distance_f(origin, g_fLastOrigin[i]) > 8.0 ||
+            floatabs(angles[0] - g_fLastAngles[i][0]) > 20.0 ||
+            floatabs(angles[1] - g_fLastAngles[i][1]) > 20.0)
+        {
+            // aktivan
+            g_fLastOrigin[i] = origin;
+            g_fLastAngles[i] = angles;
+            g_iAfk[i] = 0;
+            continue;
+        }
+
+        g_iAfk[i] += floatround(AFK_CHECK_INTERVAL);
+
+        if (g_iAfk[i] >= iLimit)
+        {
+            new szName[32], szUserId[12];
+            get_user_name(i, szName, charsmax(szName));
+            num_to_str(get_user_userid(i), szUserId, charsmax(szUserId));
+
+            client_print(0, print_chat, "[CS:GO] %s je bio AFK %d sekundi i je izbacen.", szName, iLimit);
+
+            server_cmd("kick #%s ^"Bio si AFK %d sekundi^"", szUserId, iLimit);
+
+            ResetPlayer(i);
+        }
+        else if (g_iAfk[i] >= iWarn)
+        {
+            client_print_color(i, print_chat, "^4[CS:GO]^1 Aktivan si vec duze vreme. Pokreni se ili ces biti izbacen za %d sekundi AFK-a.",
+                iLimit - g_iAfk[i]);
+        }
+    }
+}
+
+public TaskCheckPing()
+{
+    new iPingLimit = get_pcvar_num(g_pPingLimit);
+    new iMaxChecks = get_pcvar_num(g_pPingChecks);
+
+    for (new i = 1; i <= get_maxplayers(); i++)
+    {
+        if (!is_user_connected(i) || is_user_bot(i))
+        {
+            g_iPingCount[i] = 0;
+            g_iPingWarnings[i] = 0;
+            continue;
+        }
+
+        if (cs_get_user_team(i) != CS_TEAM_T && cs_get_user_team(i) != CS_TEAM_CT)
+            continue;
+
+        if (get_user_flags(i) & ADMIN_IMMUNITY)
+            continue;
+
+        new iPing, iLoss;
+        get_user_ping(i, iPing, iLoss);
+
+        if (iPing > iPingLimit)
+        {
+            g_iPingCount[i]++;
+
+            if (g_iPingCount[i] >= iMaxChecks)
+            {
+                new szName[32], szUserId[12];
+                get_user_name(i, szName, charsmax(szName));
+                num_to_str(get_user_userid(i), szUserId, charsmax(szUserId));
+
+                client_print(0, print_chat, "[CS:GO] %s je izbacen zbog visokog ping-a (%d ms).", szName, iPing);
+
+                server_cmd("kick #%s ^"Previsok ping: %d ms (max %d ms)^"", szUserId, iPing, iPingLimit);
+
+                g_iPingCount[i] = 0;
+                g_iPingWarnings[i] = 0;
+            }
+            else if (g_iPingWarnings[i] == 0)
+            {
+                g_iPingWarnings[i] = 1;
+
+                new szName[32];
+                get_user_name(i, szName, charsmax(szName));
+                client_print_color(0, print_chat, "^4[CS:GO]^1 %s ping je %d ms. Pre visoko! Max je %d ms.", szName, iPing, iPingLimit);
+            }
+        }
+        else
+        {
+            g_iPingCount[i] = 0;
+            g_iPingWarnings[i] = 0;
+        }
+    }
+}
+
+ResetPlayer(id)
+{
+    g_iAfk[id] = 0;
+    g_iPingCount[id] = 0;
+    g_iPingWarnings[id] = 0;
+    g_fLastOrigin[id] = g_zeroVec;
+    g_fLastAngles[id] = g_zeroVec;
+}

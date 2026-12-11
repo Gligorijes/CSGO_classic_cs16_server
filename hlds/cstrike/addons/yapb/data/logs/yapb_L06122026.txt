@@ -1,0 +1,41 @@
+2026-12-06 13:01:35 (ERROR): Custom config file not found. Loading defaults.
+2026-12-06 13:01:35 (ERROR): Name configuration file not found.
+2026-12-06 13:01:35 (ERROR): Chat file not found.
+2026-12-06 13:01:35 (ERROR): Couldn't open chatter system configuration
+2026-12-06 13:01:35 (ERROR): Weapon configuration file not found. Loading defaults.
+2026-12-06 13:01:35 (ERROR): Logos config file not found. Loading defaults.
+2026-12-06 13:01:35 (ERROR): Avatars config file not found. Avatars will not be displayed.
+2026-12-06 13:01:35 (ERROR): Difficulty config file not found. Loading defaults.
+2026-12-06 13:47:44 (ERROR): Custom config file not found. Loading defaults.
+2026-12-06 13:47:44 (ERROR): Name configuration file not found.
+2026-12-06 13:47:44 (ERROR): Chat file not found.
+2026-12-06 13:47:44 (ERROR): Couldn't open chatter system configuration
+2026-12-06 13:47:44 (ERROR): Weapon configuration file not found. Loading defaults.
+2026-12-06 13:47:44 (ERROR): Logos config file not found. Loading defaults.
+2026-12-06 13:47:44 (ERROR): Avatars config file not found. Avatars will not be displayed.
+2026-12-06 13:47:44 (ERROR): Difficulty config file not found. Loading defaults.
+2026-12-06 14:08:05 (ERROR): Custom config file not found. Loading defaults.
+2026-12-06 14:08:05 (ERROR): Name configuration file not found.
+2026-12-06 14:08:05 (ERROR): Chat file not found.
+2026-12-06 14:08:05 (ERROR): Couldn't open chatter system configuration
+2026-12-06 14:08:05 (ERROR): Weapon configuration file not found. Loading defaults.
+2026-12-06 14:08:05 (ERROR): Logos config file not found. Loading defaults.
+2026-12-06 14:08:05 (ERROR): Avatars config file not found. Avatars will not be displayed.
+2026-12-06 14:08:05 (ERROR): Difficulty config file not found. Loading defaults.
+2026-12-06 14:08:05 (ERROR): Unable to open Graph file for reading (filename: 'addons\yapb\data\graph\csgo_assault.graph').
+2026-12-06 14:09:15 (ERROR): Custom config file not found. Loading defaults.
+2026-12-06 14:09:15 (ERROR): Name configuration file not found.
+2026-12-06 14:09:15 (ERROR): Chat file not found.
+2026-12-06 14:09:15 (ERROR): Couldn't open chatter system configuration
+2026-12-06 14:09:15 (ERROR): Weapon configuration file not found. Loading defaults.
+2026-12-06 14:09:15 (ERROR): Logos config file not found. Loading defaults.
+2026-12-06 14:09:15 (ERROR): Avatars config file not found. Avatars will not be displayed.
+2026-12-06 14:09:15 (ERROR): Difficulty config file not found. Loading defaults.
+2026-12-06 14:15:15 (ERROR): Custom config file not found. Loading defaults.
+2026-12-06 14:15:15 (ERROR): Name configuration file not found.
+2026-12-06 14:15:15 (ERROR): Chat file not found.
+2026-12-06 14:15:15 (ERROR): Couldn't open chatter system configuration
+2026-12-06 14:15:15 (ERROR): Weapon configuration file not found. Loading defaults.
+2026-12-06 14:15:15 (ERROR): Logos config file not found. Loading defaults.
+2026-12-06 14:15:15 (ERROR): Avatars config file not found. Avatars will not be displayed.
+2026-12-06 14:15:15 (ERROR): Difficulty config file not found. Loading defaults.
