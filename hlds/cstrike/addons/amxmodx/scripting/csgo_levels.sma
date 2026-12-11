@@ -36,6 +36,7 @@ new playerData[MAX_PLAYERS + 1][playerInfo], playerDamage[MAX_PLAYERS + 1][MAX_P
 
 new Handle:sql, bool:sqlConnected, saveType, levelsLoaded, levelsDirty;
 
+new pcvar:saveTypePointer;
 new levelsEnabled, xpKill, xpHeadshot, xpBombPlant, xpBombDefuse, xpRoundWin, xpMvp, xpAssist, assistDamage, xpLevelUpBonus;
 
 new Float:moneyLevelUpReward;
@@ -44,7 +45,8 @@ public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 
-	bind_pcvar_num(get_cvar_pointer("csgo_save_type"), saveType);
+	saveTypePointer = get_cvar_pointer("csgo_save_type");
+	bind_pcvar_num(saveTypePointer ? saveTypePointer : create_cvar("csgo_save_type", "0"), saveType);
 	bind_pcvar_num(create_cvar("csgo_levels_enabled", "1"), levelsEnabled);
 	bind_pcvar_num(create_cvar("csgo_levels_xp_kill", "10"), xpKill);
 	bind_pcvar_num(create_cvar("csgo_levels_xp_headshot", "5"), xpHeadshot);

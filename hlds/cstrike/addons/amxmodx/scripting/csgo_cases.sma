@@ -89,7 +89,11 @@ public plugin_precache()
 	while (!feof(fileOpen)) {
 		fgets(fileOpen, lineData, charsmax(lineData)); trim(lineData);
 
+		// Custom (Gl): SKINS_PATHS= je konfiguraciona direktiva (putanja do modela),
+// nije skin linija — bez ovoga parser pada na file_exists i set_fail_state.
 		if (lineData[0] == ';' || lineData[0] == '^0' || lineData[0] == '/' || lineData[0] == '[' || lineData[0] == EOS) continue;
+
+		if (containi(lineData, "SKINS_PATHS") > -1) continue;
 
 		parse(lineData, tempValue[0], charsmax(tempValue[]), tempValue[1], charsmax(tempValue[]), tempValue[2], charsmax(tempValue[]),
 			tempValue[3], charsmax(tempValue[]), tempValue[4], charsmax(tempValue[]));
@@ -657,24 +661,19 @@ public load_inventory_handle(failState, Handle:query, error[], errorNum, tempId[
 	}
 }
 
-// SQL — persist all case/key counts (one INSERT ... ON DUPLICATE KEY UPDATE row per case type)
+// SQL — persist all case/key counts (one atomic INSERT ... ON DUPLICATE KEY UPDATE per case type)
 save_inventory(id)
 {
 	if (!sqlConnected || !is_user_connected(id)) return;
 
-	new queryData[512], query[128];
-
-	formatex(queryData, charsmax(queryData), "INSERT INTO `csgo_case_inventory` (name, steamid, case_type, cases, keys) VALUES ");
+	new queryData[256];
 
 	for (new i = 0; i < sizeof caseTypes; i++) {
-		formatex(query, charsmax(query), "%s(^"%s^", ^"%s^", %i, %i, %i)", i ? ", " : "", playerName[id], playerSteamId[id], i, playerData[id][PCASE_CASE][i], playerData[id][PCASE_KEY][i]);
+		formatex(queryData, charsmax(queryData), "INSERT INTO `csgo_case_inventory` (name, steamid, case_type, cases, keys) VALUES (^"%s^", ^"%s^", %i, %i, %i) ON DUPLICATE KEY UPDATE cases = %i, keys = %i;",
+			playerName[id], playerSteamId[id], i, playerData[id][PCASE_CASE][i], playerData[id][PCASE_KEY][i], playerData[id][PCASE_CASE][i], playerData[id][PCASE_KEY][i]);
 
-		add(queryData, charsmax(queryData), query);
+		SQL_ThreadQuery(sql, "ignore_handle", queryData);
 	}
-
-	add(queryData, charsmax(queryData), " ON DUPLICATE KEY UPDATE cases = VALUES(cases), keys = VALUES(keys);");
-
-	SQL_ThreadQuery(sql, "ignore_handle", queryData);
 }
 
 public ignore_handle(failState, Handle:query, error[], errorNum, data[], dataSize)

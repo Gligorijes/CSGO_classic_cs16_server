@@ -19,13 +19,14 @@ new const commandDaily[][] = { "say /daily", "say_team /daily", "say /nagrada", 
 
 new playerData[MAX_PLAYERS + 1][playerDaily], playerName[MAX_PLAYERS + 1][64], playerSteamId[MAX_PLAYERS + 1][35],
 	Handle:sql, bool:sqlConnected, dataLoaded, saveType, dailyEnabled, Float:dailyReward,
-	Float:streakBonus, streakCap, Float:weekBonus, hintShown;
+	Float:streakBonus, streakCap, Float:weekBonus, hintShown, saveTypePointer;
 
 public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 
-	bind_pcvar_num(get_cvar_pointer("csgo_save_type"), saveType);
+	saveTypePointer = get_cvar_pointer("csgo_save_type");
+	bind_pcvar_num(saveTypePointer ? saveTypePointer : create_cvar("csgo_save_type", "0"), saveType);
 	bind_pcvar_num(create_cvar("csgo_daily_enabled", "1"), dailyEnabled);
 	bind_pcvar_float(create_cvar("csgo_daily_reward", "1.00"), dailyReward);
 	bind_pcvar_float(create_cvar("csgo_daily_streak_bonus", "0.25"), streakBonus);
