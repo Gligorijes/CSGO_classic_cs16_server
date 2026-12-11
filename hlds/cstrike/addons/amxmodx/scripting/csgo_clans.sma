@@ -2762,7 +2762,7 @@ public _csgo_get_clan_members(clanId)
 
 stock save_member(id, status = 0, change = 0, const userName[] = "", const userSteamId[] = "")
 {
-	new queryData[256], safeName[64], playerSteamId[35], setWhereClause[128], whereClause[64];
+	new queryData[256], safeName[64], playerSteamId[35], setWhereClause[128], whereClause[128];
 
 	if (strlen(userName)) mysql_escape_string(userName, safeName, charsmax(safeName));
 	else copy(safeName, charsmax(safeName), playerData[id][SAFE_NAME]);

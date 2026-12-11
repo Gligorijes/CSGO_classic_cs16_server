@@ -26,6 +26,7 @@ public plugin_init()
 
 	register_event("Damage", "player_damage", "be", "2!0", "3=0", "4!0");
 	register_event("DeathMsg", "player_die", "ae");
+	register_logevent("round_start", 2, "1=Round_Start");
 
 	RegisterHam(Ham_Spawn, "player", "player_spawn", 1);
 
@@ -36,7 +37,18 @@ public client_putinserver(id)
 {
 	playerRevenge[id] = 0;
 
-	for (new i = 1; i <= MAX_PLAYERS; i++) playerDamage[id][i] = 0;
+	for (new i = 1; i <= MAX_PLAYERS; i++) {
+		playerDamage[id][i] = 0;
+		playerDamage[i][id] = 0;   // Custom (Gl): i kolona — slot reuse, stara steta
+	}
+}
+
+public round_start()
+{
+	// Custom (Gl): revenge obecanje ne sme da preživi rundu
+	for (new i = 1; i <= MAX_PLAYERS; i++) playerRevenge[i] = 0;
+
+	return PLUGIN_CONTINUE;
 }
 
 public player_spawn(id)
@@ -54,7 +66,7 @@ public player_damage(victim)
 
 	new attacker = get_user_attacker(victim);
 
-	if (!is_user_connected(attacker)) return PLUGIN_CONTINUE;
+	if (!is_user_connected(attacker) || is_user_bot(attacker) || is_user_bot(victim)) return PLUGIN_CONTINUE;
 
 	playerDamage[attacker][victim] += read_data(2);
 
@@ -73,15 +85,11 @@ public player_die()
 
 	playerRevenge[victim] = killer;
 
-	if (is_user_connected(killer) && killer != victim && get_user_team(victim) != get_user_team(killer)) {
+	// Custom (Gl): botovi nemaju naloge/novac — assист/revenge samo za prave igrače
+	if (is_user_connected(killer) && killer != victim && get_user_team(victim) != get_user_team(killer)
+		&& !is_user_bot(killer) && !is_user_bot(victim)) {
 		if (playerRevenge[killer] == victim && revengeEnabled) {
 			playerRevenge[killer] = 0;
-
-			ExecuteForward(assistForward, ForwardResult, killer, victim);
-
-			set_user_frags(killer, get_user_frags(killer) + 1);
-
-			cs_set_user_deaths(killer, cs_get_user_deaths(killer));
 
 			new money = min(cs_get_user_money(killer) + 300, 16000);
 
@@ -101,13 +109,14 @@ public player_die()
 			client_print_color(killer, victim, "%s %L", CHAT_PREFIX, killer, "CSGO_REVENGE_CHAT", victimName);
 
 			csgo_add_money(killer, revengeReward);
-			csgo_add_kill(killer);
+			// Custom (Gl): uklonjeni set_user_frags (lomi scoreboard),
+			// no-op cs_set_user_deaths i csgo_add_kill (dvostruko brojanje u ranku).
 		}
 
 		new assistant = 0, damage = 0;
 
 		for (new i = 1; i <= MAX_PLAYERS; i++) {
-			if (i != killer && is_user_connected(i) && get_user_team(i) == get_user_team(killer) && playerDamage[i][victim] >= assistDamage && playerDamage[i][victim] > damage) {
+			if (i != killer && is_user_connected(i) && !is_user_bot(i) && get_user_team(i) == get_user_team(killer) && playerDamage[i][victim] >= assistDamage && playerDamage[i][victim] > damage) {
 				assistant = i;
 				damage = playerDamage[i][victim];
 			}
@@ -115,10 +124,9 @@ public player_die()
 			playerDamage[i][victim] = 0;
 		}
 
-		if (assistant > 0 && damage > assistDamage) {
-			set_user_frags(assistant, get_user_frags(assistant) + 1);
-
-			cs_set_user_deaths(assistant, cs_get_user_deaths(assistant));
+		// Custom (Gl): off-by-one — sken bira >= a nagrada je tražila > (60 dmg = nema nagrade)
+		if (assistant > 0 && damage >= assistDamage) {
+			ExecuteForward(assistForward, ForwardResult, assistant, victim);
 
 			new money = min(cs_get_user_money(assistant) + 300, 16000);
 
@@ -147,7 +155,7 @@ public player_die()
 			client_print_color(assistant, victim, "%s %L", CHAT_PREFIX, assistant, "CSGO_ASSIST_CHAT", killerName, victimName);
 
 			csgo_add_money(assistant, assistReward);
-			csgo_add_kill(assistant);
+			// Custom (Gl): bez csgo_add_kill — pravi kill je vec brojan u rank sistemu.
 		}
 	}
 
