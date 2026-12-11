@@ -11,6 +11,7 @@
 #define ADMIN_FLAG	ADMIN_CVAR
 
 #define TASK_LOAD	9337
+#define TASK_SKINS	9338
 
 // Skin rarity constants — same layout as csgo_skins.ini and the skinRarity enum in csgo_core.sma
 #define RARITY_COMMON			1
@@ -22,27 +23,29 @@
 #define RARITY_EXCEEDINGLY_RARE	7
 #define RARITY_IMMORTAL		8
 
-// Per-mille rarity drop odds (out of 1000) per case open: Common 79.9%, Uncommon 15.9%,
-// Rare 3.2%, Mythical 0.64%, Knife/Glove-tier (Legenary/Ancient/Exceedingly Rare) 0.26%
-new const Float:rarityOdds[][] = { { 0.0, 0.0 }, { RARITY_COMMON, 799.0 }, { RARITY_UNCOMMON, 159.0 }, { RARITY_RATE, 32.0 },
-	{ RARITY_MYTHICAL, 6.4 }, { RARITY_LEGENDARY, 1.3 }, { RARITY_ANCIENT, 1.3 }, { RARITY_EXCEEDINGLY_RARE, 1.3 } };
+// Per-mille rarity drop odds per case open (index = rarity): Common 79.9%, Uncommon 15.9%, Rare 3.2%,
+// Mythical 0.64%, Knife/Glove-tier (Legendary/Ancient/Exceedingly Rare) 0.26% split between those tiers
+new const Float:rarityOdds[] = { 0.0, 799.0, 159.0, 32.0, 6.4, 0.87, 0.87, 0.86, 0.0 };
 
-// Rarity colors for chat announcements (index = rarity - 1)
+// Rarity colors for chat announcements (index = rarity - 1): white, gray-blue, light blue, dark blue, purple, pink, red, gold
 new const rarityColors[][] = { "", "^1", "^1", "^3", "^3", "^4", "^4", "^4" };
+
+// Skin data layout parsed from csgo_skins.ini (fields: "Skin Name" "Model Path" "Submodel Index" "Price" "Rarity")
+enum _:skinsInfo { SKIN_NAME[64], SKIN_MODEL[128], SKIN_SUBMODEL, SKIN_PRICE, SKIN_RARITY };
 
 // Case type pools: maximum rarity each case type can drop (rarity bands from GDD)
 // type 1 = CS:GO Weapon Case (Common/Uncommon/Rare), type 2 = Operation Bravo Case (adds Mythical),
 // type 3 = Chroma Case (adds Legendary/Ancient/Exceedingly Rare — knife/glove tier)
-new const caseTypes[][caseInfo] = {
-	{ 0,	"CS:GO Weapon Case",	"csgo_case_price_1",	"2.50",	RARITY_RATE },
-	{ 0,	"Operation Bravo Case",	"csgo_case_price_2",	"5.00",	RARITY_MYTHICAL },
-	{ 0,	"Chroma Case",		"csgo_case_price_3",	"10.00",	RARITY_EXCEEDINGLY_RARE }
-};
-
-enum _:caseInfo { CASE_TYPE, CASE_NAME[32], CASE_CVAR[24], CASE_DEFVAL[8], CASE_MAX_RARITY, Float:CASE_PRICE_FLOAT };
+enum _:caseInfo { CASE_TYPE, CASE_NAME[32], CASE_CVAR[24], CASE_DEFVAL[8], CASE_MAX_RARITY, Float:CASE_PRICE_POINTER };
 enum _:playerCase { PCASE_CASE, PCASE_KEY };
 
-new Array:skins;
+new caseTypes[][caseInfo] = {
+	{ 0,	"CS:GO Weapon Case",	"csgo_case_price_1",	"2.50",	RARITY_RATE,	0 },
+	{ 0,	"Operation Bravo Case",	"csgo_case_price_2",	"5.00",	RARITY_MYTHICAL,	0 },
+	{ 0,	"Chroma Case",		"csgo_case_price_3",	"10.00",	RARITY_EXCEEDINGLY_RARE,	0 }
+};
+
+new Array:skins, Array:playerSkins[MAX_PLAYERS + 1];
 
 new playerData[MAX_PLAYERS + 1][playerCase][sizeof caseTypes], playerName[MAX_PLAYERS + 1][64], playerSteamId[MAX_PLAYERS + 1][35],
 	Handle:sql, bool:sqlConnected, saveType, stTrakChance;
@@ -58,26 +61,22 @@ public plugin_init()
 	register_concmd("amx_case_give_key", "cmd_case_give_key", ADMIN_FLAG, "<name/#id> <type> <count>");
 
 	for (new i = 0; i < sizeof caseTypes; i++) {
-		caseTypes[i][CASE_PRICE_FLOAT] = create_cvar(caseTypes[i][CASE_CVAR], caseTypes[i][CASE_DEFVAL]);
+		bind_pcvar_float(create_cvar(caseTypes[i][CASE_CVAR], caseTypes[i][CASE_DEFVAL]), caseTypes[i][CASE_PRICE_POINTER]);
 	}
 
-	caseKeyPrice = str_to_float("2.50");
-	stTrakChance = 10;
-
-	bind_pcvar_num(get_cvar_pointer("csgo_save_type"), saveType);
-	bind_pcvar_num(get_cvar_pointer("csgo_stattrak_chance"), stTrakChance);
-
 	bind_pcvar_float(create_cvar("csgo_case_key_price", "2.50"), caseKeyPrice);
-	bind_pcvar_float(create_cvar("csgo_case_price_1", "2.50"), caseTypes[0][CASE_PRICE_FLOAT]);
-	bind_pcvar_float(create_cvar("csgo_case_price_2", "5.00"), caseTypes[1][CASE_PRICE_FLOAT]);
-	bind_pcvar_float(create_cvar("csgo_case_price_3", "10.00"), caseTypes[2][CASE_PRICE_FLOAT]);
+
+	new saveTypePointer = get_cvar_pointer("csgo_save_type"), statTrakPointer = get_cvar_pointer("csgo_stattrak_chance");
+
+	bind_pcvar_num(saveTypePointer ? saveTypePointer : create_cvar("csgo_save_type", "0"), saveType);
+	bind_pcvar_num(statTrakPointer ? statTrakPointer : create_cvar("csgo_stattrak_chance", "10"), stTrakChance);
 }
 
 public plugin_precache()
 {
-	skins = ArrayCreate(64);
+	skins = ArrayCreate(skinsInfo);
 
-	new file[128], skinName[64], skinModel[128], lineData[256], tempValue[5][128], bool:error;
+	new file[128], skin[skinsInfo], lineData[256], tempValue[5][128], bool:error;
 
 	get_localinfo("amxx_configsdir", file, charsmax(file));
 	format(file, charsmax(file), "%s/csgo_skins.ini", file);
@@ -94,16 +93,20 @@ public plugin_precache()
 		parse(lineData, tempValue[0], charsmax(tempValue[]), tempValue[1], charsmax(tempValue[]), tempValue[2], charsmax(tempValue[]),
 			tempValue[3], charsmax(tempValue[]), tempValue[4], charsmax(tempValue[]));
 
-		formatex(skinName, charsmax(skinName), tempValue[0]);
-		formatex(skinModel, charsmax(skinModel), tempValue[1]);
+		formatex(skin[SKIN_NAME], charsmax(skin[SKIN_NAME]), tempValue[0]);
+		formatex(skin[SKIN_MODEL], charsmax(skin[SKIN_MODEL]), tempValue[1]);
 
-		if (!file_exists(skinModel)) {
-			log_to_file("csgo-error.log", "[CS:GO] The file %s containing the skin %s does not exist!", skinModel, skinName);
+		skin[SKIN_SUBMODEL] = str_to_num(tempValue[2]);
+		skin[SKIN_PRICE] = str_to_num(tempValue[3]);
+		skin[SKIN_RARITY] = str_to_num(tempValue[4]);
+
+		if (!file_exists(skin[SKIN_MODEL])) {
+			log_to_file("csgo-error.log", "[CS:GO] The file %s containing the skin %s does not exist!", skin[SKIN_MODEL], skin[SKIN_NAME]);
 
 			error = true;
 		}
 
-		ArrayPushString(skins, skinName);
+		ArrayPushArray(skins, skin);
 	}
 
 	fclose(fileOpen);
@@ -113,6 +116,8 @@ public plugin_precache()
 	if (!ArraySize(skins)) set_fail_state("[CS:GO] No skin has been loaded. Check the configuration file csgo_skins.ini!");
 
 	log_amx("Loaded %i skins for cases.", ArraySize(skins));
+
+	for (new i = 1; i <= MAX_PLAYERS; i++) playerSkins[i] = ArrayCreate(64);
 }
 
 public plugin_cfg()
@@ -160,6 +165,8 @@ public plugin_end()
 {
 	ArrayDestroy(skins);
 
+	for (new i = 1; i <= MAX_PLAYERS; i++) ArrayDestroy(playerSkins[i]);
+
 	SQL_FreeHandle(sql);
 }
 
@@ -177,17 +184,23 @@ public client_putinserver(id)
 
 	mysql_escape_string(playerName[id], playerName[id], charsmax(playerName[]));
 
+	ArrayClear(playerSkins[id]);
+
 	set_task(0.1, "load_inventory", id + TASK_LOAD);
+	set_task(0.1, "load_owned_skins", id + TASK_SKINS);
 }
 
 public client_disconnected(id)
 {
 	remove_task(id + TASK_LOAD);
+	remove_task(id + TASK_SKINS);
 
 	for (new i = 0; i < sizeof caseTypes; i++) {
 		playerData[id][PCASE_CASE][i] = 0;
 		playerData[id][PCASE_KEY][i] = 0;
 	}
+
+	ArrayClear(playerSkins[id]);
 }
 
 // Cases menu — say /cases
@@ -212,7 +225,7 @@ public cases_menu(id)
 	formatex(menuData, charsmax(menuData), "\wShow my inventory");
 	menu_additem(menu, menuData);
 
-	formatex(menuData, charsmax(menuData), "%L", id, "MENU_EXIT");
+	formatex(menuData, charsmax(menuData), "%L", id, "CSGO_MENU_EXIT");
 	menu_setprop(menu, MPROP_EXITNAME, menuData);
 
 	menu_display(id, menu);
@@ -249,11 +262,11 @@ public cases_buy_menu(id)
 	new menuData[128], menu = menu_create("Choose a case to buy (case + key):", "cases_buy_menu_handle");
 
 	for (new i = 0; i < sizeof caseTypes; i++) {
-		formatex(menuData, charsmax(menuData), "\w%s \y[$%.2f + $%.2f key]", caseTypes[i][CASE_NAME], caseTypes[i][CASE_PRICE_FLOAT], caseKeyPrice);
+		formatex(menuData, charsmax(menuData), "\w%s \y[$%.2f + $%.2f key]", caseTypes[i][CASE_NAME], caseTypes[i][CASE_PRICE_POINTER], caseKeyPrice);
 		menu_additem(menu, menuData);
 	}
 
-	formatex(menuData, charsmax(menuData), "%L", id, "MENU_EXIT");
+	formatex(menuData, charsmax(menuData), "%L", id, "CSGO_MENU_EXIT");
 	menu_setprop(menu, MPROP_EXITNAME, menuData);
 
 	menu_display(id, menu);
@@ -273,7 +286,7 @@ public cases_buy_menu_handle(id, menu, item)
 
 	if (item < 0 || item >= sizeof caseTypes) return PLUGIN_HANDLED;
 
-	new Float:total = caseTypes[item][CASE_PRICE_FLOAT] + caseKeyPrice;
+	new Float:total = caseTypes[item][CASE_PRICE_POINTER] + caseKeyPrice;
 
 	if (csgo_get_money(id) < total) {
 		client_print_color(id, id, "%s You need ^3$%.2f^1 (case + key) but only have ^3$%.2f^1.", CHAT_PREFIX, total, csgo_get_money(id));
@@ -309,7 +322,7 @@ public cases_open_menu(id)
 		menu_additem(menu, menuData);
 	}
 
-	formatex(menuData, charsmax(menuData), "%L", id, "MENU_EXIT");
+	formatex(menuData, charsmax(menuData), "%L", id, "CSGO_MENU_EXIT");
 	menu_setprop(menu, MPROP_EXITNAME, menuData);
 
 	menu_display(id, menu);
@@ -376,6 +389,8 @@ open_case(id, caseType)
 
 	csgo_give_skin(id, skinId);
 
+	ArrayPushString(playerSkins[id], skin[SKIN_NAME]);
+
 	new bool:statTrak = (stTrakChance > 0 && random_num(1, 100) <= stTrakChance);
 
 	if (statTrak) csgo_mark_skin_stattrak(id, skinId);
@@ -397,6 +412,7 @@ open_case(id, caseType)
 stock roll_case_skin(id, caseType)
 {
 	new maxRarity = caseTypes[caseType][CASE_MAX_RARITY], skin[skinsInfo], available, i;
+	new Float:odds, Float:current;
 
 	for (i = 0; i < ArraySize(skins); i++) {
 		ArrayGetArray(skins, i, skin);
@@ -404,27 +420,44 @@ stock roll_case_skin(id, caseType)
 		if (skin[SKIN_RARITY] < 1 || skin[SKIN_RARITY] > maxRarity || skin[SKIN_RARITY] == RARITY_IMMORTAL || has_skin(id, i)) continue;
 
 		available++;
+		odds += rarityOdds[skin[SKIN_RARITY]];
 	}
 
 	if (!available) return -1;
 
-	new Float:odds = random_float(0.0, available), Float:current = 0.0;
+	odds = random_float(0.0, odds);
 
 	for (i = 0; i < ArraySize(skins); i++) {
 		ArrayGetArray(skins, i, skin);
 
 		if (skin[SKIN_RARITY] < 1 || skin[SKIN_RARITY] > maxRarity || skin[SKIN_RARITY] == RARITY_IMMORTAL || has_skin(id, i)) continue;
 
-		current += rarityOdds[skin[SKIN_RARITY]][1];
+		current += rarityOdds[skin[SKIN_RARITY]];
 
-		if (current >= odds) {
-			if (i < 0) return -1;
-
-			return i;
-		}
+		if (current >= odds) return i;
 	}
 
 	return -1;
+}
+
+// Checks whether the player already owns a skin (owned skins are cached from csgo_skins at connect)
+stock has_skin(id, skinId)
+{
+	if (skinId < 0 || skinId >= ArraySize(skins)) return 0;
+
+	static skinName[64];
+
+	ArrayGetString(skins, skinId, skinName, charsmax(skinName));
+
+	for (new i = 0; i < ArraySize(playerSkins[id]); i++) {
+		static ownedName[64];
+
+		ArrayGetString(playerSkins[id], i, ownedName, charsmax(ownedName));
+
+		if (equal(ownedName, skinName)) return 1;
+	}
+
+	return 0;
 }
 
 // SHOW INVENTORY: case + key counts per type
@@ -519,6 +552,53 @@ public cmd_case_give_key(id, level, cid)
 	log_to_file("csgo-admin.log", "Admin %s gave %i x %s (keys) to player %s.", playerName[id], count, caseTypes[caseType][CASE_NAME], playerName[target]);
 
 	return PLUGIN_HANDLED;
+}
+
+// SQL — load the list of skins owned by the player (async, from csgo_skins written by csgo_core)
+public load_owned_skins(id)
+{
+	id -= TASK_SKINS;
+
+	if (!sqlConnected) {
+		set_task(1.0, "load_owned_skins", id + TASK_SKINS);
+
+		return;
+	}
+
+	new queryData[256], tempId[1];
+
+	tempId[0] = id;
+
+	switch (saveType) {
+		case SAVE_NAME: formatex(queryData, charsmax(queryData), "SELECT skin FROM `csgo_skins` WHERE name = ^"%s^";", playerName[id]);
+		case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "SELECT skin FROM `csgo_skins` WHERE steamid = ^"%s^";", playerSteamId[id]);
+	}
+
+	SQL_ThreadQuery(sql, "load_owned_skins_handle", queryData, tempId, sizeof(tempId));
+}
+
+public load_owned_skins_handle(failState, Handle:query, error[], errorNum, tempId[], dataSize)
+{
+	new id = tempId[0];
+
+	// Async callback may arrive after the player disconnected
+	if (!is_user_connected(id)) return;
+
+	if (failState) {
+		log_to_file("csgo-error.log", "[CS:GO Cases] Owned skins SQL Error: %s (%d)", error, errorNum);
+
+		return;
+	}
+
+	while (SQL_MoreResults(query)) {
+		static skinName[64];
+
+		SQL_ReadResult(query, SQL_FieldNameToNum(query, "skin"), skinName, charsmax(skinName));
+
+		ArrayPushString(playerSkins[id], skinName);
+
+		SQL_NextRow(query);
+	}
 }
 
 // SQL — load per-player case/key counts (async, per case type)
