@@ -13,7 +13,6 @@
 #define MAX_SKIN_MAP		2048		// max skins loaded from csgo_skins.ini
 #define MAX_OFFER_AGG		64		// max aggregated (skin, owner) pairs during verification
 #define SKIN_INVALID		-1
-#define TASK_SQL_INIT	4821
 
 // Trade session states
 enum _:tradeStates { TRADE_NONE, TRADE_BUILD, TRADE_REVIEW, TRADE_CONFIRM, TRADE_EXECUTING };
@@ -310,6 +309,16 @@ stock clear_inventory(id)
 
 // Commands
 
+// Checks if the player can be invited into a new trade (connected human, not in a session already)
+stock can_trade_with(player)
+{
+	if (!is_user_connected(player) || is_user_bot(player) || is_user_hltv(player)) return false;
+
+	if (find_session(player)) return false;
+
+	return true;
+}
+
 public cmd_trade(id)
 {
 	if (!tradeEnabled) {
@@ -339,10 +348,10 @@ public cmd_trade(id)
 	if (args[0] == '#') {
 		new index = str_to_num(args[1]);
 
-		if (index > 0 && index <= MAX_PLAYERS && is_user_connected(index) && !is_user_bot(index) && !is_user_hltv(index) && index != id) target = index;
+		if (index > 0 && index <= MAX_PLAYERS && index != id && can_trade_with(index)) target = index;
 	} else if (args[0]) {
 		for (new player = 1; player <= MAX_PLAYERS; player++) {
-			if (!is_user_connected(player) || is_user_bot(player) || is_user_hltv(player) || player == id) continue;
+			if (player == id || !can_trade_with(player)) continue;
 			if (containi(playerName[player], args) != -1) {
 				target = player;
 				break;
@@ -428,7 +437,7 @@ public trade_picker_handle(id, menu, item)
 
 	new target = str_to_num(itemData);
 
-	if (!is_user_connected(id) || !is_user_connected(target) || is_user_bot(target) || is_user_hltv(target) || target == id) {
+	if (!is_user_connected(id) || target == id || !can_trade_with(target)) {
 		client_print_color(id, id, "%s That player is not available anymore.", CHAT_PREFIX);
 
 		return PLUGIN_HANDLED;
@@ -479,8 +488,13 @@ stock show_builder(id)
 
 public trade_builder_handle(id, menu, item)
 {
+	new initiator = find_session(id);
+
 	if (item == MENU_EXIT) {
 		menu_destroy(menu);
+
+		// The target gets his offer review menu back when he leaves the builder
+		if (initiator && tradeSession[initiator][STATE] == TRADE_REVIEW && side_of(id, initiator) == 2) show_offer_menu(id);
 
 		return PLUGIN_HANDLED;
 	}
@@ -488,8 +502,6 @@ public trade_builder_handle(id, menu, item)
 	new itemData[24], itemAccess, itemCallback;
 
 	menu_item_getinfo(menu, item, itemAccess, itemData, charsmax(itemData), _, _, itemCallback);
-
-	new initiator = find_session(id);
 
 	menu_destroy(menu);
 
@@ -508,7 +520,10 @@ public trade_builder_handle(id, menu, item)
 		client_print_color(id, id, "%s Type the euro amount you want to offer.", CHAT_PREFIX);
 		client_cmd(id, "messagemode TRADE_EURO");
 	} else if (equal(itemData, "remove")) show_remove_menu(id);
-	else if (equal(itemData, "send")) builder_send(id, initiator, side);
+	else if (equal(itemData, "remove_disabled")) {
+		client_print_color(id, id, "%s Your side is empty - nothing to remove.", CHAT_PREFIX);
+		show_builder(id);
+	} else if (equal(itemData, "send")) builder_send(id, initiator, side);
 	else if (equal(itemData, "cancel")) cancel_trade_with(id);
 
 	return PLUGIN_HANDLED;

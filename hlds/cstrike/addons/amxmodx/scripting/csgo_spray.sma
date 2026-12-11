@@ -62,6 +62,7 @@ new g_sprayParams[SPRAY_WEAPONS][SprayParams];
 new g_pEnabled;
 new g_pStrength;
 new g_pTrainer;
+new g_pNoRecoil;   // Custom (Gl): no-recoil mod za merenje patterna
 
 // Pattern po igracu: trenutno oruzje (index) + broj metaka u seriji
 new g_sprayWeapon[33];
@@ -84,6 +85,7 @@ public plugin_init()
     g_pEnabled = register_cvar("csgo_spray_enabled", "1");
     g_pStrength = register_cvar("csgo_spray_strength", "1.0");
     g_pTrainer = register_cvar("csgo_spray_trainer", "0");
+    g_pNoRecoil = register_cvar("csgo_spray_norecoil", "0");   // 1 = view ne kickuje (pogledaj gde metci idu)
 
     register_clcmd("say /sprayguide", "CmdSprayGuide", 0, "- pattern + tacke trenutnog oruzja");
     register_clcmd("say /spray", "CmdSprayToggleMenu", 0, "- spray podesavanja");
@@ -288,6 +290,21 @@ public FwdWeaponFire(ent)
     new Float:strength = get_pcvar_float(g_pStrength);
 
     new Float:punch[3];
+
+    // Custom (Gl): no-recoil mod — engine kick se u potpunosti gusi svakim
+    // hicem (pogled ostaje ravan, vidi se samo gde metci zaista idu).
+    // Za merenje/tuning patterna: ukucaj csgo_spray_norecoil 1 u konzoli.
+    if (get_pcvar_num(g_pNoRecoil))
+    {
+        punch[0] = 0.0;
+        punch[1] = 0.0;
+        punch[2] = 0.0;
+
+        set_pev(id, pev_punchangle, punch);
+
+        return HAM_IGNORED;
+    }
+
     punch[0] = g_pattern[w][step][0] * strength;
     punch[1] = g_pattern[w][step][1] * strength;
     punch[2] = 0.0;
