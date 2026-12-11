@@ -2,30 +2,42 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>Cstrike MOTD</title>
+<title>CS:GO Remake 1.6</title>
 <style type="text/css">
-       body {
-            background: #000;
-            margin: 8px;
-            color: #FFB000;
-            font: normal 16px/20px Verdana, Tahoma, sans-serif;
-        }
-
-        a {
-            color: #FFF;
-            text-decoration: underline;
-        }
-
-        a:hover {
-            color: #EEE;
-            text-decoration: none;
-        }
+body { background: #0b0f14; color: #d5dee5; margin: 8px;
+       font: normal 14px/18px Verdana, Tahoma, sans-serif; }
+h1 { color: #f0a500; font-size: 18px; margin: 4px 0; }
+h2 { color: #5fb2ff; font-size: 14px; margin: 8px 0 2px 0; }
+code { color: #9bf58a; }
+hr { border: 0; border-top: 1px solid #2b3640; }
 </style>
 </head>
 <body>
-You are playing Counter-Strike v1.6<br>
-Visit the official CS web site @<br>
-www.counter-strike.net<br>
-<a href="http://www.counter-strike.net">Visit Counter-Strike.net</a>
+<h1>CS:GO Remake 1.6 Server</h1>
+ReHLDS / AMXX 1.10 &middot; sys_ticrate 1000 &middot; rezimi: Klasika / DeathMatch / Retakes
+<hr>
+
+<h2>Za najbolju registraciju metaka (hitreg)</h2>
+Server je na 1000 tika, ali i tvoj klijent mora biti nepokvaren. U konzoli (~) ukucaj:
+<br>
+<code>ex_interp 0.01</code> (ili 0.02)<br>
+<code>cl_updaterate 101</code> &nbsp;|&nbsp; <code>cl_cmdrate 101</code><br>
+<code>rate 25000</code><br>
+<code>fps_max 101</code> (ili 200; bitno: ne max na neodredjeno)<br>
+Proveri sa: <code>net_graph 1</code> — choke/loss treba da bude 0, fps stabilno.
+<hr>
+
+<h2>Komande</h2>
+<code>say /meni</code> — glavni meni (rezim, profil, oruzje, status)<br>
+<code>say /rezim</code> — Klasika / DeathMatch / Retakes (admin)<br>
+<code>say /dm</code> — izbor oruzja za DeathMatch<br>
+<code>say /sprayguide</code> — Valorant-stil spray pattern za tvoje oruzje<br>
+<code>say /bench</code> — tvoje hitreg statistike (tacnost po distanci)<br>
+<hr>
+
+<h2>Rezimi</h2>
+<b>Klasika</b> — standardni CS 1.6/CS:GO pogodak, prva runda nozeva<br>
+<b>DeathMatch</b> — respawn 0.5s, spawn dalje od neprijatelja, /dm loadout meni<br>
+<b>Retakes</b> — slucajan bombsite, C4 slucajnom T, obracun na site-u<br>
 </body>
 </html>
