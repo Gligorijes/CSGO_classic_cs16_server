@@ -272,7 +272,7 @@ stock load_skins_config()
 }
 
 // SQL - loads every owned skin of the player (async, read-only on the csgo_core table)
-stock load_inventory(id, state)
+stock load_inventory(id, loadState)
 {
 	if (!is_user_connected(id)) return;
 
@@ -284,7 +284,7 @@ stock load_inventory(id, state)
 	get_user_authid(id, playerSteamId, charsmax(playerSteamId));
 
 	tempId[0] = id;
-	tempId[1] = state;
+	tempId[1] = loadState;
 
 	switch (get_save_type()) {
 		case SAVE_NAME: formatex(queryData, charsmax(queryData), "SELECT * FROM `csgo_skins` WHERE name = ^"%s^";", playerSafeName);
@@ -804,9 +804,9 @@ stock reset_player_state(id)
 // Reads the save type cvar owned by csgo_core (0 = name, 1 = steamid)
 stock get_save_type()
 {
-	new Handle:pcvar = get_cvar_pointer("csgo_save_type");
+	new saveTypePointer = get_cvar_pointer("csgo_save_type");
 
-	return pcvar ? get_pcvar_num(pcvar) : SAVE_NAME;
+	return saveTypePointer ? get_pcvar_num(saveTypePointer) : SAVE_NAME;
 }
 
 stock get_weapon_display_name(weapon[], output[], len)
