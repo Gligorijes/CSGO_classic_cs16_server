@@ -26,8 +26,9 @@ Stanje prije početka (catch-up):
 | 2 HUD | ✅ **v1 GOTOV** — killfeed+streak, damage indikator, skor HUD |
 | 3 Crosshair | ✅ **v1 GOTOV** — /crosshair meni (velicina/boja), nvault |
 | GDD fixovi | 🔄 **U TOKU** — paket 1-3: accounts race+hash, StatTrak sistem, clans fee, assist/revenge economy, molotov/smoke cleanup |
-| GDD novi moduli | 🔄 **U TOKU** — 6 agentа: levels, craft, cases, daily, inventory, trade |
-| Web GUI (faza 6) | ⏳ MOTD /invweb prvo, pravi web kasnije |
+| GDD novi moduli | ✅ **SVI GOTOVI** — daily, levels, cases, trade, craft, inventory (59/59 cisto, boot-verifikovano) |
+| CS2 Smoke apiksimacija | ✅ **GOTOVA** — csgo_cs2smoke (persistentni klaster + bullet interakcija) |
+| Web GUI (faza 6) | ✅ **v1** — MOTD /invweb; pravi web kasnije |
 
 ### Ključni nalaz FAZE A (izmereno)
 - **Plugin kôd NE degradira tick** (A/B: aktivni vs pauzirani = isti jitter)
