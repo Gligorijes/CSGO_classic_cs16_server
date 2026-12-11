@@ -484,6 +484,10 @@ public plugin_natives()
 	register_native("csgo_get_min_players", "_csgo_get_min_players", 0);
 	register_native("csgo_give_random_skin", "_csgo_give_random_skin", 1);
 	register_native("csgo_is_skin_stattrak", "_csgo_is_skin_stattrak", 1);   // custom (Gl)
+	register_native("csgo_give_skin", "_csgo_give_skin", 1);   // custom (Gl): daje konkretan skin (cases/craft/trade)
+	register_native("csgo_remove_skin", "_csgo_remove_skin", 1);   // custom (Gl): uklanjaskin iz inventara
+	register_native("csgo_mark_skin_stattrak", "_csgo_mark_skin_stattrak", 1);   // custom (Gl): ST mark na skin
+	register_native("csgo_get_owned_skin_count", "_csgo_get_owned_skin_count", 1);   // custom (Gl): broj skinova u inventaru
 }
 
 public plugin_end()
@@ -3649,6 +3653,83 @@ public _csgo_is_skin_stattrak(id)
 	ArrayGetArray(skins, skinId, skin);
 
 	return is_stattrak_key(id, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]) ? 1 : 0;
+}
+
+// Custom (Gl): daje konkretan skin po ID-iju (za cases/craft/trade module)
+public _csgo_give_skin(id, skinId)
+{
+	if (!is_user_connected(id) || !playerData[id][SKINS_LOADED] || skinId < 0 || skinId >= ArraySize(skins)) return 0;
+
+	static skin[skinsInfo];
+
+	ArrayGetArray(skins, skinId, skin);
+
+	add_skin(id, skinId, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]);
+
+	return 1;
+}
+
+// Custom (Gl): uklanja jedan skin iz inventara (craft/trade-up/sell)
+public _csgo_remove_skin(id, skinId)
+{
+	if (!is_user_connected(id) || !playerData[id][SKINS_LOADED] || skinId < 0 || skinId >= ArraySize(skins)) return 0;
+
+	static skin[skinsInfo];
+	static playerSkin[playerSkinsInfo];
+
+	ArrayGetArray(skins, skinId, skin);
+
+	for (new i = 0; i < ArraySize(playerSkins[id]); i++) {
+		ArrayGetArray(playerSkins[id], i, playerSkin);
+
+		if (playerSkin[SKIN_ID] == skinId) {
+			new queryData[256], skinSafeName[64], weaponShort[35];
+
+			mysql_escape_string(skin[SKIN_NAME], skinSafeName, charsmax(skinSafeName));
+			copy(weaponShort, charsmax(weaponShort), skin[SKIN_WEAPON_SHORT]);
+
+			switch (saveType) {
+				case SAVE_NAME: formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_skins` WHERE name = ^"%s^" AND weapon = '%s' AND skin = '%s';", playerData[id][SAFE_NAME], weaponShort, skinSafeName);
+				case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_skins` WHERE steamid = ^"%s^" AND weapon = '%s' AND skin = '%s';", playerData[id][STEAM_ID], weaponShort, skinSafeName);
+			}
+
+			SQL_ThreadQuery(sql, "ignore_handle", queryData);
+
+			if (playerData[id][ACTIVE][get_weapon_id(skin[SKIN_WEAPON_SHORT])] == skinId) {
+				playerData[id][ACTIVE][get_weapon_id(skin[SKIN_WEAPON_SHORT])] = NONE;
+
+				remove_skin(id, skinId, weaponShort, skinSafeName);
+			}
+
+			ArrayDeleteItem(playerSkins[id], i);
+
+			return 1;
+		}
+	}
+
+	return 0;
+}
+
+// Custom (Gl): oznacava (weapon, skin) kao StatTrak u bazi + memoriji
+public _csgo_mark_skin_stattrak(id, skinId)
+{
+	if (!is_user_connected(id) || !stTrakLoaded[id] || skinId < 0 || skinId >= ArraySize(skins)) return 0;
+
+	static skin[skinsInfo];
+
+	ArrayGetArray(skins, skinId, skin);
+
+	mark_stattrak_skin(id, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]);
+
+	return 1;
+}
+
+// Custom (Gl): broj skinova koje igrac poseduje (za /inv i trade menije)
+public _csgo_get_owned_skin_count(id)
+{
+	if (!is_user_connected(id) || !playerData[id][SKINS_LOADED]) return 0;
+
+	return ArraySize(playerSkins[id]);
 }
 
 public ignore_handle(failState, Handle:query, error[], errorNum, data[], dataSize)

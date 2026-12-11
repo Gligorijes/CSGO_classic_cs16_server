@@ -287,6 +287,45 @@ native csgo_get_weapon_stattrak(id, weapon);
 native csgo_is_skin_stattrak(id);
 
 /**
+ * Gives the player a specific skin by its id (used by cases, crafting, trade).
+ *
+ * @param id        Player index
+ * @param skinId    Skin index
+ *
+ * @return          1 on success, 0 otherwise
+ */
+native csgo_give_skin(id, skinId);
+
+/**
+ * Removes one copy of a skin from the player's inventory.
+ *
+ * @param id        Player index
+ * @param skinId    Skin index
+ *
+ * @return          1 on success, 0 if the player doesn't own the skin
+ */
+native csgo_remove_skin(id, skinId);
+
+/**
+ * Marks the (weapon, skin) pair as a StatTrak(TM) version for the player.
+ *
+ * @param id        Player index
+ * @param skinId    Skin index
+ *
+ * @return          1 on success, 0 otherwise
+ */
+native csgo_mark_skin_stattrak(id, skinId);
+
+/**
+ * Returns the number of skins the player owns.
+ *
+ * @param id        Player index
+ *
+ * @return          Owned skin count
+ */
+native csgo_get_owned_skin_count(id);
+
+/**
  * Checks if player has VIP account.
  *
  * @param id        Player index
