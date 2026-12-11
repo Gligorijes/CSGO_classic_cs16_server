@@ -23,7 +23,7 @@ Stanje prije početka (catch-up):
 | A Hitreg | 🔄 **U TOKU** — A1 bench ✅, A2/A3 audit ✅, A4 ReHLDS cvars ✅, A5 motd ✅; A6 finalno merenje ⏳ |
 | B Spray | 🔄 **v2 GOTOV** — config patterni + trainer + range vizualizacija; čeka user test i tuning |
 | 1 Zvuk | 🔄 **v1 GOTOV** (hit/HS/kill + meni; bomba/runda/DM = Faza 1b sa FastDL zvuovima) |
-| 2 HUD | ⏳ nije početo |
+| 2 HUD | 🔄 **v1 GOTOV** (killfeed+streak, damage indikator, skor HUD; rank HUD ostaje u csgo_ranks) |
 | 3 Crosshair | ⏳ nije početo |
 | 4 Match | ⏳ nije početo |
 | 5 Postavke | ⏳ nije početo |
