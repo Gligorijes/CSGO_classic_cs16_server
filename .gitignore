@@ -32,3 +32,11 @@ hlds/cstrike/addons/amxmodx/scripting/compile.log
 
 # YaPB runtime logs
 hlds/cstrike/addons/yapb/data/logs/
+
+# YaPB runtime-generated nav data (tracked ones stay tracked)
+hlds/cstrike/addons/yapb/data/graph/*.graph
+hlds/cstrike/addons/yapb/data/train/*.vis
+hlds/cstrike/addons/yapb/data/train/*.prc
+
+# AMXX nVault runtime state
+hlds/cstrike/addons/amxmodx/data/vault/
