@@ -22,11 +22,12 @@
 #define RARITY_EXCEEDINGLY_RARE	7
 #define RARITY_IMMORTAL		8
 
-// Per-mille rarity drop odds (out of 1000) per case open
-enum _:rarityOdds { Float:RARITY_ODDS_COMMON = 799.0, Float:RARITY_ODDS_UNCOMMON = 159.0, Float:RARITY_ODDS_RATE = 32.0,
-	Float:RARITY_ODDS_MYTHICAL = 6.4, Float:RARITY_ODDS_KNIFE = 2.6 };
+// Per-mille rarity drop odds (out of 1000) per case open: Common 79.9%, Uncommon 15.9%,
+// Rare 3.2%, Mythical 0.64%, Knife/Glove-tier (Legenary/Ancient/Exceedingly Rare) 0.26%
+new const Float:rarityOdds[][] = { { 0.0, 0.0 }, { RARITY_COMMON, 799.0 }, { RARITY_UNCOMMON, 159.0 }, { RARITY_RATE, 32.0 },
+	{ RARITY_MYTHICAL, 6.4 }, { RARITY_LEGENDARY, 1.3 }, { RARITY_ANCIENT, 1.3 }, { RARITY_EXCEEDINGLY_RARE, 1.3 } };
 
-// Rarity per-mille weights for rarity -> color (chat announcement)
+// Rarity colors for chat announcements (index = rarity - 1)
 new const rarityColors[][] = { "", "^1", "^1", "^3", "^3", "^4", "^4", "^4" };
 
 // Case type pools: maximum rarity each case type can drop (rarity bands from GDD)
@@ -38,12 +39,12 @@ new const caseTypes[][caseInfo] = {
 	{ 0,	"Chroma Case",		"csgo_case_price_3",	"10.00",	RARITY_EXCEEDINGLY_RARE }
 };
 
-enum _:caseInfo { CASE_TYPE, CASE_NAME[32], CASE_CVAR[24], CASE_DEFVAL[8], CASE_MAX_RARITY };
+enum _:caseInfo { CASE_TYPE, CASE_NAME[32], CASE_CVAR[24], CASE_DEFVAL[8], CASE_MAX_RARITY, Float:CASE_PRICE_FLOAT };
 enum _:playerCase { PCASE_CASE, PCASE_KEY };
 
 new Array:skins;
 
-new playerData[MAX_PLAYERS + 1][playerCase], playerName[MAX_PLAYERS + 1][64], playerSteamId[MAX_PLAYERS + 1][35],
+new playerData[MAX_PLAYERS + 1][playerCase][sizeof caseTypes], playerName[MAX_PLAYERS + 1][64], playerSteamId[MAX_PLAYERS + 1][35],
 	Handle:sql, bool:sqlConnected, saveType, stTrakChance;
 new Float:caseKeyPrice;
 
@@ -57,12 +58,19 @@ public plugin_init()
 	register_concmd("amx_case_give_key", "cmd_case_give_key", ADMIN_FLAG, "<name/#id> <type> <count>");
 
 	for (new i = 0; i < sizeof caseTypes; i++) {
-		bind_pcvar_float(create_cvar(caseTypes[i][CASE_CVAR], caseTypes[i][CASE_DEFVAL]), caseTypes[i][CASE_PRICE_FLOAT]);
+		caseTypes[i][CASE_PRICE_FLOAT] = create_cvar(caseTypes[i][CASE_CVAR], caseTypes[i][CASE_DEFVAL]);
 	}
 
-	bind_pcvar_float(create_cvar("csgo_case_key_price", "2.50"), caseKeyPrice);
+	caseKeyPrice = str_to_float("2.50");
+	stTrakChance = 10;
+
 	bind_pcvar_num(get_cvar_pointer("csgo_save_type"), saveType);
 	bind_pcvar_num(get_cvar_pointer("csgo_stattrak_chance"), stTrakChance);
+
+	bind_pcvar_float(create_cvar("csgo_case_key_price", "2.50"), caseKeyPrice);
+	bind_pcvar_float(create_cvar("csgo_case_price_1", "2.50"), caseTypes[0][CASE_PRICE_FLOAT]);
+	bind_pcvar_float(create_cvar("csgo_case_price_2", "5.00"), caseTypes[1][CASE_PRICE_FLOAT]);
+	bind_pcvar_float(create_cvar("csgo_case_price_3", "10.00"), caseTypes[2][CASE_PRICE_FLOAT]);
 }
 
 public plugin_precache()
@@ -294,16 +302,10 @@ public cases_open_menu(id)
 {
 	if (!is_user_connected(id) || !csgo_check_account(id)) return PLUGIN_HANDLED;
 
-	new menuData[128], count, menu = menu_create("Choose a case to open:", "cases_open_menu_handle");
+	new menuData[128], menu = menu_create("Choose a case to open:", "cases_open_menu_handle");
 
 	for (new i = 0; i < sizeof caseTypes; i++) {
-		count = 0;
-
-		for (new j = 0; j < sizeof caseTypes; j++) {
-			if (caseTypes[j][CASE_MAX_RARITY] == caseTypes[i][CASE_MAX_RARITY]) count++;
-		}
-
-		formatex(menuData, charsmax(menuData), "%s \y[cases: %d, keys: %d]", caseTypes[i][CASE_NAME], playerData[id][PCASE_CASE][i], playerData[id][PCASE_KEY][i]);
+		formatex(menuData, charsmax(menuData), "\w%s \y[cases: %d, keys: %d]", caseTypes[i][CASE_NAME], playerData[id][PCASE_CASE][i], playerData[id][PCASE_KEY][i]);
 		menu_additem(menu, menuData);
 	}
 
@@ -388,55 +390,41 @@ open_case(id, caseType)
 		client_print_color(player, id, "%s %s opened ^3%s^1 and got: %s%s^1%s", CHAT_PREFIX, playerName[id], caseTypes[caseType][CASE_NAME], color, skin[SKIN_NAME], statTrak ? " ^3StatTrak(TM)^1" : "");
 	}
 
-	log_to_file("csgo-case.log", "Player %s opened case type %i (%s) and got skin %s (%s rarity)%s", playerName[id], caseType + 1, caseTypes[caseType][CASE_NAME], skin[SKIN_NAME], skin[SKIN_RARITY], statTrak ? " StatTrak" : "");
+	log_to_file("csgo-case.log", "Player %s opened case type %i (%s) and got skin %s (%i rarity)%s", playerName[id], caseType + 1, caseTypes[caseType][CASE_NAME], skin[SKIN_NAME], skin[SKIN_RARITY], statTrak ? " StatTrak" : "");
 }
 
 // Roll the rarity first, then pick a random skin of that rarity the player doesn't own from the case weapon pool
 stock roll_case_skin(id, caseType)
 {
-	new maxRarity = caseTypes[caseType][CASE_MAX_RARITY], rarity, Float:odds = 0.0, skin[skinsInfo], available, i;
+	new maxRarity = caseTypes[caseType][CASE_MAX_RARITY], skin[skinsInfo], available, i;
 
 	for (i = 0; i < ArraySize(skins); i++) {
 		ArrayGetArray(skins, i, skin);
 
-		if (skin[SKIN_RARITY] < 1 || skin[SKIN_RARITY] > maxRarity || has_skin(id, i)) continue;
+		if (skin[SKIN_RARITY] < 1 || skin[SKIN_RARITY] > maxRarity || skin[SKIN_RARITY] == RARITY_IMMORTAL || has_skin(id, i)) continue;
 
 		available++;
-
-		switch (skin[SKIN_RARITY]) {
-			case RARITY_COMMON: odds += RARITY_ODDS_COMMON;
-			case RARITY_UNCOMMON: odds += RARITY_ODDS_UNCOMMON;
-			case RARITY_RATE: odds += RARITY_ODDS_RATE;
-			case RARITY_MYTHICAL: odds += RARITY_ODDS_MYTHICAL;
-			default: odds += RARITY_ODDS_KNIFE;
-		}
 	}
 
 	if (!available) return -1;
 
-	odds = random_float(0.0, odds);
-
-	new Float:current = 0.0;
+	new Float:odds = random_float(0.0, available), Float:current = 0.0;
 
 	for (i = 0; i < ArraySize(skins); i++) {
 		ArrayGetArray(skins, i, skin);
 
-		if (skin[SKIN_RARITY] < 1 || skin[SKIN_RARITY] > maxRarity || has_skin(id, i)) continue;
+		if (skin[SKIN_RARITY] < 1 || skin[SKIN_RARITY] > maxRarity || skin[SKIN_RARITY] == RARITY_IMMORTAL || has_skin(id, i)) continue;
 
-		switch (skin[SKIN_RARITY]) {
-			case RARITY_COMMON: current += RARITY_ODDS_COMMON;
-			case RARITY_UNCOMMON: current += RARITY_ODDS_UNCOMMON;
-			case RARITY_RATE: current += RARITY_ODDS_RATE;
-			case RARITY_MYTHICAL: current += RARITY_ODDS_MYTHICAL;
-			default: current += RARITY_ODDS_KNIFE;
+		current += rarityOdds[skin[SKIN_RARITY]][1];
+
+		if (current >= odds) {
+			if (i < 0) return -1;
+
+			return i;
 		}
-
-		if (current >= odds) return i;
 	}
 
-	rarity = 0;
-
-	return rarity - 1;
+	return -1;
 }
 
 // SHOW INVENTORY: case + key counts per type
@@ -544,7 +532,7 @@ public load_inventory(id)
 		return;
 	}
 
-	new queryData[256], tempId[1], query[2][512];
+	new queryData[256], tempId[1];
 
 	tempId[0] = id;
 
@@ -582,30 +570,22 @@ public load_inventory_handle(failState, Handle:query, error[], errorNum, tempId[
 	}
 }
 
-// SQL — persist all case/key counts (INSERT ... ON DUPLICATE KEY UPDATE per case type)
+// SQL — persist all case/key counts (one INSERT ... ON DUPLICATE KEY UPDATE row per case type)
 save_inventory(id)
 {
 	if (!sqlConnected || !is_user_connected(id)) return;
 
-	new queryData[512], query[2][512];
+	new queryData[512], query[128];
 
 	formatex(queryData, charsmax(queryData), "INSERT INTO `csgo_case_inventory` (name, steamid, case_type, cases, keys) VALUES ");
 
 	for (new i = 0; i < sizeof caseTypes; i++) {
-		switch (saveType) {
-			case SAVE_NAME: formatex(query, charsmax(query[]), "%s(^"%s^", ^"%s^", %i, %i, %i)", i ? ", " : "", playerName[id], playerSteamId[id], i, playerData[id][PCASE_CASE][i], playerData[id][PCASE_KEY][i]);
-			case SAVE_STEAM_ID: formatex(query, charsmax(query[]), "%s(^"%s^", ^"%s^", %i, %i, %i)", i ? ", " : "", playerName[id], playerSteamId[id], i, playerData[id][PCASE_CASE][i], playerData[id][PCASE_KEY][i]);
-		}
+		formatex(query, charsmax(query), "%s(^"%s^", ^"%s^", %i, %i, %i)", i ? ", " : "", playerName[id], playerSteamId[id], i, playerData[id][PCASE_CASE][i], playerData[id][PCASE_KEY][i]);
 
 		add(queryData, charsmax(queryData), query);
 	}
 
-	switch (saveType) {
-		case SAVE_NAME: formatex(query, charsmax(query[]), " ON DUPLICATE KEY UPDATE cases = VALUES(cases), keys = VALUES(keys) WHERE name = ^"%s^";", playerName[id]);
-		case SAVE_STEAM_ID: formatex(query, charsmax(query[]), " ON DUPLICATE KEY UPDATE cases = VALUES(cases), keys = VALUES(keys) WHERE steamid = ^"%s^";", playerSteamId[id]);
-	}
-
-	add(queryData, charsmax(queryData), query);
+	add(queryData, charsmax(queryData), " ON DUPLICATE KEY UPDATE cases = VALUES(cases), keys = VALUES(keys);");
 
 	SQL_ThreadQuery(sql, "ignore_handle", queryData);
 }
