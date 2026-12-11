@@ -251,6 +251,9 @@ ApplyMode(iMode)
             set_cvar_num("mp_buytime", 20);
             set_cvar_num("mp_roundtime", 10);
             set_cvar_num("mp_startmoney", 16000);
+
+            // Custom (Gl): DM traje 10 minuta po mapi (bez obzira na mapcycle)
+            set_cvar_num("mp_timelimit", 10);
         }
         case MODE_RETAKES:
         {
@@ -259,6 +262,7 @@ ApplyMode(iMode)
             set_cvar_num("mp_roundtime", 1);
             set_cvar_num("mp_c4timer", 40);
             set_cvar_num("mp_startmoney", 16000);
+            set_cvar_num("mp_timelimit", 20);   // Custom (Gl): povratak na default
         }
         default:
         {
@@ -267,6 +271,7 @@ ApplyMode(iMode)
             set_cvar_num("mp_roundtime", 2);
             set_cvar_num("mp_c4timer", 35);
             set_cvar_num("mp_startmoney", 800);
+            set_cvar_num("mp_timelimit", 20);   // Custom (Gl): povratak na default
         }
     }
 

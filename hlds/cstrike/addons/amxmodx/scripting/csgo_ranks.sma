@@ -1449,6 +1449,12 @@ public message_intermission()
 				playerData[winnersId[i]][GOLD]++;
 
 				csgo_add_money(winnersId[i], winnerReward);
+
+				// Custom (Gl): MVP mape dobija kutiju kao nagradu
+				if (!is_user_bot(winnersId[i]))
+					client_print_color(winnersId[i], print_chat, "%s MVP mape! Nagrada: ^3+1 kutija^1 (say /cases).", CHAT_PREFIX);
+
+				csgo_give_case(winnersId[i], 0, 1);
 			}
 		}
 

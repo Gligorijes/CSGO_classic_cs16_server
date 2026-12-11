@@ -36,7 +36,7 @@ new playerData[MAX_PLAYERS + 1][playerInfo], playerDamage[MAX_PLAYERS + 1][MAX_P
 
 new Handle:sql, bool:sqlConnected, saveType, levelsLoaded, levelsDirty;
 
-new pcvar:saveTypePointer;
+new saveTypePointer;
 new levelsEnabled, xpKill, xpHeadshot, xpBombPlant, xpBombDefuse, xpRoundWin, xpMvp, xpAssist, assistDamage, xpLevelUpBonus;
 
 new Float:moneyLevelUpReward;
@@ -301,7 +301,7 @@ public show_level_info(id)
 	}
 
 	if (level >= MAX_LEVEL) client_print_color(id, id, "%s Next reward: maximum level reached.", CHAT_PREFIX);
-	else if (!((level + 1) % 2)) client_print_color(id, id, "%s Next reward (level %d): +1 case token.", CHAT_PREFIX, level + 1);
+	else if (!((level + 1) % 2)) client_print_color(id, id, "%s Next reward (level %d): +1 case.", CHAT_PREFIX, level + 1);
 	else client_print_color(id, id, "%s Next reward (level %d): +%.2f EUR and +%d XP.", CHAT_PREFIX, level + 1, moneyLevelUpReward, xpLevelUpBonus);
 
 	return PLUGIN_HANDLED;
@@ -499,13 +499,17 @@ give_level_reward(id)
 {
 	new level = playerData[id][PLAYER_LEVEL];
 
+	// Custom (Gl): even level — prava kutija ucsgo_cases inventaru (nije
+	// samo token u csgo_levels tabeli). Ako native nije dostupan, fallback
+	// na stari token da nagrada ne bude izgubljena.
 	if (!(level % 2)) {
-		// Custom (Gl): even level — case token reward.
-		playerData[id][PLAYER_CASES] += 1;
+		new given = csgo_give_case(id, 0, 1);
 
-		client_print_color(id, id, "%s New level %d! Reward: +1 case token (total %d).", CHAT_PREFIX, level, playerData[id][PLAYER_CASES]);
+		if (!given) playerData[id][PLAYER_CASES] += 1;
+
+		client_print_color(id, id, "%s New level %d! Reward: +1 case.", CHAT_PREFIX, level);
 	} else {
-		// Custom (Gl): odd level — money reward and an XP bonus.
+		// Custom (Gl): odd level - money reward and an XP bonus.
 		csgo_add_money(id, moneyLevelUpReward);
 
 		client_print_color(id, id, "%s New level %d! Reward: +%.2f EUR and +%d XP.", CHAT_PREFIX, level, moneyLevelUpReward, xpLevelUpBonus);

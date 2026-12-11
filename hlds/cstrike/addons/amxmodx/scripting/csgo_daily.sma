@@ -142,6 +142,17 @@ public daily_command(id)
 	new streak = playerData[id][DAILY_STREAK], week = streak % 7 == 0,
 		Float:reward = dailyReward + streakBonus * float(min(streak, streakCap));
 
+	// Custom (Gl): adaptivna ekonomija — nagrada zavisi od broja aktivnih
+	// igrača (server ne treba da daje ista zarada u 1v1 kao u punom 8v8).
+	new players = get_playersnum(), Float:adaptive = 1.0;
+
+	if (players >= 8) adaptive = 1.5;
+	else if (players >= 4) adaptive = 1.0;
+	else if (players >= 2) adaptive = 0.75;
+	else adaptive = 0.5;
+
+	reward *= adaptive;
+
 	// Bonus is paid for every finished seven day streak
 	if (week) reward += weekBonus;
 
@@ -149,7 +160,10 @@ public daily_command(id)
 
 	csgo_add_money(id, reward);
 
-	client_print_color(id, id, "%s You claimed your daily reward of %.2f EUR. Streak: %d day(s).", CHAT_PREFIX, reward, streak);
+	// Custom (Gl): svaki treci dan streak-a donosi jednu kutiju (type 1)
+	if (streak % 3 == 0) csgo_give_case(id, 0, 1);
+
+	client_print_color(id, id, "%s You claimed your daily reward of %.2f EUR (x%.2f players). Streak: %d day(s).", CHAT_PREFIX, reward, adaptive, streak);
 
 	if (week) client_print_color(id, id, "%s CONGRATULATIONS! %d day streak! Weekly bonus of %.2f EUR has been added!", CHAT_PREFIX, streak, weekBonus);
 

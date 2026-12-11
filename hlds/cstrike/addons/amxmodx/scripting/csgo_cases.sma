@@ -65,12 +65,15 @@ public plugin_init()
 		bind_pcvar_float(create_cvar(caseTypes[i][CASE_CVAR], caseTypes[i][CASE_DEFVAL]), caseTypes[i][CASE_PRICE_POINTER]);
 	}
 
-	bind_pcvar_float(create_cvar("csgo_case_key_price", "2.50"), caseKeyPrice);
+	bind_pcvar_float(create_cvar("csgo_case_key_price", "2.20"), caseKeyPrice);
 
 	new saveTypePointer = get_cvar_pointer("csgo_save_type"), statTrakPointer = get_cvar_pointer("csgo_stattrak_chance");
 
 	bind_pcvar_num(saveTypePointer ? saveTypePointer : create_cvar("csgo_save_type", "0"), saveType);
 	bind_pcvar_num(statTrakPointer ? statTrakPointer : create_cvar("csgo_stattrak_chance", "10"), stTrakChance);
+
+	// Custom (Gl): native za nagrade (MVP, daily, level up)
+	register_native("csgo_give_case", "_csgo_give_case", 1);
 }
 
 public plugin_precache()
@@ -221,7 +224,9 @@ public cases_menu(id)
 
 	new menuData[128], menu = menu_create("CS:GO Cases^n\yCases and keys for your favourite skins!", "cases_menu_handle");
 
-	formatex(menuData, charsmax(menuData), "\wBuy a case + key");
+	// Custom (Gl): kutije se vise NE kupuju — dobijaju se kao nagrada
+	// (MVP mape, daily reward, level-up). U meniju ostaje SAMO kupovina ključa.
+	formatex(menuData, charsmax(menuData), "\wBuy a key \y[$%.2f]", caseKeyPrice);
 	menu_additem(menu, menuData);
 
 	formatex(menuData, charsmax(menuData), "\wOpen a case (instant)");
@@ -259,15 +264,15 @@ public cases_menu_handle(id, menu, item)
 	return PLUGIN_HANDLED;
 }
 
-// BUY: case + key of chosen type, price deducted from the account via native
+// BUY: samo ključ (kutije su nagrada) — cena se oduzima preko native-a
 public cases_buy_menu(id)
 {
 	if (!is_user_connected(id) || !csgo_check_account(id)) return PLUGIN_HANDLED;
 
-	new menuData[128], menu = menu_create("Choose a case to buy (case + key):", "cases_buy_menu_handle");
+	new menuData[128], menu = menu_create("Buy a key for a case type:", "cases_buy_menu_handle");
 
 	for (new i = 0; i < sizeof caseTypes; i++) {
-		formatex(menuData, charsmax(menuData), "\w%s \y[$%.2f + $%.2f key]", caseTypes[i][CASE_NAME], caseTypes[i][CASE_PRICE_POINTER], caseKeyPrice);
+		formatex(menuData, charsmax(menuData), "\w%s key \y[$%.2f]", caseTypes[i][CASE_NAME], caseKeyPrice);
 		menu_additem(menu, menuData);
 	}
 
@@ -293,24 +298,24 @@ public cases_buy_menu_handle(id, menu, item)
 
 	if (item < 0 || item >= sizeof caseTypes) return PLUGIN_HANDLED;
 
-	new Float:total = caseTypes[item][CASE_PRICE_POINTER] + caseKeyPrice;
+	new Float:total = caseKeyPrice;
 
 	if (csgo_get_money(id) < total) {
-		client_print_color(id, id, "%s You need ^3$%.2f^1 (case + key) but only have ^3$%.2f^1.", CHAT_PREFIX, total, csgo_get_money(id));
+		client_print_color(id, id, "%s You need ^3$%.2f^1 but only have ^3$%.2f^1.", CHAT_PREFIX, total, csgo_get_money(id));
 
 		return PLUGIN_HANDLED;
 	}
 
 	csgo_add_money(id, -total);
 
-	playerData[id][PCASE_CASE][item]++;
+	// Custom (Gl): samo ključ — kutije dolaze iz MVP / daily / level up
 	playerData[id][PCASE_KEY][item]++;
 
 	save_inventory(id);
 
-	client_print_color(id, id, "%s Bought ^3%s^1 with a key for ^3$%.2f^1.", CHAT_PREFIX, caseTypes[item][CASE_NAME], total);
+	client_print_color(id, id, "%s Bought a ^3%s^1 key for ^3$%.2f^1.", CHAT_PREFIX, caseTypes[item][CASE_NAME], total);
 
-	log_to_file("csgo-case.log", "Player %s bought case type %i (%s) with key for %.2f Euro", playerName[id], item + 1, caseTypes[item][CASE_NAME], total);
+	log_to_file("csgo-case.log", "Player %s bought key for case type %i (%s) for %.2f Euro", playerName[id], item + 1, caseTypes[item][CASE_NAME], total);
 
 	cases_menu(id);
 
@@ -661,7 +666,21 @@ public load_inventory_handle(failState, Handle:query, error[], errorNum, tempId[
 	}
 }
 
-// SQL — persist all case/key counts (one atomic INSERT ... ON DUPLICATE KEY UPDATE per case type)
+// Custom (Gl): native za druge plugine — nagrada kuticom (MVP, daily, level up)
+public _csgo_give_case(id, caseType, count)
+{
+	if (!is_user_connected(id) || caseType < 0 || caseType >= sizeof caseTypes || count <= 0) return 0;
+
+	playerData[id][PCASE_CASE][caseType] += count;
+
+	save_inventory(id);
+
+	client_print_color(id, print_chat, "%s Dobio si ^3%i^1x kutiju ^3%s^1!", CHAT_PREFIX, count, caseTypes[caseType][CASE_NAME]);
+
+	return count;
+}
+
+// SQL - persist all case/key counts (one atomic INSERT ... ON DUPLICATE KEY UPDATE per case type)
 save_inventory(id)
 {
 	if (!sqlConnected || !is_user_connected(id)) return;

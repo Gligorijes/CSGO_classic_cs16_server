@@ -290,7 +290,12 @@ GiveLoadout(id)
         give_item(id, "weapon_hegrenade");
         give_item(id, "weapon_flashbang");
         give_item(id, "weapon_smokegrenade");
-        give_item(id, "weapon_molotov");
+
+        // Custom (Gl): weapon_molotov NIJE stock CS item — give_item je padao
+        // sa runtime error 10 (135x u 3 min 8v8!) i prekidао ovu funkciju pa
+        // igrači NISU dobijali armor. Molotov se kupuje preko csgo_molotov
+        // plugina (say /molotov), ne iz DM loadouta.
+        // give_item(id, "weapon_molotov");
     }
 
     if (get_pcvar_num(g_pArmor))

@@ -326,6 +326,17 @@ native csgo_mark_skin_stattrak(id, skinId);
 native csgo_get_owned_skin_count(id);
 
 /**
+ * Gives the player N cases of a type (rewards: MVP, daily, level up).
+ *
+ * @param id        Player index
+ * @param caseType  Case type index
+ * @param count     Number of cases
+ *
+ * @return          Count given
+ */
+native csgo_give_case(id, caseType, count);
+
+/**
  * Checks if player has VIP account.
  *
  * @param id        Player index
