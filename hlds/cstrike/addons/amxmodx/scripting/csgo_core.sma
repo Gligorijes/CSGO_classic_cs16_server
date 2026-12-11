@@ -2537,7 +2537,13 @@ public hostages_rescued()
 {
 	if (!csgo_get_min_players()) return;
 
-	new id = get_loguser_index(), Float:money = hostageReward * get_multiplier(id);
+	new id = get_loguser_index();
+
+	// Custom (Gl): get_loguser_index moze vratiti 0 (world slot) — nagrada
+	// se tada gubila/index-out-of-bounds; botovi ne treba EUR.
+	if (!id || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id)) return;
+
+	new Float:money = hostageReward * get_multiplier(id);
 
 	playerData[id][MONEY] += money;
 
@@ -3750,6 +3756,10 @@ public Float:_csgo_get_money(id)
 
 public _csgo_add_money(id, Float:amount)
 {
+	// Custom (Gl): bez validacije je novac u botovima / neucitanim igracima
+	// bio potekao pri load callbacku; botovi i nula ne smu da primaju EUR.
+	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id)) return;
+
 	playerData[id][MONEY] = floatmax(0.0, playerData[id][MONEY] + amount);
 
 	save_data(id);
@@ -3757,6 +3767,8 @@ public _csgo_add_money(id, Float:amount)
 
 public _csgo_set_money(id, Float:amount)
 {
+	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id)) return;
+
 	playerData[id][MONEY] = floatmax(0.0, amount);
 
 	save_data(id);

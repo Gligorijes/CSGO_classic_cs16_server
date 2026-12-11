@@ -254,15 +254,15 @@ stock Array:side_skins(initiator, side)
 // Euro offer of the given side
 stock Float:side_euro(initiator, side)
 {
-	if (side == 1) return tradeSession[initiator][Float:INIT_EURO];
+	if (side == 1) return tradeSession[initiator][INIT_EURO];
 
-	return tradeSession[initiator][Float:TARGET_EURO];
+	return tradeSession[initiator][TARGET_EURO];
 }
 
 stock set_side_euro(initiator, side, Float:amount)
 {
-	if (side == 1) tradeSession[initiator][Float:INIT_EURO] = amount;
-	else tradeSession[initiator][Float:TARGET_EURO] = amount;
+	if (side == 1) tradeSession[initiator][INIT_EURO] = amount;
+	else tradeSession[initiator][TARGET_EURO] = amount;
 }
 
 stock reset_session(id)
@@ -374,8 +374,8 @@ stock start_session(initiator, target)
 	tradeSession[initiator][TARGET_CONFIRMED] = false;
 	tradeSession[initiator][TARGET_READY] = false;
 	tradeSession[initiator][EXECUTING] = false;
-	tradeSession[initiator][Float:INIT_EURO] = 0.0;
-	tradeSession[initiator][Float:TARGET_EURO] = 0.0;
+	tradeSession[initiator][INIT_EURO] = 0.0;
+	tradeSession[initiator][TARGET_EURO] = 0.0;
 
 	ArrayClear(sessionInitSkins[initiator]);
 	ArrayClear(sessionTargetSkins[initiator]);
@@ -1181,12 +1181,12 @@ public verify_trade_handle(failState, Handle:query, error[], errorNum, data[], d
 	}
 
 	// Re-verify the euro balances of both sides
-	if (verified && tradeSession[initiator][Float:INIT_EURO] > csgo_get_money(initId) + 0.001) {
+	if (verified && tradeSession[initiator][INIT_EURO] > csgo_get_money(initId) + 0.001) {
 		verified = false;
 		formatex(reason, charsmax(reason), "%s does not have enough euro", playerName[initId]);
 	}
 
-	if (verified && tradeSession[initiator][Float:TARGET_EURO] > csgo_get_money(targetId) + 0.001) {
+	if (verified && tradeSession[initiator][TARGET_EURO] > csgo_get_money(targetId) + 0.001) {
 		verified = false;
 		formatex(reason, charsmax(reason), "%s does not have enough euro", playerName[targetId]);
 	}
@@ -1239,7 +1239,7 @@ stock apply_trade(initiator)
 		}
 	}
 
-	new Float:initEuro = tradeSession[initiator][Float:INIT_EURO], Float:targetEuro = tradeSession[initiator][Float:TARGET_EURO];
+	new Float:initEuro = tradeSession[initiator][INIT_EURO], Float:targetEuro = tradeSession[initiator][TARGET_EURO];
 
 	if (!failureReason[0]) {
 		if (initEuro > 0.0) {
