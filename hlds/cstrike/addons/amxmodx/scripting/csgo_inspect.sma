@@ -12,6 +12,14 @@ new const weaponsWithoutInspect = (1<<CSW_C4) | (1<<CSW_HEGRENADE) | (1<<CSW_FLA
 
 new bool:deagleDisable[MAX_PLAYERS + 1];
 
+// Custom (Gl): slot-reuse je ostavljao "sticky" deagle flag (igrac nije
+// mogao da inspect-uje deagle) — resetujemo po igracu i na ulasku.
+public client_putinserver(id)
+	deagleDisable[id] = false;
+
+public client_disconnected(id)
+	deagleDisable[id] = false;
+
 new inspectAnimation[] =
 {
 	0,	//null

@@ -31,10 +31,13 @@ public plugin_init()
 	register_clcmd("buyequip" , "clcmd_buyequip");
 
 	// Custom (Gl): direktne engine buy komande (ak47, usp, vesthelm...)
-	// su zaobilazile custom meni — sada otvaraju meni (ili blokiraju van buytime).
+	// su zaobilazile custom meni — sada otvaraju meni. molotov/zeus se
+	// PRESKAČU jer imaju svoje plugine (csgo_molotov, csgo_zeus).
 	for (new i = 0; i < sizeof weaponCommands; i++)
 	{
-		if (weaponCommands[i][0]) register_clcmd(weaponCommands[i], "clcmd_buy");
+		if (!weaponCommands[i][0] || equal(weaponCommands[i], "molotov") || equal(weaponCommands[i], "zeus")) continue;
+
+		register_clcmd(weaponCommands[i], "clcmd_buy");
 	}
 
 	register_logevent("round_start", 2, "1=Round_Start");
