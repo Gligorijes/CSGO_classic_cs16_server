@@ -22,3 +22,7 @@ backups/
 # Local secrets
 hlds/cstrike/secret.cfg
 
+
+# Runtime logs
+hlds/cstrike/logs/
+
