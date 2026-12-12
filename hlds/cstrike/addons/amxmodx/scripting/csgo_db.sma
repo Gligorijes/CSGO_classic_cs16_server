@@ -84,6 +84,8 @@ public _csgo_db_connection(plugin, params)
 
 public plugin_end()
 {
-	if (g_Tuple != Empty_Handle) SQL_FreeHandle(g_Tuple);
-	if (g_Connection != Empty_Handle) SQL_FreeHandle(g_Connection);
+	// Handleovi su vlasnistvo ovog plugina; AMXX ih automatski oslobadja pri
+	// unload-u. Ne oslobadjati ih rucno: csgo_db je prvi u plugins.ini, pa bi
+	// plugin_end mogao da unisti tuple/connection dok drugi pluginovi jos rade
+	// (npr. save na kraju mape).
 }

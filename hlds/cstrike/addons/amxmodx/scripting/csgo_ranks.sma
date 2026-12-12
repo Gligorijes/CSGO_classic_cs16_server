@@ -663,15 +663,15 @@ public display_hud(id)
 		address = "";
 	}
 
-// Custom (Gl): StatTrak se prikazuje SAMO ako je equipovani skin
-// StatTrak verzija (10% sansa na dropu) — ne na svakom skinu.
-weaponStatTrak = csgo_get_equipped_stattrak(target);
+	// Custom (Gl): StatTrak se prikazuje SAMO ako je equipovani skin
+	// StatTrak verzija (10% sansa na dropu) — ne na svakom skinu.
+	weaponStatTrak = csgo_get_equipped_stattrak(target);
 
-if (weaponStatTrak > -1 && csgo_is_skin_stattrak(target)) {
-	format(statTrak, charsmax(statTrak), "%L", id, "CSGO_RANKS_HUD_STATTRAK", weaponStatTrak);
-} else {
-	statTrak = "";
-}
+	if (weaponStatTrak > -1 && csgo_is_skin_stattrak(target)) {
+		format(statTrak, charsmax(statTrak), "%L", id, "CSGO_RANKS_HUD_STATTRAK", weaponStatTrak);
+	} else {
+		statTrak = "";
+	}
 
 	if (!playerData[target][RANK]) {
 		ShowSyncHudMsg(id, hud, "%L", id, "CSGO_RANKS_HUD_NO_RANK", address, account, clan, rankName[playerData[target][RANK]], playerData[target][KILLS], unrankedKills, skin, statTrak, csgo_get_money(target), operation, hours, minutes, seconds);

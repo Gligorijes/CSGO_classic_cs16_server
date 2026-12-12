@@ -26,18 +26,17 @@ CREATE TABLE csgo_skins_new (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 3. Merge rows by PK, summing copies. MAX(name) only picks a display name.
-START TRANSACTION;
-
 INSERT INTO csgo_skins_new (name, steamid, weapon, skin, count)
 SELECT MAX(name), steamid, weapon, skin, SUM(count)
 FROM csgo_skins
 GROUP BY steamid, weapon, skin;
 
--- 4. Atomically swap tables (RENAME TABLE is atomic in MySQL/MariaDB)
+-- 4. Atomically swap tables (RENAME TABLE is atomic, but DDL is NOT
+--    transactional, so wrapping this in START TRANSACTION/COMMIT is a no-op).
+--    If csgo_skins_old still exists from an earlier run, drop it first:
+--    DROP TABLE csgo_skins_old;
 RENAME TABLE csgo_skins TO csgo_skins_old,
              csgo_skins_new TO csgo_skins;
-
-COMMIT;
 
 -- 5. Verify: total copies must match the pre-migration SUM(count)
 SELECT SUM(count) AS copies_after_migration FROM csgo_skins;

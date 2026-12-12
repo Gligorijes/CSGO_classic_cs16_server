@@ -73,8 +73,8 @@ public TaskSetupRetakes()
     new Float:radius = get_pcvar_float(g_pRadius);
     new iMoney = get_pcvar_num(g_pMoney);
     new iHp = get_pcvar_num(g_pStartHp);
-    new bool:bArmor = bool:get_pcvar_num(g_pArmor) != 0;
-    new bool:bDefuser = bool:get_pcvar_num(g_pDefuser) != 0;
+    new bool:bArmor = bool:get_pcvar_num(g_pArmor);
+    new bool:bDefuser = bool:get_pcvar_num(g_pDefuser);
 
     new players[32], num, player, i;
     new tPlayers[32], tCount = 0;
@@ -88,7 +88,7 @@ public TaskSetupRetakes()
         if (!is_user_alive(player))
             continue;
 
-        new iTeam = cs_get_user_team(player);
+        new CsTeams:iTeam = cs_get_user_team(player);
 
         if (iTeam != CS_TEAM_T && iTeam != CS_TEAM_CT)
             continue;

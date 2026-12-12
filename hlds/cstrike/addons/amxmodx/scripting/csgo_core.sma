@@ -428,6 +428,12 @@ public plugin_cfg()
 	get_localinfo("amxx_configsdir", configPath, charsmax(configPath));
 
 	server_cmd("exec %s/csgo_mod.cfg", configPath);
+
+	// Local overrides: cstrike/secret.cfg is gitignored (already exec'd by
+	// server.cfg) and is re-exec'd AFTER csgo_mod.cfg so production DB creds
+	// (csgo_sql_*) win over the committed template. The engine resolves
+	// "exec secret.cfg" relative to the game dir.
+	server_cmd("exec secret.cfg");
 	server_exec();
 
 	// Custom (Gl): zajednicki DB sloj (csgo_db.amxx) — jedan tuple/connection
@@ -2150,16 +2156,11 @@ public set_skin_price(id)
 
 	ArrayPushArray(market, marketSkin);
 
-	// Custom (Gl): DB count se menja ODMAH pri listingu — bez toga je
-	// list->withdraw->list->sell bio dupe (DB je ostajao nepromenjen).
-	change_local_skin(id, playerData[id][SALE_SKIN]);
+	// Custom (Gl): remove_skin uklanja tacno JEDNU kopiju (lokalno + DB) i
+	// skida equip samo ako je to bila poslednja kopija. Ranije je ovde bio i
+	// dodatni change_local_skin, pa se uz csgo_multiple_skins 1 gubila
+	// preostala kopija (2 -> 0) i equip se skidao prevremeno.
 	remove_skin(id, playerData[id][SALE_SKIN], skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]);
-
-	if (playerData[id][ACTIVE][get_weapon_id(skin[SKIN_WEAPON_SHORT])] == playerData[id][SALE_SKIN] && has_skin(id, playerData[id][SALE_SKIN], 1) == NONE) {
-		set_skin(id, skin[SKIN_WEAPON_SHORT]);
-
-		remove_active_skin(id, skin[SKIN_WEAPON_SHORT]);
-	}
 
 	for (new player = 1; player <= MAX_PLAYERS; player++) {
 		if (!is_user_connected(player) || is_user_hltv(player) || is_user_bot(player)) continue;
@@ -2319,8 +2320,10 @@ public market_buy_confirm_handle(id, menu, item)
 
 	new skin[skinsInfo], Float:priceAfterCommision = floatround(marketSkin[MARKET_PRICE] * ((100.0 - marketCommision) / 100.0) * 100.0) / 100.0;
 
-	// Custom (Gl): uklonjen change_local_skin(owner, +1) — vlasnik je vec
-	// izgubio lokalni copy pri listingu; DB -1 (remove_skin) ga drzi konzistentnim.
+	// Custom (Gl): vlasnik je vec izgubio kopiju pri listingu — set_skin_price
+	// je preko remove_skin uklonio i lokalno i DB; withdraw je vraca preko
+	// add_skin. Zato se ovde NE sme ponovo remove_skin(owner): to bi dvostruko
+	// skinulo kopiju (i obrisalo preostalu kod csgo_multiple_skins 1).
 	ArrayDeleteItem(market, skinId);
 
 	ArrayGetArray(skins, marketSkin[MARKET_SKIN], skin);
@@ -2329,7 +2332,6 @@ public market_buy_confirm_handle(id, menu, item)
 	playerData[id][MONEY] -= marketSkin[MARKET_PRICE];
 
 	add_skin(id, marketSkin[MARKET_SKIN], skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]);
-	remove_skin(marketSkin[MARKET_OWNER], marketSkin[MARKET_SKIN], skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]);
 
 	client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CORE_PURCHASE_BOUGHT", skin[SKIN_NAME], skin[SKIN_WEAPON_SHORT]);
 
@@ -4273,7 +4275,9 @@ stock remove_skin(id, skinId, weapon[], skin[])
 
 	mysql_escape_string(skin, skinSafeName, charsmax(skinSafeName));
 
-	if (!change_local_skin(id, skinId)) {
+	new bool:lastCopy = !change_local_skin(id, skinId);
+
+	if (lastCopy) {
 		switch (saveType) {
 			case SAVE_NAME: formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_skins` WHERE name = ^"%s^" AND weapon = '%s' AND skin = '%s'", playerData[id][SAFE_NAME], weapon, skinSafeName);
 			case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_skins` WHERE steamid = ^"%s^" AND weapon = '%s' AND skin = '%s'", playerData[id][STEAM_ID], weapon, skinSafeName);
@@ -4285,7 +4289,10 @@ stock remove_skin(id, skinId, weapon[], skin[])
 		}
 	}
 
-	if (playerData[id][ACTIVE][get_weapon_id(weapon)] == skinId) {
+	// Custom (Gl): skini opremljenost samo kada je uklonjena POSLEDNJA kopija.
+	// Dok igrac poseduje bar jednu kopiju, equipovani skin ostaje equipovan
+	// (ranije je trade/sell gubio equip cim se prodala rezervna kopija).
+	if (lastCopy && playerData[id][ACTIVE][get_weapon_id(weapon)] == skinId) {
 		set_skin(id, weapon);
 
 		remove_active_skin(id, weapon);

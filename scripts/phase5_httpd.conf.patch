@@ -42,7 +42,10 @@ Listen 8080
 
 # FastDL asset allowlist. <FilesMatch> uses PCRE, so the negative lookahead
 # denies every filename that does NOT end in an allowed game-asset extension.
-<FilesMatch "(?i)^(?!.*\.(bsp|mdl|spr|wav|mp3|ogg|res|tga|vtx|vvd|phy|ani|nav|zip)$).*$">
+# GoldSrc assets only: .zip (unpacks every archive), .txt (leaks text files) and
+# Source-engine formats (.vtx/.vvd/.phy/.ani/.nav) are intentionally NOT served.
+# .wad is required by custom maps (textures/decals packed separately).
+<FilesMatch "(?i)^(?!.*\.(bsp|mdl|spr|wav|mp3|ogg|res|tga|wad)$).*$">
     Require all denied
 </FilesMatch>
 

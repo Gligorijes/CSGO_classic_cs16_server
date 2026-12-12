@@ -4,6 +4,7 @@
 #include <csgomod>
 
 #define PLUGIN "CS:GO Mode Manager"
+#undef VERSION
 #define VERSION "1.1"
 #define AUTHOR "Gligorije (custom)"
 
