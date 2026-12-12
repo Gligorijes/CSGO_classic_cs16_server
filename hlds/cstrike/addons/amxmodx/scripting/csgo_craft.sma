@@ -381,10 +381,12 @@ public scrap_list_sql(failState, Handle:query, error[], errorNum, tempId[], data
         // ACTIVE redovi nisu inventar
         if (containi(weaponCol, "ACTIVE") > -1) { SQL_NextRow(query); continue; }
 
-        // trazimo rarity iz config mape
-        new rarity = find_skin_rarity(skinCol, weaponCol);
+        // Koristi core API za pronalazenje skin indeksa i rariteta
+        new skinId = csgo_find_skin(weaponCol, skinCol);
+        if (skinId < 0) { SQL_NextRow(query); continue; }
 
-        if (rarity < 0) { SQL_NextRow(query); continue; }
+        new rarity = csgo_get_skin_rarity(skinId);
+        if (rarity <= 0) { SQL_NextRow(query); continue; }
 
         new rarityTxt[24], displayData[128], itemData[128];
 
@@ -409,25 +411,6 @@ public scrap_list_sql(failState, Handle:query, error[], errorNum, tempId[], data
     menu_display(id, menu);
 }
 
-stock find_skin_rarity(const skinName[], const weapon[])
-{
-    new skin[skinConfigInfo];
-
-    for (new i = 0; i < ArraySize(skinConfigs); i++)
-    {
-        ArrayGetArray(skinConfigs, i, skin);
-
-        if (equal(skinName, skin[SC_NAME]) && equal(weapon, skin[SC_WEAPON], 4))
-        {
-            // poredenje po prvim 4 karaktera oruzja (section format "ak47" vs weapon col)
-            if (equali(weapon, skin[SC_WEAPON]) || containi(skin[SC_WEAPON], weapon) > -1)
-                return skin[SC_RARITY];
-        }
-    }
-
-    return -1;
-}
-
 public scrap_list_handle(id, menu, item)
 {
     if (item == MENU_EXIT) { menu_destroy(menu); return PLUGIN_HANDLED; }
@@ -448,41 +431,35 @@ public scrap_list_handle(id, menu, item)
     skinName[pos] = EOS;
     copy(weapon, charsmax(weapon), data[pos + 1]);
 
-    new rarity = find_skin_rarity(skinName, weapon);
-
-    if (rarity < 0)
+    // Koristi core API za pronalazenje skin indeksa
+    new skinId = csgo_find_skin(weapon, skinName);
+    if (skinId < 0)
     {
         client_print_color(id, print_chat, "%s Skin nije prepoznat.", CHAT_PREFIX);
         return PLUGIN_HANDLED;
     }
 
-    // obavesti + izvrsi
-    new cost = scrap_cost(rarity);
+    // Dohvati raritet iz core-a
+    new rarity = csgo_get_skin_rarity(skinId);
 
-    csgo_remove_skin(id, find_skin_id(skinName, weapon));
+    if (rarity <= 0)
+    {
+        client_print_color(id, print_chat, "%s Skin nije prepoznat.", CHAT_PREFIX);
+        return PLUGIN_HANDLED;
+    }
+
+    // obavesti + izvrsi - proveri da li je skin uklonjen pre nego dodas scrapove
+    new cost = scrap_cost(rarity);
+    if (!csgo_remove_skin(id, skinId)) {
+        client_print_color(id, print_chat, "%s Skin nije uklonjen.", CHAT_PREFIX);
+        return PLUGIN_HANDLED;
+    }
     _csgo_add_scrap(id, cost);
 
     client_print_color(id, print_chat, "%s Rastavljen ^3%s^1 za ^3%d^1 scrapova (ukupno: %d).",
         CHAT_PREFIX, skinName, cost, playerData[id][SCRAPS]);
 
     return PLUGIN_HANDLED;
-}
-
-stock find_skin_id(const skinName[], const weapon[])
-{
-    // csgo_give_skin/remove_skin rade po ID-u iz skins niza — trazimo preko
-    // imena u istoj konfiguri; Ako se ne nadje, vracamo -1 (nista se ne desava).
-    new skin[skinConfigInfo];
-
-    for (new i = 0; i < ArraySize(skinConfigs); i++)
-    {
-        ArrayGetArray(skinConfigs, i, skin);
-
-        if (equal(skinName, skin[SC_NAME]) && (equali(weapon, skin[SC_WEAPON]) || containi(skin[SC_WEAPON], weapon) > -1))
-            return i;
-    }
-
-    return -1;
 }
 
 // ---------- CRAFT (skapljanje skinova) ----------
@@ -524,12 +501,12 @@ public craft_list_handle(id, menu, item)
     menu_item_getinfo(menu, item, access, data, charsmax(data), name, charsmax(name), callback);
     menu_destroy(menu);
 
-    new skinId = str_to_num(data);
+    new configId = str_to_num(data);
     new skin[skinConfigInfo];
 
-    if (skinId < 0 || skinId >= ArraySize(skinConfigs)) return PLUGIN_HANDLED;
+    if (configId < 0 || configId >= ArraySize(skinConfigs)) return PLUGIN_HANDLED;
 
-    ArrayGetArray(skinConfigs, skinId, skin);
+    ArrayGetArray(skinConfigs, configId, skin);
 
     new cost = scrap_cost(skin[SC_RARITY]) * 4;
 
@@ -539,10 +516,23 @@ public craft_list_handle(id, menu, item)
         return PLUGIN_HANDLED;
     }
 
+    // Mapiraj skinConfigs index -> core skins index preko native-a
+    new coreSkinId = csgo_find_skin(skin[SC_WEAPON], skin[SC_NAME]);
+    if (coreSkinId < 0) {
+        client_print_color(id, print_chat, "%s Skin nije prepoznat u core-u.", CHAT_PREFIX);
+        return PLUGIN_HANDLED;
+    }
+
     playerData[id][SCRAPS] -= cost;
     save_scraps(id);
 
-    csgo_give_skin(id, skinId);
+    csgo_give_skin(id, coreSkinId);
+
+    // Test: provera indeksa skinova (privremeno)
+    new coreSkinName[64];
+    csgo_get_skin_name(id, coreSkinId, coreSkinName, charsmax(coreSkinName));
+    if (!equal(coreSkinName, skin[SC_NAME]))
+        log_to_file("csgo-craft.log", "[INDEX MISMATCH] craft: skinConfigs[%d]=%s vs core=%s", configId, skin[SC_NAME], coreSkinName);
 
     client_print_color(id, print_chat, "%s Iskraftovan ^3%s^1 za ^3%d^1 scrapova (ostalo: %d).",
         CHAT_PREFIX, skin[SC_NAME], cost, playerData[id][SCRAPS]);
@@ -649,10 +639,10 @@ show_tradeup_skins(id, firstSkinId)
     menu_display(id, menu);
 }
 
-stock bool:is_trade_input(id, skinId)
+stock bool:is_trade_input(id, coreSkinId)
 {
     for (new i = 0; i < g_tradeCount[id]; i++)
-        if (g_tradeInputs[id][i] == skinId) return true;
+        if (g_tradeInputs[id][i] == coreSkinId) return true;
 
     return false;
 }
@@ -666,12 +656,24 @@ public tradeup_skins_handle(id, menu, item)
     menu_item_getinfo(menu, item, access, data, charsmax(data), name, charsmax(name), callback);
     menu_destroy(menu);
 
-    new skinId = str_to_num(data);
+    new configId = str_to_num(data);
+    new skin[skinConfigInfo];
+
+    if (configId < 0 || configId >= ArraySize(skinConfigs)) return PLUGIN_HANDLED;
+
+    ArrayGetArray(skinConfigs, configId, skin);
+
+    // Mapiraj na core skin index
+    new coreSkinId = csgo_find_skin(skin[SC_WEAPON], skin[SC_NAME]);
+    if (coreSkinId < 0) {
+        client_print_color(id, print_chat, "%s Skin nije prepoznat u core-u.", CHAT_PREFIX);
+        return PLUGIN_HANDLED;
+    }
 
     // vec dodat? ukloni
     for (new i = 0; i < g_tradeCount[id]; i++)
     {
-        if (g_tradeInputs[id][i] == skinId)
+        if (g_tradeInputs[id][i] == coreSkinId)
         {
             for (new j = i; j < g_tradeCount[id] - 1; j++)
                 g_tradeInputs[id][j] = g_tradeInputs[id][j + 1];
@@ -690,7 +692,7 @@ public tradeup_skins_handle(id, menu, item)
     }
 
     // vlasnistvo se proverava SQL-om u execute sklopu; ovde samo dodajemo
-    g_tradeInputs[id][g_tradeCount[id]] = skinId;
+    g_tradeInputs[id][g_tradeCount[id]] = coreSkinId;
     g_tradeCount[id]++;
 
     if (g_tradeCount[id] >= TRADEUP_INPUTS)
@@ -705,6 +707,7 @@ public tradeup_skins_handle(id, menu, item)
     return PLUGIN_HANDLED;
 }
 
+// Vraca prvi core skin index za dato oruzje
 stock first_skin_of_weapon(const weapon[])
 {
     new skin[skinConfigInfo];
@@ -713,10 +716,13 @@ stock first_skin_of_weapon(const weapon[])
     {
         ArrayGetArray(skinConfigs, i, skin);
 
-        if (equali(skin[SC_WEAPON], weapon)) return i;
+        if (equali(skin[SC_WEAPON], weapon)) {
+            new coreId = csgo_find_skin(skin[SC_WEAPON], skin[SC_NAME]);
+            if (coreId >= 0) return coreId;
+        }
     }
 
-    return 0;
+    return -1;
 }
 
 execute_tradeup(id)
@@ -753,18 +759,7 @@ execute_tradeup(id)
         return;
     }
 
-    // 2) uklanjamo sve unose (csgo_remove_skin proverava vlasnistvo)
-    for (new i = 0; i < TRADEUP_INPUTS; i++)
-    {
-        if (!csgo_remove_skin(id, g_tradeInputs[id][i]))
-        {
-            client_print_color(id, print_chat, "%s Ne posedujes sve izabrane skinove — trade-up otkazan.", CHAT_PREFIX);
-            g_tradeCount[id] = 0;
-            return;
-        }
-    }
-
-    // 3) biramo nasumican skin sledeceg rariteta koji igrac NE poseduje
+    // 2) Prvo izaberi izlazni skin i proveri da postoji
     new targetRarity = next_rarity(inputRarity);
 
     new candidates[64], count = 0;
@@ -785,22 +780,58 @@ execute_tradeup(id)
     }
 
     new outId = candidates[random(count)];
-
     ArrayGetArray(skinConfigs, outId, skin);
+
+    // 3) Za svaki ulazni skin prebroj koliko treba i proveri csgo_get_skin_count
+    new needed[128]; // skinId -> count needed
+    for (new i = 0; i < 128; i++) needed[i] = 0;
+
+    for (new i = 0; i < TRADEUP_INPUTS; i++)
+    {
+        needed[g_tradeInputs[id][i]]++;
+    }
+
+    // Proveri vlasnistvo pre bilo kakvog uklanjanja
+    for (new i = 0; i < TRADEUP_INPUTS; i++)
+    {
+        new skinId = g_tradeInputs[id][i];
+        if (csgo_get_skin_count(id, skinId) < needed[skinId])
+        {
+            client_print_color(id, print_chat, "%s Nemas dovoljno kopija skinova za trade-up.", CHAT_PREFIX);
+            g_tradeCount[id] = 0;
+            return;
+        }
+    }
+
+    // 4) Tek sad ukloni ulaze i daj izlaz
+    for (new i = 0; i < TRADEUP_INPUTS; i++)
+    {
+        if (!csgo_remove_skin(id, g_tradeInputs[id][i]))
+        {
+            // Ovo ne bi trebalo da se desi jer smo proverili gore, ali za svaki slucaj
+            client_print_color(id, print_chat, "%s Greska pri uklanjanju skinova — trade-up otkazan.", CHAT_PREFIX);
+            g_tradeCount[id] = 0;
+            return;
+        }
+    }
 
     csgo_give_skin(id, outId);
 
-    // StatTrak: 10% sansa ako su SVI ulazi bili ST — proveravamo preko
-    // csgo_stattrak_skins tabele (async, jednostavno: 10% rool za sada).
+    // Test: provera indeksa skinova (privremeno)
+    new coreSkinName[64];
+    csgo_get_skin_name(id, outId, coreSkinName, charsmax(coreSkinName));
+    if (!equal(coreSkinName, skin[SC_NAME]))
+        log_to_file("csgo-craft.log", "[INDEX MISMATCH] tradeup: skinConfigs[%d]=%s vs core=%s", outId, skin[SC_NAME], coreSkinName);
+
+    // StatTrak: 10% sansa (provera da li su svi ulazi bili ST - za sad jednostavan roll)
     if (random_num(1, 100) <= 10)
         csgo_mark_skin_stattrak(id, outId);
 
     new rarityTxt[24];
-
     rarity_name(targetRarity, rarityTxt, charsmax(rarityTxt));
 
-    client_print_color(id, print_chat, "%s TRADE-UP: ^3%s^1 \r[%s]^1%s",
-        CHAT_PREFIX, skin[SC_NAME], rarityTxt, (playerData[id][SCRAPS] >= 0) ? "" : "");
+    client_print_color(id, print_chat, "%s TRADE-UP: ^3%s^1 \r[%s]^1",
+        CHAT_PREFIX, skin[SC_NAME], rarityTxt);
 
     log_to_file("csgo-craft.log", "Trade-up: igrac %s napravio %s (%s)", playerName[id], skin[SC_NAME], rarityTxt);
 

@@ -1,5 +1,6 @@
 #include <amxmodx>
 #include <sqlx>
+#include <csgo_db>
 #include <csx>
 #include <fakemeta>
 #include <hamsandwich>
@@ -258,9 +259,6 @@ public plugin_init()
 public plugin_cfg()
 	set_task(0.1, "sql_init");
 
-public plugin_end()
-	SQL_FreeHandle(sql);
-
 public csgo_reset_data()
 {
 	for (new i = 1; i <= MAX_PLAYERS; i++) rem_bit(i, loaded);
@@ -306,19 +304,15 @@ public plugin_precache()
 
 public sql_init()
 {
-	new host[64], user[64], pass[64], database[64], error[256], errorNum;
+	new error[256];
 
-	get_cvar_string("csgo_sql_host", host, charsmax(host));
-	get_cvar_string("csgo_sql_user", user, charsmax(user));
-	get_cvar_string("csgo_sql_pass", pass, charsmax(pass));
-	get_cvar_string("csgo_sql_db", database, charsmax(database));
+	// Custom (Gl): zajednicki DB sloj (csgo_db.amxx) — handleovi su vlasnistvo csgo_db.
+	sql = csgo_db_sql();
 
-	sql = SQL_MakeDbTuple(host, user, pass, database);
+	new Handle:connectHandle = csgo_db_connection();
 
-	new Handle:connectHandle = SQL_Connect(sql, errorNum, error, charsmax(error));
-
-	if (errorNum) {
-		log_to_file("csgo-error.log", "[CS:GO Ranks] Init SQL Error: %s (%i)", error, errorNum);
+	if (connectHandle == Empty_Handle) {
+		log_to_file("csgo-error.log", "[CS:GO Ranks] Init SQL Error: shared connection unavailable (pogledaj [CS:GO DB] u logu)");
 
 		return;
 	}
@@ -352,7 +346,6 @@ public sql_init()
 	}
 
 	SQL_FreeHandle(query);
-	SQL_FreeHandle(connectHandle);
 
 	if (!hasError) sqlConnected = true;
 }
@@ -670,15 +663,15 @@ public display_hud(id)
 		address = "";
 	}
 
-	weaponStatTrak = csgo_get_weapon_stattrak(target, get_user_weapon(target));
+// Custom (Gl): StatTrak se prikazuje SAMO ako je equipovani skin
+// StatTrak verzija (10% sansa na dropu) — ne na svakom skinu.
+weaponStatTrak = csgo_get_equipped_stattrak(target);
 
-	// Custom (Gl): StatTrak se prikazuje SAMO ako je equipovani skin
-	// StatTrak verzija (10% sansa na dropu) — ne na svakom skinu.
-	if (weaponStatTrak > -1 && csgo_is_skin_stattrak(target)) {
-		format(statTrak, charsmax(statTrak), "%L", id, "CSGO_RANKS_HUD_STATTRAK", weaponStatTrak);
-	} else {
-		statTrak = "";
-	}
+if (weaponStatTrak > -1 && csgo_is_skin_stattrak(target)) {
+	format(statTrak, charsmax(statTrak), "%L", id, "CSGO_RANKS_HUD_STATTRAK", weaponStatTrak);
+} else {
+	statTrak = "";
+}
 
 	if (!playerData[target][RANK]) {
 		ShowSyncHudMsg(id, hud, "%L", id, "CSGO_RANKS_HUD_NO_RANK", address, account, clan, rankName[playerData[target][RANK]], playerData[target][KILLS], unrankedKills, skin, statTrak, csgo_get_money(target), operation, hours, minutes, seconds);
@@ -1448,13 +1441,16 @@ public message_intermission()
 			case FIRST: {
 				playerData[winnersId[i]][GOLD]++;
 
-				csgo_add_money(winnersId[i], winnerReward);
+				// Custom (Gl): kapija za nagrade
+				if (csgo_can_reward(winnersId[i])) {
+					csgo_add_money(winnersId[i], winnerReward);
 
-				// Custom (Gl): MVP mape dobija kutiju kao nagradu
-				if (!is_user_bot(winnersId[i]))
-					client_print_color(winnersId[i], print_chat, "%s MVP mape! Nagrada: ^3+1 kutija^1 (say /cases).", CHAT_PREFIX);
+					// Custom (Gl): MVP mape dobija kutiju kao nagradu
+					if (!is_user_bot(winnersId[i]))
+						client_print_color(winnersId[i], print_chat, "%s MVP mape! Nagrada: ^3+1 kutija^1 (say /cases).", CHAT_PREFIX);
 
-				csgo_give_case(winnersId[i], 0, 1);
+					csgo_give_case(winnersId[i], 0, 1);
+				}
 			}
 		}
 

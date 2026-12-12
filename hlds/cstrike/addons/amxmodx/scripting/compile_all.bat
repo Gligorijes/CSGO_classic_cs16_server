@@ -28,4 +28,5 @@ for %%F in (*.sma) do (
 
 echo.
 echo Zavrseno: !OK! uspesno, !FAIL! neuspesno. Detalji: compile.log
+if !FAIL! gtr 0 exit /b 1
 exit /b 0

@@ -1,6 +1,7 @@
 #include <amxmodx>
 #include <csgomod>
 #include <sqlx>
+#include <csgo_db>
 #include <csx>
 
 #define PLUGIN	"CS:GO StatTrak"
@@ -31,9 +32,6 @@ public plugin_natives()
 
 public plugin_cfg()
 	set_task(0.1, "sql_init");
-
-public plugin_end()
-	SQL_FreeHandle(sql);
 
 public client_putinserver(id)
 {
@@ -191,19 +189,15 @@ public ignore_handle(failState, Handle:query, error[], errorNum, data[], dataSiz
 
 public sql_init()
 {
-	new host[64], user[64], pass[64], db[64], error[256], errorNum;
+	new error[256];
 
-	get_cvar_string("csgo_sql_host", host, charsmax(host));
-	get_cvar_string("csgo_sql_user", user, charsmax(user));
-	get_cvar_string("csgo_sql_pass", pass, charsmax(pass));
-	get_cvar_string("csgo_sql_db", db, charsmax(db));
+	// Custom (Gl): zajednicki DB sloj (csgo_db.amxx) — handleovi su vlasnistvo csgo_db.
+	sql = csgo_db_sql();
 
-	sql = SQL_MakeDbTuple(host, user, pass, db);
+	new Handle:connectHandle = csgo_db_connection();
 
-	new Handle:connectHandle = SQL_Connect(sql, errorNum, error, charsmax(error));
-
-	if (errorNum) {
-		log_to_file("csgo-error.log", "[CS:GO StatTrak] Init SQL Error: %s (%i)", error, errorNum);
+	if (connectHandle == Empty_Handle) {
+		log_to_file("csgo-error.log", "[CS:GO StatTrak] Init SQL Error: shared connection unavailable (pogledaj [CS:GO DB] u logu)");
 
 		return;
 	}
@@ -237,7 +231,6 @@ public sql_init()
 	}
 
 	SQL_FreeHandle(query);
-	SQL_FreeHandle(connectHandle);
 
 	if (!hasError) sqlConnected = true;
 }

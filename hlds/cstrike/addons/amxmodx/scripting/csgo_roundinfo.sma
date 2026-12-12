@@ -10,8 +10,12 @@
 
 new g_pKnifeRound, g_pMvp, g_pDamageInfo;
 new g_iKills[33], g_iDamage[33], g_iDamageTaken[33];
+new Float:g_fHpBefore[33];
 new bool:g_bKnifeRound, g_bBlockBuy;
 new g_iRound;
+
+// Knife round winner data
+new g_knifeWinnerId, g_knifeWinnerTeam;
 
 public plugin_init()
 {
@@ -30,7 +34,8 @@ public plugin_init()
     register_clcmd("buyequip", "BlockBuy");
     register_clcmd("buyammo", "BlockBuy");
 
-    RegisterHam(Ham_TakeDamage, "player", "FwdTakeDamage", 0);
+    RegisterHam(Ham_TakeDamage, "player", "FwdTakeDamagePre", 0);
+    RegisterHam(Ham_TakeDamage, "player", "FwdTakeDamagePost", 1);
     RegisterHam(Ham_Killed, "player", "FwdKilled", 0);
 }
 
@@ -59,7 +64,7 @@ public BlockBuy(id)
     return PLUGIN_HANDLED;
 }
 
-public FwdTakeDamage(victim, inflictor, attacker, Float:damage, damagebits)
+public FwdTakeDamagePre(victim, inflictor, attacker, Float:damage, damagebits)
 {
     if (attacker < 1 || attacker > 32 || victim < 1 || victim > 32)
         return HAM_IGNORED;
@@ -70,7 +75,31 @@ public FwdTakeDamage(victim, inflictor, attacker, Float:damage, damagebits)
     if (!is_user_alive(attacker) || !is_user_alive(victim))
         return HAM_IGNORED;
 
-    new iDamage = floatround(damage);
+    // Zapamti HP pre stete
+    g_fHpBefore[victim] = pev(victim, pev_health);
+
+    return HAM_IGNORED;
+}
+
+public FwdTakeDamagePost(victim, inflictor, attacker, Float:damage, damagebits)
+{
+    if (attacker < 1 || attacker > 32 || victim < 1 || victim > 32)
+        return HAM_IGNORED;
+
+    if (attacker == victim)
+        return HAM_IGNORED;
+
+    if (!is_user_alive(attacker) || !is_user_alive(victim))
+        return HAM_IGNORED;
+
+    // Ignorisi stetu od saigraca
+    if (get_user_team(attacker) == get_user_team(victim))
+        return HAM_IGNORED;
+
+    new iDamage = floatround(g_fHpBefore[victim] - pev(victim, pev_health));
+
+    if (iDamage <= 0)
+        return HAM_IGNORED;
 
     g_iDamage[attacker] += iDamage;
     g_iDamageTaken[victim] += iDamage;
@@ -141,10 +170,40 @@ public EvRoundEnd()
 {
     if (g_bKnifeRound)
     {
+        // Find knife round winner (player with most kills in knife round)
+        new bestId = 0, bestKills = 0;
+        for (new i = 1; i <= get_maxplayers(); i++)
+        {
+            if (!is_user_connected(i) || is_user_bot(i))
+                continue;
+
+            if (g_iKills[i] > bestKills)
+            {
+                bestKills = g_iKills[i];
+                bestId = i;
+            }
+        }
+
+        if (bestId > 0)
+        {
+            g_knifeWinnerId = bestId;
+            g_knifeWinnerTeam = cs_get_user_team(bestId);
+            
+            new szName[32];
+            get_user_name(bestId, szName, charsmax(szName));
+            
+            client_print(0, print_chat, "[CS:GO] Nozeva runda gotova! Pobednik: %s (%s). Bira stranu...", szName, g_knifeWinnerTeam == CS_TEAM_T ? "T" : "CT");
+            
+            // Show side selection menu to winner
+            ShowKnifeWinnerMenu(bestId);
+        }
+        else
+        {
+            client_print(0, print_chat, "[CS:GO] Nozeva runda gotova, nema pobednika. Sledi obicna runda.");
+        }
+
         g_bKnifeRound = false;
         g_bBlockBuy = false;
-
-        client_print(0, print_chat, "[CS:GO] Nozeva runda gotova, sledi obicna runda.");
     }
 
     if (get_pcvar_num(g_pMvp))
@@ -199,4 +258,51 @@ ReportDamage()
         client_print_color(i, print_chat, "^4[CS:GO]^1 Prosla runda: ^3%d^1 stete, ^3%d^1 primljene, ^3%d^1 fragova.",
             g_iDamage[i], g_iDamageTaken[i], g_iKills[i]);
     }
+}
+
+// Knife round winner side selection menu
+ShowKnifeWinnerMenu(id)
+{
+    if (!is_user_connected(id) || !g_bKnifeRound)
+        return;
+
+    new menu = menu_create("\wNozeva runda - pobednik bira stranu", "KnifeWinnerMenuHandler");
+
+    menu_additem(menu, "\wOstani na trenutnoj strani", "0");
+    menu_additem(menu, "\wPromeni stranu (switch)", "1");
+
+    menu_setprop(menu, MPROP_EXIT, MEXIT_NEVER);
+    menu_display(id, menu);
+}
+
+public KnifeWinnerMenuHandler(id, menu, item)
+{
+    if (item == MENU_EXIT)
+    {
+        // Default to staying if they exit
+        item = 0;
+    }
+
+    new szData[4], szName[64], iAccess, iCallback;
+    menu_item_getinfo(menu, item, iAccess, szData, charsmax(szData), szName, charsmax(szName), iCallback);
+
+    new choice = str_to_num(szData);
+
+    if (choice == 1)
+    {
+        // Switch sides
+        server_cmd("mp_switchteams 1");
+        server_cmd("sv_restart 1");
+        
+        client_print(0, print_chat, "[CS:GO] Pobednik je izabrao promenu strana. Restart runde...");
+    }
+    else
+    {
+        // Stay on same side
+        server_cmd("sv_restart 1");
+        
+        client_print(0, print_chat, "[CS:GO] Pobednik ostaje na istoj strani. Restart runde...");
+    }
+
+    return PLUGIN_HANDLED;
 }

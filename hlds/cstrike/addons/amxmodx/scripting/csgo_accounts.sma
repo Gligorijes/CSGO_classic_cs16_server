@@ -1,5 +1,6 @@
 #include <amxmodx>
 #include <sqlx>
+#include <csgo_db>
 #include <fakemeta>
 #include <hamsandwich>
 #include <fun>
@@ -80,9 +81,6 @@ bool:VerifyPassword(id, const password[], bool:migrate = true)
 
 public plugin_cfg()
 	set_task(0.1, "sql_init");
-
-public plugin_end()
-	SQL_FreeHandle(sql);
 
 public csgo_reset_data()
 {
@@ -683,21 +681,15 @@ public delete_account_handle(id, menu, item)
 
 public sql_init()
 {
-	new host[64], user[64], pass[64], db[64], error[256], errorNum;
+	new error[256];
 
-	get_cvar_string("csgo_sql_host", host, charsmax(host));
-	get_cvar_string("csgo_sql_user", user, charsmax(user));
-	get_cvar_string("csgo_sql_pass", pass, charsmax(pass));
-	get_cvar_string("csgo_sql_db", db, charsmax(db));
+	// Custom (Gl): zajednicki DB sloj (csgo_db.amxx) — handleovi su vlasnistvo csgo_db.
+	sql = csgo_db_sql();
 
-	sql = SQL_MakeDbTuple(host, user, pass, db);
+	new Handle:connection = csgo_db_connection();
 
-	new Handle:connection = SQL_Connect(sql, errorNum, error, charsmax(error));
-
-	if (errorNum) {
-		log_to_file("csgo-error.log", "[CS:GO Accounts] Init SQL Error: %s (%i)", error, errorNum);
-
-		SQL_FreeHandle(connection);
+	if (connection == Empty_Handle) {
+		log_to_file("csgo-error.log", "[CS:GO Accounts] Init SQL Error: shared connection unavailable (pogledaj [CS:GO DB] u logu)");
 
 		return;
 	}
@@ -717,7 +709,6 @@ public sql_init()
 	}
 
 	SQL_FreeHandle(query);
-	SQL_FreeHandle(connection);
 
 	if (!hasError) sqlConnected = true;
 }

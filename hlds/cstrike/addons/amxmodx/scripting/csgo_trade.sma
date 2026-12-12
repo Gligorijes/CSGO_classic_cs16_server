@@ -3,6 +3,7 @@
 #include <hamsandwich>
 #include <cstrike>
 #include <sqlx>
+#include <csgo_db>
 #include <csgomod>
 
 #define PLUGIN	"CS:GO Trade"
@@ -70,29 +71,16 @@ public plugin_cfg()
 	set_task(0.1, "sql_init");
 }
 
-public plugin_end()
-	SQL_FreeHandle(sql);
-
 public sql_init()
 {
-	new host[64], user[64], pass[64], db[64], error[256], errorNum;
+	// Custom (Gl): zajednicki DB sloj (csgo_db.amxx) — handleovi su vlasnistvo csgo_db.
+	sql = csgo_db_sql();
 
-	get_cvar_string("csgo_sql_host", host, charsmax(host));
-	get_cvar_string("csgo_sql_user", user, charsmax(user));
-	get_cvar_string("csgo_sql_pass", pass, charsmax(pass));
-	get_cvar_string("csgo_sql_db", db, charsmax(db));
-
-	sql = SQL_MakeDbTuple(host, user, pass, db);
-
-	new Handle:connectHandle = SQL_Connect(sql, errorNum, error, charsmax(error));
-
-	if (errorNum) {
-		log_to_file("csgo-error.log", "[CS:GO Trade] Init SQL Error: %s (%i)", error, errorNum);
+	if (csgo_db_connection() == Empty_Handle) {
+		log_to_file("csgo-error.log", "[CS:GO Trade] Init SQL Error: shared connection unavailable (pogledaj [CS:GO DB] u logu)");
 
 		return;
 	}
-
-	SQL_FreeHandle(connectHandle);
 
 	sqlConnected = true;
 }
@@ -1216,6 +1204,13 @@ public verify_trade_handle(failState, Handle:query, error[], errorNum, data[], d
 	apply_trade(initiator);
 }
 
+// Convert local skinMap ID -> core skin index
+stock local_to_core_skin(localSkinId)
+{
+	if (localSkinId < 0 || localSkinId >= skinMapCount) return -1;
+	return csgo_find_skin(skinMapWeapon[localSkinId], skinMapName[localSkinId]);
+}
+
 // Applies the trade: skins first (remove from the owner, then give to the other), then the euro
 stock apply_trade(initiator)
 {
@@ -1227,28 +1222,36 @@ stock apply_trade(initiator)
 	failureReason[0] = EOS;
 
 	for (new i = 0; i < initSkinsSize; i++) {
-		if (!csgo_remove_skin(initId, ArrayGetCell(initSkins, i))) {
+		new localId = ArrayGetCell(initSkins, i);
+		new coreId = local_to_core_skin(localId);
+		if (coreId < 0 || !csgo_remove_skin(initId, coreId)) {
 			formatex(failureReason, charsmax(failureReason), "could not remove a skin from %s", playerName[initId]);
 			break;
 		}
 	}
 
 	for (new i = 0; i < targetSkinsSize && !failureReason[0]; i++) {
-		if (!csgo_remove_skin(targetId, ArrayGetCell(targetSkins, i))) {
+		new localId = ArrayGetCell(targetSkins, i);
+		new coreId = local_to_core_skin(localId);
+		if (coreId < 0 || !csgo_remove_skin(targetId, coreId)) {
 			formatex(failureReason, charsmax(failureReason), "could not remove a skin from %s", playerName[targetId]);
 			break;
 		}
 	}
 
 	for (new i = 0; i < initSkinsSize && !failureReason[0]; i++) {
-		if (!csgo_give_skin(targetId, ArrayGetCell(initSkins, i))) {
+		new localId = ArrayGetCell(initSkins, i);
+		new coreId = local_to_core_skin(localId);
+		if (coreId < 0 || !csgo_give_skin(targetId, coreId)) {
 			formatex(failureReason, charsmax(failureReason), "could not give a skin to %s", playerName[targetId]);
 			break;
 		}
 	}
 
 	for (new i = 0; i < targetSkinsSize && !failureReason[0]; i++) {
-		if (!csgo_give_skin(initId, ArrayGetCell(targetSkins, i))) {
+		new localId = ArrayGetCell(targetSkins, i);
+		new coreId = local_to_core_skin(localId);
+		if (coreId < 0 || !csgo_give_skin(initId, coreId)) {
 			formatex(failureReason, charsmax(failureReason), "could not give a skin to %s", playerName[initId]);
 			break;
 		}

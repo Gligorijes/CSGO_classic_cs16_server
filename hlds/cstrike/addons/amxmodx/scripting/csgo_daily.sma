@@ -42,9 +42,6 @@ public plugin_init()
 public plugin_cfg()
 	set_task(0.1, "sql_init");
 
-public plugin_end()
-	SQL_FreeHandle(sql);
-
 public client_putinserver(id)
 {
 	playerData[id][DAILY_LAST] = 0;
@@ -159,10 +156,15 @@ public daily_command(id)
 
 	playerData[id][DAILY_LAST] = now;
 
-	csgo_add_money(id, reward);
+	// Custom (Gl): kapija za nagrade
+	if (csgo_can_reward(id)) {
+		csgo_add_money(id, reward);
 
-	// Custom (Gl): svaki treci dan streak-a donosi jednu kutiju (type 1)
-	if (streak % 3 == 0) csgo_give_case(id, 0, 1);
+		// Custom (Gl): svaki treci dan streak-a donosi jednu kutiju (type 1)
+		if (streak % 3 == 0) csgo_give_case(id, 0, 1);
+	} else {
+		client_print_color(id, id, "%s Nagrade su onemogucene u ovom rezimu.", CHAT_PREFIX);
+	}
 
 	client_print_color(id, id, "%s You claimed your daily reward of %.2f EUR (x%.2f players). Streak: %d day(s).", CHAT_PREFIX, reward, adaptive, streak);
 

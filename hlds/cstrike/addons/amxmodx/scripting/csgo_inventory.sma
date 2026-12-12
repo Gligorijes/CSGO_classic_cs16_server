@@ -1,5 +1,5 @@
 // CS:GO Inventory - GDD inventory module.
-//
+// 
 // Reads the player's owned skins straight from the csgo_core-owned `csgo_skins`
 // table (read-only, no table management here) and presents them through:
 //   - say /inv        - two page menu: weapon filter -> skins of that weapon
@@ -8,7 +8,7 @@
 //   - say /invweb     - regenerates inv_<steamid>.html in the amxmodx configs dir
 //                       (all owned skins grouped by weapon, colored by rarity read
 //                       from csgo_skins.ini) and shows it as the MOTD.
-//
+// 
 // Stale inventory pages are deleted on map change (older than 24h) and on disconnect.
 
 #include <amxmodx>
@@ -16,11 +16,12 @@
 #include <hamsandwich>
 #include <cstrike>
 #include <sqlx>
+#include <csgo_db>
 #include <file>
 #include <csgomod>
 
 #define PLUGIN	"CS:GO Inventory"
-#define AUTHOR	"O'Zone"
+#define AUTHOR	"Gligorije"
 
 // Skins shown per page in the weapon filter menu
 #define MENU_PER_PAGE	8
@@ -92,40 +93,17 @@ public plugin_cfg()
 {
 	clean_stale_files();
 
-	if (sql) {
-		SQL_FreeHandle(sql);
+	// Custom (Gl): zajednicki DB sloj (csgo_db.amxx) — handleovi su vlasnistvo csgo_db.
+	sql = csgo_db_sql();
 
-		sql = Empty_Handle;
-	}
+	sqlConnected = (csgo_db_connection() != Empty_Handle);
 
-	new host[64], user[64], pass[64], db[64], error[256], errorNum;
-
-	get_cvar_string("csgo_sql_host", host, charsmax(host));
-	get_cvar_string("csgo_sql_user", user, charsmax(user));
-	get_cvar_string("csgo_sql_pass", pass, charsmax(pass));
-	get_cvar_string("csgo_sql_db", db, charsmax(db));
-
-	sql = SQL_MakeDbTuple(host, user, pass, db);
-
-	new Handle:connectHandle = SQL_Connect(sql, errorNum, error, charsmax(error));
-
-	if (errorNum) {
-		log_to_file("csgo-error.log", "[CS:GO Mod] Inventory Init SQL Error: %s (%i)", error, errorNum);
-
-		sqlConnected = false;
-
-		return;
-	}
-
-	SQL_FreeHandle(connectHandle);
-
-	sqlConnected = true;
+	if (!sqlConnected)
+		log_to_file("csgo-error.log", "[CS:GO Mod] Inventory Init SQL Error: shared connection unavailable (pogledaj [CS:GO DB] u logu)");
 }
 
 public plugin_end()
 {
-	if (sql) SQL_FreeHandle(sql);
-
 	ArrayDestroy(skinConfigs);
 
 	for (new i = 1; i <= MAX_PLAYERS; i++) {
@@ -582,7 +560,10 @@ public inv_skins_menu_handle(id, menu, item)
 
 	strtok2(key, weapon, charsmax(weapon), skinName, charsmax(skinName), KEY_SEPARATOR);
 
-	if (!equip_skin(id, weapon, skinName)) {
+	// Koristi core API za pronalazenje skin indeksa
+	new skinId = csgo_find_skin(weapon, skinName);
+
+	if (skinId < 0 || !csgo_equip_skin(id, skinId)) {
 		client_print_color(id, id, "%s Could not equip that skin. Try again later.", CHAT_PREFIX);
 
 		return PLUGIN_HANDLED;
@@ -593,50 +574,6 @@ public inv_skins_menu_handle(id, menu, item)
 	show_skins_menu(id);
 
 	return PLUGIN_HANDLED;
-}
-
-// Equips a skin exactly like csgo_core's set_skin: drop the old ACTIVE row, write the new one
-stock bool:equip_skin(id, weapon[], skin[])
-{
-	if (!is_user_connected(id) || !sqlConnected) return false;
-
-	new playerName[64], playerSteamId[35], playerSafeName[64], skinSafeName[64], queryData[512];
-
-	get_user_name(id, playerName, charsmax(playerName));
-	mysql_escape_string(playerName, playerSafeName, charsmax(playerSafeName));
-
-	get_user_authid(id, playerSteamId, charsmax(playerSteamId));
-
-	mysql_escape_string(skin, skinSafeName, charsmax(skinSafeName));
-
-	switch (get_save_type()) {
-		case SAVE_NAME: formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_skins` WHERE name = ^"%s^" AND weapon = '%s ACTIVE';", playerSafeName, weapon);
-		case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_skins` WHERE steamid = ^"%s^" AND weapon = '%s ACTIVE';", playerSteamId, weapon);
-	}
-
-	SQL_ThreadQuery(sql, "ignore_handle", queryData);
-
-	switch (get_save_type()) {
-		case SAVE_NAME: formatex(queryData, charsmax(queryData), "INSERT INTO `csgo_skins` (`name`, `steamid`, `weapon`, `skin`) VALUES (^"%s^", ^"%s^", '%s ACTIVE', '%s');", playerSafeName, playerSteamId, weapon, skinSafeName);
-		case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "INSERT INTO `csgo_skins` (`name`, `steamid`, `weapon`, `skin`) VALUES (^"%s^", ^"%s^", '%s ACTIVE', '%s');", playerSafeName, playerSteamId, weapon, skinSafeName);
-	}
-
-	SQL_ThreadQuery(sql, "ignore_handle", queryData);
-
-	// Update the local state so the menu reflects the change right away
-	for (new i = 0; i < ArraySize(playerInventory[id]); i++) {
-		static entry[invSkinInfo];
-
-		ArrayGetArray(playerInventory[id], i, entry);
-
-		if (equal(entry[IS_WEAPON], weapon)) {
-			entry[IS_ACTIVE] = equal(entry[IS_NAME], skin) ? true : false;
-
-			ArraySetArray(playerInventory[id], i, entry);
-		}
-	}
-
-	return true;
 }
 
 // MOTD page: every owned skin grouped by weapon, coloured by rarity from csgo_skins.ini

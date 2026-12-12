@@ -75,11 +75,13 @@ public plugin_init()
 	RegisterHam(Ham_Spawn, "player", "player_spawn", 1);
 }
 
+public plugin_natives()
+{
+	register_native("csgo_get_case_tokens", "_csgo_get_case_tokens", 1);
+}
+
 public plugin_cfg()
 	set_task(0.1, "sql_init");
-
-public plugin_end()
-	SQL_FreeHandle(sql);
 
 public csgo_reset_data()
 {
@@ -252,6 +254,13 @@ public ignore_handle(failState, Handle:query, error[], errorNum, data[], dataSiz
 	return PLUGIN_CONTINUE;
 }
 
+// Custom (Gl): native za dohvatanje case tokena (za profil u csgo_mode)
+public _csgo_get_case_tokens(id)
+{
+	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !get_bit(id, levelsLoaded)) return 0;
+	return playerData[id][PLAYER_CASES];
+}
+
 public show_level_info(id)
 {
 	if (!csgo_check_account(id)) return PLUGIN_HANDLED;
@@ -285,8 +294,11 @@ public show_level_info(id)
 	return PLUGIN_HANDLED;
 }
 
-public cmd_levels_give(id)
+public cmd_levels_give(id, level, cid)
 {
+	if (!cmd_access(id, level, cid, 3))
+		return PLUGIN_HANDLED;
+
 	new target[32], amount[12];
 
 	read_argv(1, target, charsmax(target));
@@ -452,6 +464,9 @@ public round_win(team)
 add_xp(id, amount)
 {
 	if (!levelsEnabled || amount <= 0 || id < 1 || id > MAX_PLAYERS || !get_bit(id, levelsLoaded)) return;
+
+	// Custom (Gl): kapija za nagrade - nista se ne dodaje ako uslovi nisu ispunjeni
+	if (!csgo_can_reward(id)) return;
 
 	playerData[id][PLAYER_XP] += amount;
 

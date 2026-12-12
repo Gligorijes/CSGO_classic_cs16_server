@@ -245,6 +245,9 @@ public CmdReportPublic(id)
 
 public CmdReportConsole(id, level, cid)
 {
+    if (!cmd_access(id, level, cid, 1))
+        return PLUGIN_HANDLED;
+
     new target[32], output[512];
 
     if (read_argc() > 1)
@@ -272,6 +275,9 @@ public CmdReportConsole(id, level, cid)
 
 public CmdBenchReset(id, level, cid)
 {
+    if (!cmd_access(id, level, cid, 1))
+        return PLUGIN_HANDLED;
+
     ResetCounters();
 
     console_print(id, "[Bench] Brojaci resetovani.");
@@ -324,6 +330,9 @@ public TaskAddBot()
 
 public CmdBenchBots(id, level, cid)
 {
+    if (!cmd_access(id, level, cid, 2))
+        return PLUGIN_HANDLED;
+
     new arg[4];
     read_argv(1, arg, charsmax(arg));
 

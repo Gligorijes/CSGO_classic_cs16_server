@@ -10,6 +10,7 @@
 #define AUTHOR "Gligorije (custom)"
 
 #define MAX_POINTS 96
+#define TASK_LOADOUT_CHANGE 1000
 
 // Kes spawn tacaka po mapi (bez ponovnog find_ent scan-a na svaki respawn)
 new Float:g_spawnPoints[MAX_POINTS][3];
@@ -149,8 +150,12 @@ public MenuPrimaryHandler(id, menu, item)
 
     g_iPrimary[id] = str_to_num(szData);
 
+    // Primeni novi izbor tek pri sledećem respawnu
     if (is_user_alive(id))
-        GiveLoadout(id);
+    {
+        remove_task(id + TASK_LOADOUT_CHANGE);
+        set_task(0.1, "TaskApplyLoadout", id + TASK_LOADOUT_CHANGE);
+    }
 
     menu_display(id, g_iMenuSecondary);
     return PLUGIN_HANDLED;
@@ -169,11 +174,22 @@ public MenuSecondaryHandler(id, menu, item)
 
     g_iSecondary[id] = str_to_num(szData);
 
+    // Primeni novi izbor tek pri sledećem respawnu
+    if (is_user_alive(id))
+    {
+        remove_task(id + TASK_LOADOUT_CHANGE);
+        set_task(0.1, "TaskApplyLoadout", id + TASK_LOADOUT_CHANGE);
+    }
+
+    client_print_color(id, print_chat, "^4[CS:GO]^1 Oruzje izabrano. Primenice se pri sledećem respawnu.");
+    return PLUGIN_HANDLED;
+}
+
+public TaskApplyLoadout(id)
+{
+    id -= TASK_LOADOUT_CHANGE;
     if (is_user_alive(id))
         GiveLoadout(id);
-
-    client_print_color(id, print_chat, "^4[CS:GO]^1 Oruzje izabrano. Meni ponovo otvoris sa ^3/dm^1.");
-    return PLUGIN_HANDLED;
 }
 
 public FwdPlayerSpawn(id)
@@ -190,12 +206,10 @@ public FwdPlayerSpawn(id)
     if (iTeam == CS_TEAM_SPECTATOR || iTeam == CS_TEAM_UNASSIGNED)
         return HAM_IGNORED;
 
-    // biram spawn najdalje od neprijatelja (kesirano po mapi)
+    // biram spawn najdalje od neprijatelja (kesirano po mapi) - provera slobodnog mesta u GetBestSpawn
     new Float:fOrigin[3];
     if (GetBestSpawn(id, fOrigin))
     {
-        fOrigin[0] += random_float(-48.0, 48.0);
-        fOrigin[1] += random_float(-48.0, 48.0);
         set_pev(id, pev_origin, fOrigin);
     }
 
@@ -249,7 +263,9 @@ public TaskRespawn(id)
     if (!is_user_connected(id))
         return;
 
-    if (cs_get_user_team(id) == CS_TEAM_SPECTATOR || !is_user_alive(id))
+    if (cs_get_user_team(id) == CS_TEAM_SPECTATOR
+        || cs_get_user_team(id) == CS_TEAM_UNASSIGNED
+        || is_user_alive(id))
         return;
 
     ExecuteHamB(Ham_CS_RoundRespawn, id);
@@ -300,6 +316,13 @@ GiveLoadout(id)
         give_item(id, "item_assaultsuit");
 }
 
+stock bool:IsHullVacant(const Float:origin[3], id)
+{
+    engfunc(EngFunc_TraceHull, origin, origin, DONT_IGNORE_MONSTERS, HULL_HUMAN, id, 0);
+    return !get_tr2(0, TR_StartSolid) && !get_tr2(0, TR_AllSolid)
+        && get_tr2(0, TR_InOpen);
+}
+
 bool:GetBestSpawn(self, Float:outOrigin[3])
 {
     if (!g_spawnCount)
@@ -308,11 +331,15 @@ bool:GetBestSpawn(self, Float:outOrigin[3])
     if (!g_spawnCount)
         return false;
 
-    new bestIndex = 0;
+    new bestIndex = -1;
     new Float:bestDist = -1.0;
 
     for (new i = 0; i < g_spawnCount; i++)
     {
+        // Proveri da li je mesto slobodno
+        if (!IsHullVacant(g_spawnPoints[i], self))
+            continue;
+
         new Float:dist = NearestEnemyDistance(self, g_spawnPoints[i]);
 
         if (dist > bestDist + 0.1)
@@ -326,6 +353,9 @@ bool:GetBestSpawn(self, Float:outOrigin[3])
         }
     }
 
+    if (bestIndex == -1)
+        return false;
+
     outOrigin = g_spawnPoints[bestIndex];
     return true;
 }
@@ -336,7 +366,12 @@ CacheSpawnPoints()
 
     new ent = -1;
 
+    // Ukljuci info_player_start i info_player_deathmatch
     while ((ent = find_ent_by_class(ent, "info_player_start")) && g_spawnCount < MAX_POINTS)
+        pev(ent, pev_origin, g_spawnPoints[g_spawnCount++]);
+
+    ent = -1;
+    while ((ent = find_ent_by_class(ent, "info_player_deathmatch")) && g_spawnCount < MAX_POINTS)
         pev(ent, pev_origin, g_spawnPoints[g_spawnCount++]);
 }
 

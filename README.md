@@ -50,7 +50,7 @@ runda na pocetku mape (`csgo_round_knife`).
 |---|---|---|
 | `csgo_bench.amxx` | `say /bench`, `amx_bench` | Merenje hitrega: tick jitter, tacnost po distanci, 8v8 worst-case autofill |
 | `csgo_spray.amxx` | `say /sprayguide`, `say /spray` | Valorant-stil spray: deterministicki recoil po oruzju (13 oruzja), `csgo_spray_trainer` = beskonacna municija + HUD, vizualizacija patterna |
-| `csgo_sounds.amxx` | `say /zvukovi` | Hitmarker, headshot ding (odmah na pogodak), kill confirm — postojeci CS zvuиci, bez FastDL |
+| `csgo_sounds.amxx` | `say /zvukovi` | Hitmarker, headshot ding (odmah na pogodak), kill confirm — postojeci CS zvukovi, bez FastDL |
 | `csgo_hud.amxx` | — | CS:GO killfeed (streakovi, HS), damage indikator sa pravcem, T/CT skor, kraj-runde damage report |
 | `csgo_crosshair.amxx` | `say /crosshair` | Crosshair switcher: velicina (32/64) + 8 boja, pamti se (nVault) |
 | `csgo_settings.amxx` | `say /postavke`, `say /viewmodel` | Kill flash (ScreenFade), leva/desna ruka, FOV 68/90 |
@@ -58,12 +58,12 @@ runda na pocetku mape (`csgo_round_knife`).
 | `csgo_daily.amxx` | `say /daily` | Dnevni bonus (24h) + streak (7 dana = nedeljni bonus) |
 | `csgo_levels.amxx` | `say /level`, `say /xp` | XP/level 1-100: kill/HS/bomb/round/MVP/assist; paran level = case token, neparan = EUR + XP |
 | `csgo_cases.amxx` | `say /cases` | Kutije + kljucevi, instant otvaranje, CS:GO odsi po raritetima, 10% StatTrak |
-| `csgo_trade.amxx` | `say /trade` | P2P trejd skinova + EUR sa obostranom potvrdom i atomicnom proverom |
+| `csgo_trade.amxx` | `say /trade`, `say /razmena` | P2P trejd skinova + EUR sa obostranom potvrdom |
 
 ## StatTrak (promenjeno)
 - StatTrak je sada **rara verzija skinova** (10% sansa na drop, `csgo_stattrak_chance`),
   NE na svakom skinu. Broji SAMO ubistva pravih igraca (botovi i TK se ne broje).
-- HUD prikazuje ST™ tylko kada je equipovani skin ST verzija.
+- HUD prikazuje ST™ samo kada je equipovani skin ST verzija.
 
 ## Tooling
 - `compile_all.bat` — kompajlira sve `.sma` u `plugins/*.amxx` (zahteva `amxxpc.exe`

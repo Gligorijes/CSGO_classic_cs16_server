@@ -1,0 +1,16 @@
+# Phase 5: MySQL bind-address configuration
+# Add to C:\xampp\mysql\bin\my.ini under [mysqld] section
+
+[mysqld]
+# ... existing config ...
+bind-address=127.0.0.1
+# ... existing config ...
+
+# After adding, restart MySQL:
+# net stop mysql
+# net start mysql
+# OR via XAMPP Control Panel: Stop/Start MySQL
+
+# Verify:
+# netstat -an | findstr 3306
+# Should show only 127.0.0.1:3306 LISTENING

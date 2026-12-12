@@ -1,100 +1,89 @@
-# ARHITEKTURA — kako je server sastavljen
+# Arhitektura CS:GO Moda
 
-## 1. Slojevi
+## Pravilo: Modul ne piše u tuđe tabele
 
-```
-hlds.exe (ReHLDS 3.15, steam_legacy base)
-  ├── ReGameDLL (mp.dll)
-  ├── Metamod-r
-  │     ├── amxmodx_mm.dll  ──> AMX Mod X 1.10 (Pawn plugins)
-  │     └── yapb.dll        ──> YaPB botovi (ZPB)
-  └── cstrike/ (mod)
-```
+Svaki modul poseduje sopstvene tabele i izlaže javne native. Ostali moduli **ne smuju** da rade `INSERT/UPDATE/DELETE` na tuđe tabele.
 
-## 2. Plugin slojevi (plugins-csgo.ini redosled — BITNO!)
+---
 
-Redosled je **nameran**: `csgo_core.amxx` prvi jer registruje
-`csgo_save_type` cvar koji svi ostali bind-uju. Core takođe drži:
-`csgo_skins` (inventar), `csgo_data` (money), market, skin drop.
+## Sistemi i vlasnici tabela
 
-```
-csgo_core        — money, skinovi, market, drop, ST sistem savi na ovo
-csgo_clans/accounts/nades/vip/...  — O'Zone moduli
-csgo_statake/ranks/assist_revenge  — statistika
-=== NAŠE FAZE ===
-csgo_bench/spray/sounds/hud/settings/match
-csgo_daily/levels/cases/trade/craft/inventory
-csgo_buymenu (re-enabled, bypass zatvoren)
-```
+| Sistem | Tabele (vlasnik) | Javni natives (API) |
+|--------|------------------|---------------------|
+| **csgo_core** | `csgo_skins`, `csgo_stattrak_skins`, `csgo_data`, `csgo_case_queue` (nVault) | `csgo_get_money`, `csgo_add_money`, `csgo_set_money`, `csgo_get_skin`, `csgo_give_skin`, `csgo_remove_skin`, `csgo_equip_skin`, `csgo_find_skin`, `csgo_get_skin_count`, `csgo_get_skin_rarity`, `csgo_is_skin_stattrak`, `csgo_get_equipped_stattrak`, `csgo_can_reward`, `csgo_get_min_players`, `csgo_give_case`, `csgo_take_pending_cases`, `csgo_mark_skin_stattrak`, `csgo_get_owned_skin_count`, `csgo_get_user_vip`, `csgo_get_user_svip`, `csgo_get_user_clan`, `csgo_get_clan_members`, `csgo_get_user_zeus`, `csgo_get_user_molotov` |
+| **csgo_levels** | `csgo_levels` | `csgo_get_case_tokens` |
+| **csgo_ranks** | `csgo_ranks`, `csgo_ranks_medals` | (samo čita core novac/kornice) |
+| **csgo_cases** | `csgo_case_inventory` | `_csgo_give_case` (primanje nagrada) |
+| **csgo_daily** | `csgo_daily` | (samo koristi `csgo_add_money`, `csgo_give_case`) |
+| **csgo_craft** | `csgo_scraps` | `csgo_get_scrap`, `csgo_add_scrap`, `csgo_set_scrap` |
+| **csgo_inventory** | (samo čita `csgo_skins`) | (samo koristi `csgo_equip_skin`) |
+| **csgo_trade** | `csgo_trade_sessions` | (samo koristi `csgo_give_skin`, `csgo_remove_skin`, `csgo_find_skin`) |
+| **csgo_cases** | `csgo_case_inventory` | `_csgo_give_case` |
+| **csgo_dm** | (nema tabela) | — |
+| **csgo_retakes** | (nema tabela) | — |
+| **csgo_roundinfo** | (nema tabela) | — |
+| **csgo_match** | (nema tabela) | — |
+| **csgo_qol** | (nema tabela) | — |
+| **csgo_hud** | (nema tabela) | — |
+| **csgo_operations** | `csgo_operations` | — |
+| **csgo_clans** | `csgo_clans`, `csgo_clan_members` | `csgo_get_user_clan`, `csgo_get_clan_members` |
+| **csgo_accounts** | `csgo_accounts` | — |
+| **csgo_vip_svip** | ( koristi core naloge ) | `csgo_get_user_vip`, `csgo_get_user_svip` |
 
-**Pravilo**: novi plugin koji koristi `csgo_save_type` MORA biti posle
-`csgo_core` u plugins-csgo.ini ILI da koristi sigurni fallback:
-`new p = get_cvar_pointer("csgo_save_type"); bind_pcvar_num(p ? p : create_cvar("csgo_save_type", "0"), saveType);`
+---
 
-## 3. Baza (MySQL) — stanje
+## Native kapije (Gatekeepers)
 
-**11 pluginа otvara SVOJU konekciju** (`SQL_MakeDbTuple`). To je
-poznati tehnički dug — raditi:
-- zajednički `csgo_db` sloj ili barem jednu shared konekciju,
-- trenutno je prihvatljivo jer su svi upiti async (`SQL_ThreadQuery`)
-  i konekcije se grade jednokratno.
+| Native | Svrha | Pozivaju |
+|--------|-------|----------|
+| `csgo_can_reward(id)` | Blokira XP/novac/kutije u DM, Retakes, warmup, knife round, < min_players | `csgo_levels::add_xp`, `csgo_ranks::MVP`, `csgo_cases::open_case`, `csgo_daily::claim`, `csgo_core::kill/bomb/round/hostage` |
+| `csgo_find_skin(weapon, name)` | Jedinstveni lookup skin indeksa | `csgo_craft`, `csgo_inventory`, `csgo_trade`, `csgo_cases` (za trade-up proveru) |
+| `csgo_get_skin_count(id, skinId)` | Provera vlasništva pre uklanjanja | `csgo_craft::tradeup`, `csgo_craft::scrap` |
+| `csgo_equip_skin(id, skinId)` | Atomsko opremiti skin (briše ACTIVE, postavlja novi) | `csgo_inventory`, `csgo_trade` |
 
-Tabele (sve se same kreiraju `CREATE TABLE IF NOT EXISTS`):
+---
 
-| Tabela | Plugin | Ključ |
-|---|---|---|
-| csgo_data | core | (name, steamid) |
-| csgo_skins | core | (name, steamid, weapon, skin) |
-| csgo_stattrak_skins | core | (name, steamid, weapon, skin) |
-| csgo_ranks / csgo_hud | ranks | (name, steamid) |
-| csgo_stattrak | statake | (name, steamid) |
-| csgo_accounts | accounts | (name, steamid) |
-| csgo_clans (+members/applications/wars) | clans | id / (name, steamid, ...) |
-| csgo_case_inventory | cases | (name, steamid, case_type) |
-| csgo_scraps | craft | (name, steamid) |
-| csgo_levels | levels | (name, steamid) |
-| csgo_daily | daily | (name, steamid) |
+## Valuta (jedinstveni prikaz: EUR)
 
-`csgo_operations` (misije) koristi **nVault fajl**, ne MySQL — jedina
-nekonzistentnost.
+| Valuta | Tabela | Native za čitanje |
+|--------|--------|-------------------|
+| Novac (EUR) | `csgo_data.money` | `csgo_get_money` |
+| Scrap | `csgo_scraps.scraps` | `csgo_get_scrap` |
+| Case tokens | `csgo_levels.cases` | `csgo_get_case_tokens` |
+| Kill/HS/BM/Defuse/Win/Hostage novac | `csgo_data.money` (core dodeljuje) | `csgo_get_money` |
 
-**Backup**: `tools/db-backup.bat` (mysqldump, čisti >14 dana). Planiraj
-preko Task Scheduler-a na dnevnom nivou.
+---
 
-## 4. Precache budget (512 limit) — IZMERENO
+## StatTrak (10% rare variant)
 
-Engine ima **tvrd limit od 512 precached modela/spriteova po mapi**.
-Mereno (Dec 2026):
+- **Ne postoji** "StatTrak na svakom oružju" (stari `csgo_stattrak.amxx` onemogućen)
+- **Sistem**: 10% šansa pri dropu (case/craft/trade-up) da skin bude ST varijanta
+- **Čuva se u**: `csgo_stattrak_skins` (kolona `kills INT NOT NULL DEFAULT 0`)
+- **Broji**: Samo killove pravih igrača (botovi, TK, warmup, DM se ne broje)
+- **HUD**: `csgo_get_equipped_stattrak` vraća kill count za trenutno equipovani ST skin
 
-| Stavka | Broj |
-|---|---|
-| Unikatnih skin modela iz `csgo_skins.ini` | **67** (1206 skinova, svi spakovani u bodygroup-e) |
-| Crosshair spriteva | 16 |
-| Smoke sprite (csgo_smoke/cs2smoke dele) | 1 |
-| Stock CS modeli/spritevi | ~50-80 |
-| **Ukupno** | **~120-150 od 512** |
+---
 
-**Slobodno: ~350 slotova.** Jednom je zabeležen `Host_Error ... 512 limit`
-— uzrokovano verovatno mapom sa mnogo entiteta, ne skinovima. Pravila:
-- Nikada ne dodavati novi model po skinu (uvek bodygroup)
-- Nove sprite zvuke grupovati u jedan fajl gde je moguće
+## HUD kanali (dogovor)
 
-## 5. Ekonomija — faucet/sink (projekat)
+| Plugin | Pozicija | Sadržaj |
+|--------|----------|---------|
+| `csgo_hud` | Top-left (0.15) | Killfeed + streaks + HS |
+| `csgo_hud` | Top-right (0.35) | Damage indicator + pravac |
+| `csgo_ranks` | Top-center (0.02) | Rank, ELO, novac, StatTrak, operacija |
+| `csgo_match` | Center (0.25) | Warmup / Match point |
+| `csgo_roundinfo` | Below (0.55/0.65) | MVP + Damage report (kraj runde) |
+| `csgo_spray` | Lower (0.45) | Spray pattern (trainer mod) |
 
-| Izvor (ulazi) | Iznos | Sink (izлазi) | Iznos |
-|---|---|---|---|
-| Kill reward | ~0.2-0.3 EUR/kil | Case + key | 5.00 EUR |
-| Daily | 1.00-2.75 EUR (streak) | Market provizija | 10% prodaje |
-| Level reward | 2.00 EUR / neparan level | Craft (skin) | 8-640 scrapova |
-| Case drop | vrednost skina | — | — |
+---
 
-**Pravilo**: svaki novi faucet (nagrada) mora imati odgovarajući sink
-(cena kutije, craft, market) da ne dodje do inflacije. Scrap-e dobijene
-rastavljanjem su sink za duplikate — dobar mehanizam.
+## Pravila za developere
 
-## 6. Sigurnost / ops
-
-- rcon password: `hlds/cstrike/secret.cfg` (gitignored) — menjati pre public launch
-- FastDL (89.216.172.186) je HTTP — staviti Apache basic auth
-- MySQL: root bez lozinke lokalno OK; za public — poseban user
-- Svi SQL stringovi se escape-uju (`mysql_escape_string`)
+1. **Nikada ne piši u tuđe tabele** – koristi natives
+2. **Sve nagrade idu kroz `csgo_can_reward`** – automatski blokira farm u DM/warmup
+3. **Skin lookup samo preko `csgo_find_skin`** – ne praviti lokalne mape
+4. **Vlasništvo proveri `csgo_get_skin_count` PRE `csgo_remove_skin`**
+5. **Opremanje skinova samo preko `csgo_equip_skin`** – on radi DELETE ACTIVE + INSERT ACTIVE
+6. **Valuta u chat/meniji uvek "EUR"** (konstanta `CURRENCY_SYMBOL`)
+7. **Dodavanje novih tabela** – dodaj u `plugin_cfg` core-a sa `CREATE TABLE IF NOT EXISTS`
+8. **Native registruju se u `plugin_natives` core-a** – ne u pojedinačnim pluginima

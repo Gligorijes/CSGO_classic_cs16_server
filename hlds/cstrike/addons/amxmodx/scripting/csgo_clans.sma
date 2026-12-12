@@ -2,6 +2,7 @@
 #include <hamsandwich>
 #include <fakemeta>
 #include <sqlx>
+#include <csgo_db>
 #include <csgomod>
 
 #define PLUGIN	"CS:GO Clans"
@@ -73,9 +74,6 @@ public plugin_cfg()
 
 public plugin_end()
 {
-	SQL_FreeHandle(sql);
-	SQL_FreeHandle(connection);
-
 	ArrayDestroy(csgoClans);
 }
 
@@ -2491,19 +2489,15 @@ stock get_user_status(id)
 
 public sql_init()
 {
-	new host[64], user[64], pass[64], db[64], error[256], errorNum;
+	new error[256];
 
-	get_cvar_string("csgo_sql_host", host, charsmax(host));
-	get_cvar_string("csgo_sql_user", user, charsmax(user));
-	get_cvar_string("csgo_sql_pass", pass, charsmax(pass));
-	get_cvar_string("csgo_sql_db", db, charsmax(db));
+	// Custom (Gl): zajednicki DB sloj (csgo_db.amxx) — handleovi su vlasnistvo csgo_db.
+	sql = csgo_db_sql();
 
-	sql = SQL_MakeDbTuple(host, user, pass, db);
+	connection = csgo_db_connection();
 
-	connection = SQL_Connect(sql, errorNum, error, charsmax(error));
-
-	if (errorNum) {
-		log_to_file("csgo-error.log", "[CS:GO Clans] Init SQL Error: %s (%i)", error, errorNum);
+	if (connection == Empty_Handle) {
+		log_to_file("csgo-error.log", "[CS:GO Clans] Init SQL Error: shared connection unavailable (pogledaj [CS:GO DB] u logu)");
 
 		return;
 	}

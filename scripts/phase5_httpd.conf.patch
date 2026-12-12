@@ -1,0 +1,56 @@
+# Phase 5: Apache FastDL Configuration
+# File: C:\xampp\apache\conf\httpd.conf
+# Backup first: copy httpd.conf httpd.conf.bak
+
+# 1. DocumentRoot and Listen
+# Change DocumentRoot to HLDS cstrike folder
+DocumentRoot "C:/cs16_server/hlds"
+<Directory "C:/cs16_server/hlds">
+    Options Indexes FollowSymLinks
+    AllowOverride None
+    Require all granted
+</Directory>
+
+# Change Listen port to 8080 (avoid conflict with default 80)
+Listen 8080
+
+# 2. Disable phpMyAdmin and XAMPP dashboard
+# Comment out this line:
+# Include conf/extra/httpd-xampp.conf
+
+# 3. Deny sensitive files/folders
+# Add at end of httpd.conf or in <Directory "C:/cs16_server/hlds"> block:
+
+<Directory "C:/cs16_server/hlds/cstrike/addons">
+    Require all denied
+</Directory>
+
+<Directory "C:/cs16_server/hlds/cstrike/addons/amxmodx/configs">
+    Require all denied
+</Directory>
+
+<Directory "C:/cs16_server/hlds/cstrike/addons/amxmodx/logs">
+    Require all denied
+</Directory>
+
+<Directory "C:/cs16_server/hlds/cstrike/addons/amxmodx/data">
+    Require all denied
+</Directory>
+
+<FilesMatch "\.(cfg|ini|sma|inc|log|bat|ps1|dll|exe|vdf|sql|bak|old)$">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "(secret|rcon|password|dbpass)\.(cfg|ini|txt)$">
+    Require all denied
+</FilesMatch>
+
+# 4. Enable directory listing for FastDL (optional, for debugging)
+# <Directory "C:/cs16_server/hlds/cstrike">
+#     Options Indexes
+# </Directory>
+
+# 5. Restart Apache:
+# net stop apache2.4
+# net start apache2.4
+# OR via XAMPP Control Panel: Stop/Start Apache

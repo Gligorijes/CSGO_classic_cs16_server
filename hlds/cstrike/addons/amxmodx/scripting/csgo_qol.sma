@@ -71,6 +71,11 @@ public TaskCheckAfk()
             continue;
         }
 
+        if (!is_user_alive(i)) {
+            ResetPlayer(i);
+            continue;
+        }
+
         new Float:origin[3], Float:angles[3];
         pev(i, pev_origin, origin);
         pev(i, pev_v_angle, angles);
@@ -94,15 +99,15 @@ public TaskCheckAfk()
             get_user_name(i, szName, charsmax(szName));
             num_to_str(get_user_userid(i), szUserId, charsmax(szUserId));
 
-            client_print(0, print_chat, "[CS:GO] %s je bio AFK %d sekundi i je izbacen.", szName, iLimit);
+            client_print(0, print_chat, "[CS:GO] %s je bio neaktivan %d sekundi i je izbacen.", szName, iLimit);
 
-            server_cmd("kick #%s ^"Bio si AFK %d sekundi^"", szUserId, iLimit);
+            server_cmd("kick #%s ^"Neaktivan si^"", szUserId);
 
             ResetPlayer(i);
         }
         else if (g_iAfk[i] >= iWarn)
         {
-            client_print_color(i, print_chat, "^4[CS:GO]^1 Aktivan si vec duze vreme. Pokreni se ili ces biti izbacen za %d sekundi AFK-a.",
+            client_print_color(i, print_chat, "^4[CS:GO]^1 Neaktivan si vec duze vreme. Pokreni se ili ces biti izbacen za %d sekundi.",
                 iLimit - g_iAfk[i]);
         }
     }

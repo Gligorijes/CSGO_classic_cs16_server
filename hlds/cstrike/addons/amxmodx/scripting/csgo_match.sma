@@ -22,6 +22,9 @@ new Float:g_warmupTask;
 new g_syncHud;
 new g_teamT, g_teamCT;
 
+// Original cvar values to restore after warmup
+new g_iOrigFreezeTime, g_iOrigBuyTime, g_iOrigRoundTime;
+
 public plugin_init()
 {
     register_plugin(PLUGIN, VERSION, AUTHOR);
@@ -53,6 +56,11 @@ public TaskStartWarmup()
 {
     if (!get_pcvar_num(g_pWarmup))
         return;
+
+    // Save original cvar values before warmup
+    g_iOrigFreezeTime = get_cvar_num("mp_freezetime");
+    g_iOrigBuyTime = get_cvar_num("mp_buytime");
+    g_iOrigRoundTime = get_cvar_num("mp_roundtime");
 
     StartWarmup();
 }
@@ -91,8 +99,10 @@ public TaskWarmupHud()
     {
         g_warmupActive = false;
 
-        set_cvar_num("mp_freezetime", 6);
-        set_cvar_num("mp_buytime", 1);
+        // Restore original cvar values
+        set_cvar_num("mp_freezetime", g_iOrigFreezeTime);
+        set_cvar_num("mp_buytime", g_iOrigBuyTime);
+        set_cvar_num("mp_roundtime", g_iOrigRoundTime);
 
         server_cmd("sv_restart 1");
 
@@ -140,33 +150,19 @@ public round_draw()
 
 CheckMatchPoint()
 {
-    // "Match point" kad je neki tim na 1 od pobede (mp_maxrounds)
+    // "Match point" kad je neki tim na 1 od pobede (mp_maxrounds / 2 + 1 za MR15)
     new maxRounds = get_cvar_num("mp_maxrounds");
 
     if (!maxRounds)
         return;
 
-    new tScore = 0, ctScore = 0;
+    // Pobeda je na maxRounds / 2 + 1 (npr. 16 za MR15)
+    // Match point je kada tim ima maxRounds / 2 rundi
+    new winsNeeded = maxRounds / 2;
 
-    for (new i = 1; i <= get_maxplayers(); i++)
-    {
-        if (!is_user_alive(i))
-            continue;
-
-        switch (get_user_team(i))
-        {
-            case 1: tScore++;
-            case 2: ctScore++;
-        }
-    }
-
-    #pragma unused tScore, ctScore
-
-    // Koristimo prave skorove iz TeamScore eventa — vidi EvTeamScore u csgo_hud;
-    // ovde koristimo jednostavniju proveru preko mp_winlimit/mp_maxrounds poravnanja.
     new tWins = g_teamT, ctWins = g_teamCT;
 
-    if (tWins == maxRounds - 1 || ctWins == maxRounds - 1)
+    if (tWins == winsNeeded || ctWins == winsNeeded)
     {
         client_print_color(0, print_chat, "^4[CS:GO]^1 ^3MATCH POINT^1 — sledeca runda nosi pobedu!");
     }

@@ -43,7 +43,8 @@ public plugin_init()
     g_iMenuMode = menu_create("\wCS:GO \yRezim igre\w:", "MenuModeHandler");
 
     new szBuffer[128], szNumber[12];
-    for (new i = 0; i < sizeof(g_szModeNames); i++)
+    // Retakes iskljucen - prikazuju se samo Klasika i DM (sizeof - 1)
+    for (new i = 0; i < sizeof(g_szModeNames) - 1; i++)
     {
         formatex(szBuffer, charsmax(szBuffer), "\w[%d] \y%s", i + 1, g_szModeNames[i]);
         formatex(szNumber, charsmax(szNumber), "%d", i);
@@ -54,7 +55,7 @@ public plugin_init()
 
     g_iMenuMain = menu_create("\wCS:GO \yMeni\w:", "MenuMainHandler");
 
-    menu_additem(g_iMenuMain, "\wRezim igre \y(Klasika / DM / Retakes)", "1");
+    menu_additem(g_iMenuMain, "\wRezim igre \y(Klasika / DM)", "1");
     menu_additem(g_iMenuMain, "\wMoj profil \y(rank, skin, novac)", "2");
     menu_additem(g_iMenuMain, "\wOruzje za DM \y(meni oruzja)", "3");
     menu_additem(g_iMenuMain, "\wStatus servera \y(igraci, mapa)", "4");
@@ -75,14 +76,11 @@ public MenuMainHandler(id, menu, item)
 {
     if (item == MENU_EXIT)
     {
-        menu_destroy(menu);
         return PLUGIN_HANDLED;
     }
 
     new szData[12], szName[64], iAccess, iCallback;
     menu_item_getinfo(menu, item, iAccess, szData, charsmax(szData), szName, charsmax(szName), iCallback);
-
-    menu_destroy(menu);
 
     new iChoice = str_to_num(szData);
 
@@ -123,17 +121,20 @@ ShowProfile(id)
     else
         copy(szStatus, charsmax(szStatus), "Igrac");
 
+    new scraps = csgo_get_scrap(id);
+    new caseTokens = csgo_get_case_tokens(id);
+
     new szClan[32];
     if (csgo_get_user_clan(id))
     {
         csgo_get_user_clan_name(id, szClan, charsmax(szClan));
-        client_print_color(id, print_chat, "^4[CS:GO]^1 Rank: ^3%s^1 | Clan: ^3%s^1 | Skin: ^3%s^1 | Novac: ^3%.2f EUR^1 | Status: ^3%s",
-            szRank, szClan, szSkin, csgo_get_money(id), szStatus);
+        client_print_color(id, print_chat, "^4[CS:GO]^1 Rank: ^3%s^1 | Clan: ^3%s^1 | Skin: ^3%s^1 | Novac: ^3%.2f EUR^1 | Scrap: ^3%d^1 | Tokens: ^3%d^1 | Status: ^3%s",
+            szRank, szClan, szSkin, csgo_get_money(id), scraps, caseTokens, szStatus);
     }
     else
     {
-        client_print_color(id, print_chat, "^4[CS:GO]^1 Rank: ^3%s^1 | Clan: ^3nema^1 | Skin: ^3%s^1 | Novac: ^3%.2f EUR^1 | Status: ^3%s",
-            szRank, szSkin, csgo_get_money(id), szStatus);
+        client_print_color(id, print_chat, "^4[CS:GO]^1 Rank: ^3%s^1 | Clan: ^3nema^1 | Skin: ^3%s^1 | Novac: ^3%.2f EUR^1 | Scrap: ^3%d^1 | Tokens: ^3%d^1 | Status: ^3%s",
+            szRank, szSkin, csgo_get_money(id), scraps, caseTokens, szStatus);
     }
 }
 
@@ -178,6 +179,12 @@ public CmdOpenModeMenu(id)
     if (!is_user_connected(id))
         return PLUGIN_HANDLED;
 
+    if (!(get_user_flags(id) & ADMIN_CVAR))
+    {
+        client_print_color(id, print_chat, "^4[CS:GO]^1 Samo admini mogu promeniti rezim igre.");
+        return PLUGIN_HANDLED;
+    }
+
     menu_display(id, g_iMenuMode);
     return PLUGIN_HANDLED;
 }
@@ -186,22 +193,13 @@ public MenuModeHandler(id, menu, item)
 {
     if (item == MENU_EXIT)
     {
-        menu_destroy(menu);
         return PLUGIN_HANDLED;
     }
 
     new szData[12], szName[64], iAccess, iCallback;
     menu_item_getinfo(menu, item, iAccess, szData, charsmax(szData), szName, charsmax(szName), iCallback);
 
-    menu_destroy(menu);
-
     new iMode = str_to_num(szData);
-
-    if (!(get_user_flags(id) & ADMIN_CVAR))
-    {
-        client_print_color(id, print_chat, "^4[CS:GO]^1 Samo admini mogu promeniti rezim igre.");
-        return PLUGIN_HANDLED;
-    }
 
     ApplyMode(iMode);
 
@@ -215,6 +213,9 @@ public MenuModeHandler(id, menu, item)
 
 public CmdSetModeConsole(id, level, cid)
 {
+    if (!cmd_access(id, level, cid, 2))
+        return PLUGIN_HANDLED;
+
     new szMode[4];
     read_argv(1, szMode, charsmax(szMode));
 
@@ -234,6 +235,10 @@ public CmdSetModeConsole(id, level, cid)
 
 ApplyMode(iMode)
 {
+    // Retakes privremeno iskljucen - prebacujemo na Klasiku
+    if (iMode == MODE_RETAKES)
+        iMode = MODE_CLASSIC;
+
     if (iMode < MODE_CLASSIC || iMode > MODE_RETAKES)
         iMode = MODE_CLASSIC;
 
@@ -252,6 +257,9 @@ ApplyMode(iMode)
             set_cvar_num("mp_roundtime", 10);
             set_cvar_num("mp_startmoney", 16000);
 
+            // DM ne sme da se zavrsi - beskonacne runde
+            set_cvar_num("mp_round_infinite", 1);
+
             // Custom (Gl): DM traje 10 minuta po mapi (bez obzira na mapcycle)
             set_cvar_num("mp_timelimit", 10);
         }
@@ -268,10 +276,13 @@ ApplyMode(iMode)
         {
             set_cvar_num("mp_freezetime", 6);
             set_cvar_num("mp_buytime", 1);
-            set_cvar_num("mp_roundtime", 2);
+            set_cvar_float("mp_roundtime", 1.92);
             set_cvar_num("mp_c4timer", 35);
             set_cvar_num("mp_startmoney", 800);
             set_cvar_num("mp_timelimit", 20);   // Custom (Gl): povratak na default
+
+            // Ostali rezimi - runde se zavrsavaju normalno
+            set_cvar_num("mp_round_infinite", 0);
         }
     }
 

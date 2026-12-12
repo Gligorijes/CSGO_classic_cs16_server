@@ -11,6 +11,9 @@
 #define CHAT_PREFIX "^4[CS:GO]^1"
 #define CONSOLE_PREFIX "[CS:GO]"
 
+// Currency display constant - all modules use this
+#define CURRENCY_SYMBOL "EUR"
+
 #define get_bit(%2,%1) (%1 & (1<<(%2&31)))
 #define set_bit(%2,%1) (%1 |= (1<<(%2&31)))
 #define rem_bit(%2,%1) (%1 &= ~(1 <<(%2&31)))
@@ -266,16 +269,6 @@ native csgo_get_rank_name(rank, data[], length);
 native csgo_get_current_rank_name(id, data[], length);
 
 /**
- * Retrieves StatTrak for given player weapon.
- *
- * @param id        Player index
- * @param weapon    Weapon index
- *
- * @return          Weapon StatTrak of -1 if none
- */
-native csgo_get_weapon_stattrak(id, weapon);
-
-/**
  * Checks if the player's currently equipped skin is a StatTrak(TM) version.
  * StatTrak skins are rare drops (csgo_stattrak_chance, default 10%) and their
  * kill counter is only shown for them.
@@ -285,6 +278,16 @@ native csgo_get_weapon_stattrak(id, weapon);
  * @return          1 if the equipped skin is StatTrak, 0 otherwise
  */
 native csgo_is_skin_stattrak(id);
+
+/**
+ * Returns the StatTrak kill count for the player's currently equipped skin.
+ * Only works if the equipped skin is a StatTrak variant (10% rare drop).
+ *
+ * @param id        Player index
+ *
+ * @return          Kill count for the equipped StatTrak skin, or -1 if not StatTrak
+ */
+native csgo_get_equipped_stattrak(id);
 
 /**
  * Gives the player a specific skin by its id (used by cases, crafting, trade).
@@ -324,6 +327,44 @@ native csgo_mark_skin_stattrak(id, skinId);
  * @return          Owned skin count
  */
 native csgo_get_owned_skin_count(id);
+
+/**
+ * Returns the count of a specific skin the player owns.
+ *
+ * @param id        Player index
+ * @param skinId    Skin index
+ *
+ * @return          Count of that skin (0 if not owned)
+ */
+native csgo_get_skin_count(id, skinId);
+
+/**
+ * Equips a skin for the player (removes old active skin for that weapon, sets new one).
+ *
+ * @param id        Player index
+ * @param skinId    Skin index
+ *
+ * @return          1 on success, 0 otherwise
+ */
+native csgo_equip_skin(id, skinId);
+
+/**
+ * Returns the player's scrap count (for crafting).
+ *
+ * @param id        Player index
+ *
+ * @return          Scrap count
+ */
+native csgo_get_scrap(id);
+
+/**
+ * Returns the player's case tokens (from level up rewards).
+ *
+ * @param id        Player index
+ *
+ * @return          Case token count
+ */
+native csgo_get_case_tokens(id);
 
 /**
  * Gives the player N cases of a type (rewards: MVP, daily, level up).
@@ -380,6 +421,36 @@ native csgo_get_user_molotov(id);
  * @return          true if conditions are met, false otherwise
  */
 native csgo_get_min_players();
+
+/**
+ * Checks if rewards can be given to player.
+ * Returns 0 if: bot, not in CLASSIC mode, knife round, warmup, or not enough players.
+ *
+ * @param id        Player index
+ *
+ * @return          1 if rewards allowed, 0 otherwise
+ */
+native csgo_can_reward(id);
+
+/**
+ * Finds skin index by weapon short name and skin name.
+ * Uses core's skins array (single source of truth).
+ *
+ * @param weapon    Weapon short name (e.g., "AK47", "M4A1", "KNIFE")
+ * @param name      Skin name
+ *
+ * @return          Skin index (0 to N-1) or -1 if not found
+ */
+native csgo_find_skin(const weapon[], const name[]);
+
+/**
+ * Gets skin rarity by skin index (from core's skins array).
+ *
+ * @param skinId    Skin index
+ *
+ * @return          Rarity (1=Common ... 8=Immortal) or 0 if invalid
+ */
+native csgo_get_skin_rarity(skinId);
 
 /**
  * Multiforward called when player has logged in.

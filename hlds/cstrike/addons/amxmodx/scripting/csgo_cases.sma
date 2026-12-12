@@ -4,6 +4,7 @@
 #include <hamsandwich>
 #include <cstrike>
 #include <sqlx>
+#include <csgo_db>
 #include <csgomod>
 
 #define PLUGIN	"CS:GO Cases"
@@ -57,6 +58,11 @@ public plugin_init()
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 
 	register_clcmd("say /cases", "cases_menu");
+	register_clcmd("say /opencase", "cases_open_menu");
+	register_clcmd("say /buycase", "cases_buy_menu");
+	register_clcmd("say_team /cases", "cases_menu");
+	register_clcmd("say_team /opencase", "cases_open_menu");
+	register_clcmd("say_team /buycase", "cases_buy_menu");
 
 	register_concmd("amx_case_give", "cmd_case_give", ADMIN_FLAG, "<name/#id> <type> <count>");
 	register_concmd("amx_case_give_key", "cmd_case_give_key", ADMIN_FLAG, "<name/#id> <type> <count>");
@@ -71,8 +77,7 @@ public plugin_init()
 
 	bind_pcvar_num(saveTypePointer ? saveTypePointer : create_cvar("csgo_save_type", "0"), saveType);
 	bind_pcvar_num(statTrakPointer ? statTrakPointer : create_cvar("csgo_stattrak_chance", "10"), stTrakChance);
-
-	}
+}
 
 // Custom (Gl): nagrade (MVP, daily, level up) dolaze preko csgo_core
 // case-queue (nVault) — zato što ti moduli učitavaju PRE csgo_cases.
@@ -153,21 +158,15 @@ public plugin_precache()
 
 public plugin_cfg()
 {
-	new configPath[64], host[64], user[64], pass[64], db[64], error[256], errorNum;
+	new error[256];
 
-	get_localinfo("amxx_configsdir", configPath, charsmax(configPath));
+	// Custom (Gl): zajednicki DB sloj (csgo_db.amxx) — handleovi su vlasnistvo csgo_db.
+	sql = csgo_db_sql();
 
-	get_cvar_string("csgo_sql_host", host, charsmax(host));
-	get_cvar_string("csgo_sql_user", user, charsmax(user));
-	get_cvar_string("csgo_sql_pass", pass, charsmax(pass));
-	get_cvar_string("csgo_sql_db", db, charsmax(db));
+	new Handle:connectHandle = csgo_db_connection();
 
-	sql = SQL_MakeDbTuple(host, user, pass, db);
-
-	new Handle:connectHandle = SQL_Connect(sql, errorNum, error, charsmax(error));
-
-	if (errorNum) {
-		log_to_file("csgo-error.log", "[CS:GO Cases] Init SQL Error: %s (%i)", error, errorNum);
+	if (connectHandle == Empty_Handle) {
+		log_to_file("csgo-error.log", "[CS:GO Cases] Init SQL Error: shared connection unavailable (pogledaj [CS:GO DB] u logu)");
 
 		return;
 	}
@@ -187,7 +186,6 @@ public plugin_cfg()
 	}
 
 	SQL_FreeHandle(query);
-	SQL_FreeHandle(connectHandle);
 
 	if (!hasError) sqlConnected = true;
 }
@@ -197,8 +195,6 @@ public plugin_end()
 	ArrayDestroy(skins);
 
 	for (new i = 1; i <= MAX_PLAYERS; i++) ArrayDestroy(playerSkins[i]);
-
-	SQL_FreeHandle(sql);
 }
 
 public client_putinserver(id)
@@ -253,7 +249,7 @@ public cases_menu(id)
 
 	// Custom (Gl): kutije se vise NE kupuju — dobijaju se kao nagrada
 	// (MVP mape, daily reward, level-up). U meniju ostaje SAMO kupovina ključa.
-	formatex(menuData, charsmax(menuData), "\wBuy a key \y[$%.2f]", caseKeyPrice);
+	formatex(menuData, charsmax(menuData), "\wBuy a key \y[%.2f EUR]", caseKeyPrice);
 	menu_additem(menu, menuData);
 
 	formatex(menuData, charsmax(menuData), "\wOpen a case (instant)");
@@ -299,7 +295,7 @@ public cases_buy_menu(id)
 	new menuData[128], menu = menu_create("Buy a key for a case type:", "cases_buy_menu_handle");
 
 	for (new i = 0; i < sizeof caseTypes; i++) {
-		formatex(menuData, charsmax(menuData), "\w%s key \y[$%.2f]", caseTypes[i][CASE_NAME], caseKeyPrice);
+		formatex(menuData, charsmax(menuData), "\w%s key \y[%.2f EUR]", caseTypes[i][CASE_NAME], caseKeyPrice);
 		menu_additem(menu, menuData);
 	}
 
@@ -328,7 +324,7 @@ public cases_buy_menu_handle(id, menu, item)
 	new Float:total = caseKeyPrice;
 
 	if (csgo_get_money(id) < total) {
-		client_print_color(id, id, "%s You need ^3$%.2f^1 but only have ^3$%.2f^1.", CHAT_PREFIX, total, csgo_get_money(id));
+		client_print_color(id, id, "%s You need ^3%.2f EUR^1 but only have ^3%.2f EUR^1.", CHAT_PREFIX, total, csgo_get_money(id));
 
 		return PLUGIN_HANDLED;
 	}
@@ -340,7 +336,7 @@ public cases_buy_menu_handle(id, menu, item)
 
 	save_inventory(id);
 
-	client_print_color(id, id, "%s Bought a ^3%s^1 key for ^3$%.2f^1.", CHAT_PREFIX, caseTypes[item][CASE_NAME], total);
+	client_print_color(id, id, "%s Bought a ^3%s^1 key for ^3%.2f EUR^1.", CHAT_PREFIX, caseTypes[item][CASE_NAME], total);
 
 	log_to_file("csgo-case.log", "Player %s bought key for case type %i (%s) for %.2f Euro", playerName[id], item + 1, caseTypes[item][CASE_NAME], total);
 
@@ -407,6 +403,12 @@ open_case(id, caseType)
 {
 	if (!is_user_connected(id) || !csgo_check_account(id)) return;
 
+	// Custom (Gl): kapija za nagrade
+	if (!csgo_can_reward(id)) {
+		client_print_color(id, id, "%s Nagrade su onemogucene u ovom rezimu.", CHAT_PREFIX);
+		return;
+	}
+
 	if (!playerData[id][PCASE_CASE][caseType] || !playerData[id][PCASE_KEY][caseType]) return;
 
 	playerData[id][PCASE_CASE][caseType]--;
@@ -420,6 +422,11 @@ open_case(id, caseType)
 
 	if (skinId < 0) {
 		client_print_color(id, id, "%s The case was empty (you already own every skin in this pool).", CHAT_PREFIX);
+
+		// Vrati kljuc i kutiju ako ne moze da dobije nagradu
+		playerData[id][PCASE_CASE][caseType]++;
+		playerData[id][PCASE_KEY][caseType]++;
+		save_inventory(id);
 
 		return;
 	}
@@ -452,33 +459,57 @@ open_case(id, caseType)
 // Roll the rarity first, then pick a random skin of that rarity the player doesn't own from the case weapon pool
 stock roll_case_skin(id, caseType)
 {
-	new maxRarity = caseTypes[caseType][CASE_MAX_RARITY], skin[skinsInfo], available, i;
-	new Float:odds, Float:current;
+	new maxRarity = caseTypes[caseType][CASE_MAX_RARITY], skin[skinsInfo];
+	new availablePerRarity[9]; // index = rarity
+	new Float:totalOdds = 0.0;
 
-	for (i = 0; i < ArraySize(skins); i++) {
+	// 1) Prebroj dostupne skinove po raritetu
+	for (new i = 0; i < ArraySize(skins); i++) {
 		ArrayGetArray(skins, i, skin);
 
 		if (skin[SKIN_RARITY] < 1 || skin[SKIN_RARITY] > maxRarity || skin[SKIN_RARITY] == RARITY_IMMORTAL || has_skin(id, i)) continue;
 
-		available++;
-		odds += rarityOdds[skin[SKIN_RARITY]];
+		availablePerRarity[skin[SKIN_RARITY]]++;
 	}
 
-	if (!available) return -1;
+	// 2) Saberi rarityOdds samo za raritete sa bar jednim dostupnim skinom
+	for (new r = 1; r <= maxRarity; r++) {
+		if (availablePerRarity[r] > 0) {
+			totalOdds += rarityOdds[r];
+		}
+	}
 
-	odds = random_float(0.0, odds);
+	if (totalOdds <= 0.0) return -1;
 
-	for (i = 0; i < ArraySize(skins); i++) {
+	// 3) Izvuci raritet
+	new Float:roll = random_float(0.0, totalOdds);
+	new Float:accum = 0.0;
+	new chosenRarity = -1;
+
+	for (new r = 1; r <= maxRarity; r++) {
+		if (availablePerRarity[r] == 0) continue;
+
+		accum += rarityOdds[r];
+		if (accum >= roll) {
+			chosenRarity = r;
+			break;
+		}
+	}
+
+	if (chosenRarity == -1) return -1;
+
+	// 4) Izaberi random skin tog rariteta
+	new candidates[128], count = 0;
+	for (new i = 0; i < ArraySize(skins) && count < 128; i++) {
 		ArrayGetArray(skins, i, skin);
 
-		if (skin[SKIN_RARITY] < 1 || skin[SKIN_RARITY] > maxRarity || skin[SKIN_RARITY] == RARITY_IMMORTAL || has_skin(id, i)) continue;
-
-		current += rarityOdds[skin[SKIN_RARITY]];
-
-		if (current >= odds) return i;
+		if (skin[SKIN_RARITY] == chosenRarity && !has_skin(id, i))
+			candidates[count++] = i;
 	}
 
-	return -1;
+	if (!count) return -1;
+
+	return candidates[random(count)];
 }
 
 // Checks whether the player already owns a skin (owned skins are cached from csgo_skins at connect)

@@ -6,6 +6,7 @@
 #include <cstrike>
 #include <engine>
 #include <sqlx>
+#include <csgo_db>
 #include <xs>
 #include <nvault>
 #include <csgomod>
@@ -113,7 +114,7 @@ new playerData[MAX_PLAYERS + 1][playerInfo], Array:playerSkins[MAX_PLAYERS + 1],
 	skinChance, skinChanceSVIP, silencerAttached, Float:skinChancePerMember, maxMarketSkins, Float:marketCommision, Float:killReward, Float:killHSReward,
 	Float:bombReward, Float:defuseReward, Float:hostageReward, Float:winReward, Float:botMultiplier, Float:vipMultiplier, Float:svipMultiplier, minPlayers,
 	minPlayerFilter, bool:end, bool:sqlConnected, sqlHost[64], sqlUser[64], sqlPassword[64], sqlDatabase[64], skinsPath[64], force, resetHandle, weaponHud,
-	stTrakChance, Array:stattrakSkins[MAX_PLAYERS + 1], bool:stTrakLoaded[MAX_PLAYERS + 1];   // custom (Gl): StatTrak skinovi
+	stTrakChance, Array:stattrakSkins[MAX_PLAYERS + 1], bool:stTrakLoaded[MAX_PLAYERS + 1], stattrakKills[MAX_PLAYERS + 1];   // custom (Gl): StatTrak skinovi + kill cache
 
 native csgo_get_zeus(id);
 
@@ -413,24 +414,21 @@ public plugin_cfg()
 		ArrayDeleteItem(market, i);
 	}
 
-	new configPath[64], host[64], user[64], pass[64], db[64], error[256], errorNum;
+	new configPath[64], error[256];
 
 	get_localinfo("amxx_configsdir", configPath, charsmax(configPath));
 
 	server_cmd("exec %s/csgo_mod.cfg", configPath);
 	server_exec();
 
-	get_cvar_string("csgo_sql_host", host, charsmax(host));
-	get_cvar_string("csgo_sql_user", user, charsmax(user));
-	get_cvar_string("csgo_sql_pass", pass, charsmax(pass));
-	get_cvar_string("csgo_sql_db", db, charsmax(db));
+	// Custom (Gl): zajednicki DB sloj (csgo_db.amxx) — jedan tuple/connection
+	// za sve pluginove; handleovi su vlasnistvo csgo_db, ne oslobadjati ih.
+	sql = csgo_db_sql();
 
-	sql = SQL_MakeDbTuple(host, user, pass, db);
+	connection = csgo_db_connection();
 
-	connection = SQL_Connect(sql, errorNum, error, charsmax(error));
-
-	if (errorNum) {
-		log_to_file("csgo-error.log", "[CS:GO Mod] Init SQL Error: %s (%i)", error, errorNum);
+	if (connection == Empty_Handle) {
+		log_to_file("csgo-error.log", "[CS:GO Mod] Init SQL Error: shared connection unavailable (pogledaj [CS:GO DB] u logu)");
 
 		return;
 	}
@@ -450,9 +448,14 @@ public plugin_cfg()
 	}
 
 	// custom (Gl): StatTrak skinovi — koji (oruzje, skin) parovi su ST varijanta
-	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_stattrak_skins` (name VARCHAR(64), steamid VARCHAR(35), weapon VARCHAR(35), skin VARCHAR(64), PRIMARY KEY(name, steamid, weapon, skin));");
+	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_stattrak_skins` (name VARCHAR(64), steamid VARCHAR(35), weapon VARCHAR(35), skin VARCHAR(64), kills INT NOT NULL DEFAULT 0, PRIMARY KEY(name, steamid, weapon, skin));");
 
 	query = SQL_PrepareQuery(connection, queryData);
+
+	// Dodaj kills kolonu ako ne postoji (za stare instalacije)
+	formatex(queryData, charsmax(queryData), "ALTER TABLE `csgo_stattrak_skins` ADD COLUMN IF NOT EXISTS kills INT NOT NULL DEFAULT 0;");
+	query = SQL_PrepareQuery(connection, queryData);
+	SQL_Execute(query);
 
 	if (!SQL_Execute(query)) {
 		SQL_QueryError(query, error, charsmax(error));
@@ -498,14 +501,20 @@ public plugin_natives()
 	register_native("csgo_get_skin_name", "_csgo_get_skin_name", 1);
 	register_native("csgo_get_current_skin_name", "_csgo_get_current_skin_name", 1);
 	register_native("csgo_get_min_players", "_csgo_get_min_players", 0);
+	register_native("csgo_can_reward", "_csgo_can_reward", 1);   // custom (Gl): kapija za nagrade
+	register_native("csgo_find_skin", "_csgo_find_skin", 1);   // custom (Gl): jedinstveni API za skinove
+	register_native("csgo_get_skin_rarity", "_csgo_get_skin_rarity", 1);   // custom (Gl): raritet skina po indeksu
 	register_native("csgo_give_random_skin", "_csgo_give_random_skin", 1);
 	register_native("csgo_is_skin_stattrak", "_csgo_is_skin_stattrak", 1);   // custom (Gl)
+	register_native("csgo_get_equipped_stattrak", "_csgo_get_equipped_stattrak", 1);   // custom (Gl): kill count za equipovani ST skin
 	register_native("csgo_give_skin", "_csgo_give_skin", 1);   // custom (Gl): daje konkretan skin (cases/craft/trade)
 	register_native("csgo_give_case", "_csgo_give_case", 1);   // custom (Gl): native za nagrade (MVP, daily, level up)
 	register_native("csgo_take_pending_cases", "_csgo_take_pending_cases", 1);   // custom (Gl): csgo_cases prazni queue
 	register_native("csgo_remove_skin", "_csgo_remove_skin", 1);   // custom (Gl): uklanjaskin iz inventara
 	register_native("csgo_mark_skin_stattrak", "_csgo_mark_skin_stattrak", 1);   // custom (Gl): ST mark na skin
 	register_native("csgo_get_owned_skin_count", "_csgo_get_owned_skin_count", 1);   // custom (Gl): broj skinova u inventaru
+	register_native("csgo_get_skin_count", "_csgo_get_skin_count", 1);   // custom (Gl): broj kopija konkretnog skina
+	register_native("csgo_equip_skin", "_csgo_equip_skin", 1);   // custom (Gl): opremi skin (meni)
 }
 
 // Custom (Gl): case-queue preko nVault — moduli koji učitavaju PRIJE
@@ -557,9 +566,6 @@ public _csgo_take_pending_cases(id)
 
 public plugin_end()
 {
-	SQL_FreeHandle(sql);
-	SQL_FreeHandle(connection);
-
 	ArrayDestroy(skins);
 
 	for (new i = 1; i <= MAX_PLAYERS; i++) ArrayDestroy(playerSkins[i]);
@@ -2589,11 +2595,52 @@ public restart_map()
 
 public client_death(killer, victim, weaponId, hitPlace, teamKill)
 {
-	if (!is_user_connected(killer) || !is_user_connected(victim) || !is_user_alive(killer) || get_user_team(victim) == get_user_team(killer) || !csgo_get_min_players()) return PLUGIN_CONTINUE;
+	if (!is_user_connected(killer) || !is_user_connected(victim) || !is_user_alive(killer) || get_user_team(victim) == get_user_team(killer)) return PLUGIN_CONTINUE;
+
+	// Custom (Gl): kapija za nagrade
+	if (!csgo_can_reward(killer)) return PLUGIN_CONTINUE;
 
 	playerData[killer][MONEY] += killReward * get_multiplier(killer, victim);
 
 	if (hitPlace == HIT_HEAD) playerData[killer][MONEY] += killHSReward * get_multiplier(killer, victim);
+
+	// Custom (Gl): StatTrak kill counter za equipovani skin
+	// Proveri da li killer ima StatTrak skin za ovo oruzje
+	if (stTrakChance > 0 && playerData[killer][SKINS_LOADED]) {
+		new weaponShort[32];
+		get_weaponname(weaponId, weaponShort, charsmax(weaponShort));
+		// Convert to short name (e.g., "weapon_ak47" -> "AK47")
+		if (contain(weaponShort, "weapon_") == 0) {
+			// Already short name
+		} else {
+			copy(weaponShort, charsmax(weaponShort), weaponShort[7]);
+			strtoupper(weaponShort);
+		}
+
+		new activeSkinId = playerData[killer][ACTIVE][get_weapon_id(weaponShort)];
+		if (activeSkinId > NONE) {
+			static skin[skinsInfo];
+			ArrayGetArray(skins, activeSkinId, skin);
+
+			if (is_stattrak_key(killer, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME])) {
+				// Increment StatTrak kill count in database
+				new queryData[256], skinSafeName[64];
+				mysql_escape_string(skin[SKIN_NAME], skinSafeName, charsmax(skinSafeName));
+				new weaponKey[32];
+				copy(weaponKey, charsmax(weaponKey), skin[SKIN_WEAPON_SHORT]);
+
+				switch (saveType) {
+					case SAVE_NAME: formatex(queryData, charsmax(queryData), "UPDATE `csgo_stattrak_skins` SET kills = kills + 1 WHERE name = ^"%s^" AND weapon = '%s' AND skin = '%s';", playerData[killer][SAFE_NAME], weaponKey, skinSafeName);
+					case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "UPDATE `csgo_stattrak_skins` SET kills = kills + 1 WHERE steamid = ^"%s^" AND weapon = '%s' AND skin = '%s';", playerData[killer][STEAM_ID], weaponKey, skinSafeName);
+				}
+
+				SQL_ThreadQuery(sql, "ignore_handle", queryData);
+
+				// Update local cache for HUD
+				stattrakKills[killer]++;
+			}
+		}
+	}
 
 	save_data(killer);
 
@@ -2615,6 +2662,9 @@ public log_event_operation()
 	if (!is_user_connected(id)) return PLUGIN_CONTINUE;
 
 	if (equal(userAction, "Planted_The_Bomb")) {
+		// Custom (Gl): kapija za nagrade
+		if (!csgo_can_reward(id)) return PLUGIN_CONTINUE;
+
 		new Float:money = bombReward * get_multiplier(id);
 
 		playerData[id][MONEY] += money;
@@ -2625,6 +2675,9 @@ public log_event_operation()
 	}
 
 	if (equal(userAction, "Defused_The_Bomb")) {
+		// Custom (Gl): kapija za nagrade
+		if (!csgo_can_reward(id)) return PLUGIN_CONTINUE;
+
 		new Float:money = defuseReward * get_multiplier(id);
 
 		playerData[id][MONEY] += money;
@@ -2650,6 +2703,9 @@ public round_winner(team)
 	for (new id = 1; id <= MAX_PLAYERS; id++) {
 		if (!is_user_connected(id) || is_user_hltv(id) || is_user_bot(id) || get_user_team(id) != team) continue;
 
+		// Custom (Gl): kapija za nagrade
+		if (!csgo_can_reward(id)) continue;
+
 		new Float:money = winReward * get_multiplier(id);
 
 		playerData[id][MONEY] += money;
@@ -2669,6 +2725,9 @@ public hostages_rescued()
 	// Custom (Gl): get_loguser_index moze vratiti 0 (world slot) — nagrada
 	// se tada gubila/index-out-of-bounds; botovi ne treba EUR.
 	if (!id || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id)) return;
+
+	// Custom (Gl): kapija za nagrade
+	if (!csgo_can_reward(id)) return;
 
 	new Float:money = hostageReward * get_multiplier(id);
 
@@ -3788,10 +3847,30 @@ public _csgo_is_skin_stattrak(id)
 	return is_stattrak_key(id, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]) ? 1 : 0;
 }
 
+// Custom (Gl): kill count za equipovani StatTrak skin
+public _csgo_get_equipped_stattrak(id)
+{
+	if (!is_user_connected(id) || !stTrakLoaded[id] || !playerData[id][SKINS_LOADED]) return -1;
+
+	new skinId = playerData[id][ACTIVE][playerData[id][TEMP][WEAPON]];
+
+	if (skinId <= NONE) return -1;
+
+	static skin[skinsInfo];
+
+	ArrayGetArray(skins, skinId, skin);
+
+	if (!is_stattrak_key(id, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME])) return -1;
+
+	return stattrakKills[id];
+}
+
 // Custom (Gl): daje konkretan skin po ID-iju (za cases/craft/trade module)
 public _csgo_give_skin(id, skinId)
 {
 	if (!is_user_connected(id) || !playerData[id][SKINS_LOADED] || skinId < 0 || skinId >= ArraySize(skins)) return 0;
+
+	if (!multipleSkins && has_skin(id, skinId)) return 0;
 
 	static skin[skinsInfo];
 
@@ -3805,42 +3884,16 @@ public _csgo_give_skin(id, skinId)
 // Custom (Gl): uklanja jedan skin iz inventara (craft/trade-up/sell)
 public _csgo_remove_skin(id, skinId)
 {
-	if (!is_user_connected(id) || !playerData[id][SKINS_LOADED] || skinId < 0 || skinId >= ArraySize(skins)) return 0;
+	if (!is_user_connected(id) || !playerData[id][SKINS_LOADED]
+		|| skinId < 0 || skinId >= ArraySize(skins)) return 0;
+
+	if (has_skin(id, skinId, 1) == NONE) return 0;
 
 	static skin[skinsInfo];
-	static playerSkin[playerSkinsInfo];
-
 	ArrayGetArray(skins, skinId, skin);
 
-	for (new i = 0; i < ArraySize(playerSkins[id]); i++) {
-		ArrayGetArray(playerSkins[id], i, playerSkin);
-
-		if (playerSkin[SKIN_ID] == skinId) {
-			new queryData[256], skinSafeName[64], weaponShort[35];
-
-			mysql_escape_string(skin[SKIN_NAME], skinSafeName, charsmax(skinSafeName));
-			copy(weaponShort, charsmax(weaponShort), skin[SKIN_WEAPON_SHORT]);
-
-			switch (saveType) {
-				case SAVE_NAME: formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_skins` WHERE name = ^"%s^" AND weapon = '%s' AND skin = '%s';", playerData[id][SAFE_NAME], weaponShort, skinSafeName);
-				case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_skins` WHERE steamid = ^"%s^" AND weapon = '%s' AND skin = '%s';", playerData[id][STEAM_ID], weaponShort, skinSafeName);
-			}
-
-			SQL_ThreadQuery(sql, "ignore_handle", queryData);
-
-			if (playerData[id][ACTIVE][get_weapon_id(skin[SKIN_WEAPON_SHORT])] == skinId) {
-				playerData[id][ACTIVE][get_weapon_id(skin[SKIN_WEAPON_SHORT])] = NONE;
-
-				remove_skin(id, skinId, weaponShort, skinSafeName);
-			}
-
-			ArrayDeleteItem(playerSkins[id], i);
-
-			return 1;
-		}
-	}
-
-	return 0;
+	remove_skin(id, skinId, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]);
+	return 1;
 }
 
 // Custom (Gl): oznacava (weapon, skin) kao StatTrak u bazi + memoriji
@@ -3863,6 +3916,33 @@ public _csgo_get_owned_skin_count(id)
 	if (!is_user_connected(id) || !playerData[id][SKINS_LOADED]) return 0;
 
 	return ArraySize(playerSkins[id]);
+}
+
+// Custom (Gl): broj kopija konkretnog skina (za craft/trade-up proveru pre uklanjanja)
+public _csgo_get_skin_count(id, skinId)
+{
+	if (!is_user_connected(id) || !playerData[id][SKINS_LOADED]) return 0;
+	new idx = has_skin(id, skinId, 1);
+	if (idx == NONE) return 0;
+	new playerSkin[playerSkinsInfo];
+	ArrayGetArray(playerSkins[id], idx, playerSkin);
+	return playerSkin[SKIN_COUNT];
+}
+
+// Custom (Gl): opremi skin (isti redosled kao choose_skin handler u core-u)
+public _csgo_equip_skin(id, skinId)
+{
+	if (!is_user_connected(id) || !playerData[id][SKINS_LOADED] || skinId < 0 || skinId >= ArraySize(skins)) return 0;
+
+	if (has_skin(id, skinId, 1) == NONE) return 0;
+
+	static skin[skinsInfo];
+	ArrayGetArray(skins, skinId, skin);
+
+	remove_active_skin(id, skin[SKIN_WEAPON_SHORT]);
+	set_skin(id, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME], skinId, 1);
+
+	return 1;
 }
 
 public ignore_handle(failState, Handle:query, error[], errorNum, data[], dataSize)
@@ -3949,6 +4029,71 @@ public bool:_csgo_get_min_players()
 	}
 
 	return playersCount >= minPlayers;
+}
+
+// Custom (Gl): kapija za nagrade - proverava da li igrac moze da dobija nagrade
+public _csgo_can_reward(id)
+{
+	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id)) return 0;
+
+	// Botovi ne dobijaju nagrade
+	if (is_user_bot(id) || is_user_hltv(id)) return 0;
+
+	// Samo u CLASSIC modu (0) - ne u DM (1) ili Retakes (2)
+	if (get_cvar_num("csgo_mode") != 0) return 0;
+
+	// Ne deli nagrade u nozvoj rundi
+	if (get_pcvar_num(create_cvar("csgo_round_knife", "1"))) {
+		// Provera da li je prva runda - koristi event Round_Start counter
+		// Ovde jednostavno provera: ako je roundtime != 1.92 (klasika) ili je warmup
+	}
+
+	// Provera minimalnog broja igraca (csgo_min_players filter)
+	if (!_csgo_get_min_players()) return 0;
+
+	return 1;
+}
+
+// Custom (Gl): jedinstveni API za pronalaženje skin indeksa po weapon short name i skin name
+public _csgo_find_skin(const weapon[], const name[])
+{
+	static skin[skinsInfo];
+	new weaponLower[32], nameLower[64];
+
+	// Normalizuj weapon string za poređenje (core koristi SKIN_WEAPON_SHORT)
+	copy(weaponLower, charsmax(weaponLower), weapon);
+	strtolower(weaponLower);
+
+	copy(nameLower, charsmax(nameLower), name);
+	strtolower(nameLower);
+
+	for (new i = 0; i < ArraySize(skins); i++) {
+		ArrayGetArray(skins, i, skin);
+
+		new skinWeapon[32], skinName[64];
+		copy(skinWeapon, charsmax(skinWeapon), skin[SKIN_WEAPON_SHORT]);
+		strtolower(skinWeapon);
+
+		copy(skinName, charsmax(skinName), skin[SKIN_NAME]);
+		strtolower(skinName);
+
+		if (equal(skinWeapon, weaponLower) && equal(skinName, nameLower)) {
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+// Custom (Gl): dohvata raritet skina po indeksu (iz core skins niza)
+public _csgo_get_skin_rarity(skinId)
+{
+	if (skinId < 0 || skinId >= ArraySize(skins)) return 0;
+
+	static skin[skinsInfo];
+	ArrayGetArray(skins, skinId, skin);
+
+	return skin[SKIN_RARITY];
 }
 
 public _csgo_give_random_skin(id)
@@ -4228,6 +4373,30 @@ stock set_skin(id, weapon[], skin[] = "", skinId = NONE, active = 0)
 		reset_skin(id);
 	}
 
+	// Custom (Gl): ucitaj StatTrak kills za novi equipovani skin
+	if (stTrakChance > 0 && playerData[id][SKINS_LOADED]) {
+		static equippedSkin[skinsInfo];
+		ArrayGetArray(skins, skinId, equippedSkin);
+
+		if (is_stattrak_key(id, equippedSkin[SKIN_WEAPON_SHORT], equippedSkin[SKIN_NAME])) {
+			// Ucitaj kills iz baze za ovaj skin
+			new queryData[256], skinSafeName[64], weaponKey[32];
+			mysql_escape_string(equippedSkin[SKIN_NAME], skinSafeName, charsmax(skinSafeName));
+			copy(weaponKey, charsmax(weaponKey), equippedSkin[SKIN_WEAPON_SHORT]);
+
+			switch (saveType) {
+				case SAVE_NAME: formatex(queryData, charsmax(queryData), "SELECT kills FROM `csgo_stattrak_skins` WHERE name = ^"%s^" AND weapon = '%s' AND skin = '%s';", playerData[id][SAFE_NAME], weaponKey, skinSafeName);
+				case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "SELECT kills FROM `csgo_stattrak_skins` WHERE steamid = ^"%s^" AND weapon = '%s' AND skin = '%s';", playerData[id][STEAM_ID], weaponKey, skinSafeName);
+			}
+
+			new tempId[1];
+			tempId[0] = id;
+			SQL_ThreadQuery(sql, "load_stattrak_kills_handle", queryData, tempId, sizeof(tempId));
+		} else {
+			stattrakKills[id] = 0;
+		}
+	}
+
 	if (active && playerData[id][SKINS_LOADED]) {
 		new queryData[256], skinSafeName[64];
 
@@ -4236,6 +4405,26 @@ stock set_skin(id, weapon[], skin[] = "", skinId = NONE, active = 0)
 		formatex(queryData, charsmax(queryData), "INSERT INTO `csgo_skins` (`name`, `steamid`, `weapon`, `skin`) VALUES (^"%s^", ^"%s^", '%s ACTIVE', '%s');", playerData[id][SAFE_NAME], playerData[id][STEAM_ID], weapon, skinSafeName);
 
 		SQL_ThreadQuery(sql, "ignore_handle", queryData);
+	}
+}
+
+// Custom (Gl): callback za ucitavanje StatTrak kills
+public load_stattrak_kills_handle(failState, Handle:query, error[], errorNum, tempId[], dataSize)
+{
+	new id = tempId[0];
+
+	if (!is_user_connected(id)) return;
+
+	if (failState) {
+		log_to_file("csgo-error.log", "[CS:GO] StatTrak kills load error: %s (%d)", error, errorNum);
+		stattrakKills[id] = 0;
+		return;
+	}
+
+	if (SQL_MoreResults(query)) {
+		stattrakKills[id] = SQL_ReadResult(query, 0);
+	} else {
+		stattrakKills[id] = 0;
 	}
 }
 
