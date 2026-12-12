@@ -1,0 +1,89 @@
+// CS:GO DB Layer — zajednicki MySQL sloj za sve CS:GO pluginove (custom, Gl).
+//
+// Pre ovoga je 11 pluginova otvaralo SVOJU konekciju (SQL_MakeDbTuple +
+// SQL_Connect) — tehnicki dug opisano u docs/ARHITEKTURA.md sekcija 3.
+// Sada csgo_db.amxx drzi JEDAN tuple i JEDNU synchronous konekciju koje
+// svi dele preko nativa iz csgo_db.inc.
+//
+// Ponasanje:
+//  - tuple se gradi LENJO pri prvom pozivu native-a (uvek posle exec
+//    csgo_mod.cfg iz csgo_core-a, pa cvarevi vec imaju prave vrednosti)
+//  - synchronous connection se pokusava pri SVAKOM csgo_db_connection()
+//    pozivu dok se ne uspostavi — ako MySQL kasni, pluginovi koji se
+//    kace kasnije dobiju zivu konekciju (kao pre refactora)
+//  - handleovi su vlasnistvo csgo_db.amxx — pozivaoci NIKAKO ne zovu
+//    SQL_FreeHandle na njima; oslobadjanje je u plugin_end
+
+#include <amxmodx>
+#include <sqlx>
+
+// NAPOMENA: bez #pragma library — AMXX je tretira kao module-library
+// (trazi je u modules.ini) i odbija da ucita plugin. Redosled ucitavanja
+// se resava kroz plugins.ini (csgo_db.amxx je prvi), kao za csgomod natives.
+
+#define PLUGIN	"CS:GO DB Layer"
+#define AUTHOR	"Gl"
+
+new Handle:g_Tuple = Empty_Handle, Handle:g_Connection = Empty_Handle, bool:g_ErrorLogged;
+
+public plugin_init()
+{
+	register_plugin(PLUGIN, "1.0.0", AUTHOR);
+}
+
+public plugin_natives()
+{
+	register_native("csgo_db_sql", "_csgo_db_sql");
+	register_native("csgo_db_connection", "_csgo_db_connection");
+}
+
+ensure_tuple()
+{
+	if (g_Tuple != Empty_Handle) return;
+
+	new host[64], user[64], pass[64], db[64];
+
+	get_cvar_string("csgo_sql_host", host, charsmax(host));
+	get_cvar_string("csgo_sql_user", user, charsmax(user));
+	get_cvar_string("csgo_sql_pass", pass, charsmax(pass));
+	get_cvar_string("csgo_sql_db", db, charsmax(db));
+
+	g_Tuple = SQL_MakeDbTuple(host, user, pass, db);
+}
+
+public _csgo_db_sql(plugin, params)
+{
+	ensure_tuple();
+
+	return _:g_Tuple;
+}
+
+public _csgo_db_connection(plugin, params)
+{
+	ensure_tuple();
+
+	if (g_Connection == Empty_Handle) {
+		new error[256], errorNum;
+
+		g_Connection = SQL_Connect(g_Tuple, errorNum, error, charsmax(error));
+
+		if (errorNum) {
+			// loguj samo prvi neuspeh da ne spamuje log pri svakom retry-ju
+			if (!g_ErrorLogged) {
+				log_to_file("csgo-error.log", "[CS:GO DB] Shared connection error: %s (%i)", error, errorNum);
+
+				g_ErrorLogged = true;
+			}
+		} else {
+			g_ErrorLogged = false;
+		}
+	}
+
+	return _:g_Connection;
+}
+
+public plugin_end()
+{
+	if (g_Tuple != Empty_Handle) SQL_FreeHandle(g_Tuple);
+	if (g_Connection != Empty_Handle) SQL_FreeHandle(g_Connection);
+}

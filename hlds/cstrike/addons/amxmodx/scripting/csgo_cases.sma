@@ -53,6 +53,13 @@ new playerData[MAX_PLAYERS + 1][playerCase][sizeof caseTypes], playerName[MAX_PL
 	Handle:sql, bool:sqlConnected, saveType, stTrakChance;
 new Float:caseKeyPrice;
 
+public plugin_natives()
+{
+	// Custom (Gl): csgo_cases je JEDINI vlasnik case inventory-ja. Moduli
+	// (ranks/daily/levels) zovu ovaj native; nema vise nVault queue-a u core-u.
+	register_native("csgo_give_case", "_csgo_give_case", 1);
+}
+
 public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
@@ -79,9 +86,8 @@ public plugin_init()
 	bind_pcvar_num(statTrakPointer ? statTrakPointer : create_cvar("csgo_stattrak_chance", "10"), stTrakChance);
 }
 
-// Custom (Gl): nagrade (MVP, daily, level up) dolaze preko csgo_core
-// case-queue (nVault) — zato što ti moduli učitavaju PRE csgo_cases.
-// Ovdje samo primamo što je u redu.
+// Custom (Gl): native za nagrade (MVP, daily, level up). Poziva se direktno
+// iz drugih modula — nema vise nVault queue-a ni drain logike.
 public _csgo_give_case(id, caseType, count)
 {
 	if (!is_user_connected(id) || caseType < 0 || caseType >= sizeof caseTypes || count <= 0) return 0;
@@ -93,15 +99,6 @@ public _csgo_give_case(id, caseType, count)
 	client_print_color(id, print_chat, "%s Dobio si ^3%i^1x kutiju ^3%s^1!", CHAT_PREFIX, count, caseTypes[caseType][CASE_NAME]);
 
 	return count;
-}
-
-public drain_case_queue(id)
-{
-	if (!is_user_connected(id)) return;
-
-	new queued = csgo_take_pending_cases(id);
-
-	if (queued > 0) _csgo_give_case(id, 0, queued);
 }
 
 public plugin_precache()
@@ -214,10 +211,6 @@ public client_putinserver(id)
 	ArrayClear(playerSkins[id]);
 
 	set_task(0.1, "load_inventory", id + TASK_LOAD);
-
-	// Custom (Gl): praznimo nVault queue iz csgo_core (nagrade koje su
-	// stigle pre nego što se ovaj plugin učitao)
-	set_task(1.0, "drain_case_queue", id + TASK_LOAD + 1);
 	set_task(0.1, "load_owned_skins", id + TASK_SKINS);
 }
 
@@ -249,7 +242,7 @@ public cases_menu(id)
 
 	// Custom (Gl): kutije se vise NE kupuju — dobijaju se kao nagrada
 	// (MVP mape, daily reward, level-up). U meniju ostaje SAMO kupovina ključa.
-	formatex(menuData, charsmax(menuData), "\wBuy a key \y[%.2f EUR]", caseKeyPrice);
+	formatex(menuData, charsmax(menuData), "\wBuy a key \y[%.2f %s]", caseKeyPrice, CURRENCY_SYMBOL);
 	menu_additem(menu, menuData);
 
 	formatex(menuData, charsmax(menuData), "\wOpen a case (instant)");
@@ -295,7 +288,7 @@ public cases_buy_menu(id)
 	new menuData[128], menu = menu_create("Buy a key for a case type:", "cases_buy_menu_handle");
 
 	for (new i = 0; i < sizeof caseTypes; i++) {
-		formatex(menuData, charsmax(menuData), "\w%s key \y[%.2f EUR]", caseTypes[i][CASE_NAME], caseKeyPrice);
+		formatex(menuData, charsmax(menuData), "\w%s key \y[%.2f %s]", caseTypes[i][CASE_NAME], caseKeyPrice, CURRENCY_SYMBOL);
 		menu_additem(menu, menuData);
 	}
 
@@ -324,7 +317,7 @@ public cases_buy_menu_handle(id, menu, item)
 	new Float:total = caseKeyPrice;
 
 	if (csgo_get_money(id) < total) {
-		client_print_color(id, id, "%s You need ^3%.2f EUR^1 but only have ^3%.2f EUR^1.", CHAT_PREFIX, total, csgo_get_money(id));
+		client_print_color(id, id, "%s You need ^3%.2f %s^1 but only have ^3%.2f %s^1.", CHAT_PREFIX, total, CURRENCY_SYMBOL, csgo_get_money(id), CURRENCY_SYMBOL);
 
 		return PLUGIN_HANDLED;
 	}
@@ -336,7 +329,7 @@ public cases_buy_menu_handle(id, menu, item)
 
 	save_inventory(id);
 
-	client_print_color(id, id, "%s Bought a ^3%s^1 key for ^3%.2f EUR^1.", CHAT_PREFIX, caseTypes[item][CASE_NAME], total);
+	client_print_color(id, id, "%s Bought a ^3%s^1 key for ^3%.2f %s^1.", CHAT_PREFIX, caseTypes[item][CASE_NAME], total, CURRENCY_SYMBOL);
 
 	log_to_file("csgo-case.log", "Player %s bought key for case type %i (%s) for %.2f Euro", playerName[id], item + 1, caseTypes[item][CASE_NAME], total);
 
@@ -380,7 +373,7 @@ public cases_open_menu_handle(id, menu, item)
 	if (item < 0 || item >= sizeof caseTypes) return PLUGIN_HANDLED;
 
 	if (!playerData[id][PCASE_CASE][item]) {
-		client_print_color(id, id, "%s You have no ^3%s^1. Buy one in the shop first!", CHAT_PREFIX, caseTypes[item][CASE_NAME]);
+		client_print_color(id, id, "%s You have no ^3%s^1. Cases are rewards (MVP / daily / level up), only keys are sold.", CHAT_PREFIX, caseTypes[item][CASE_NAME]);
 
 		return PLUGIN_HANDLED;
 	}
@@ -405,7 +398,7 @@ open_case(id, caseType)
 
 	// Custom (Gl): kapija za nagrade
 	if (!csgo_can_reward(id)) {
-		client_print_color(id, id, "%s Nagrade su onemogucene u ovom rezimu.", CHAT_PREFIX);
+		client_print_color(id, id, "%s Rewards are disabled in this mode.", CHAT_PREFIX);
 		return;
 	}
 

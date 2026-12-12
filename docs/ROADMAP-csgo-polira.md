@@ -104,7 +104,7 @@ Kompajliranje celog paketa, lokalni test (start_local.bat, botovi), FastDL sync 
 ## Pravila razvoja
 
 - Pawn + AMXX 1.10 API; konvencije repoa (`csgo_` cvar prefiks, `CHAT_PREFIX`, `client_print_color`).
-- Novi pluginovi u `plugins-csgo.ini`, config u `configs/`, novi audio/vizuelni asseti + FastDL.
+- Novi pluginovi u `plugins.ini`, config u `configs/`, novi audio/vizuelni asseti + FastDL.
 - **Perf-first**: nikakve blokirajuće petlje po frame-u; sve teško raspoređeno po tikovima;
 - Bezcurity: plugin mora proći A2/A3 merenje — ako pogorša tick profile, ne ulazi.
 - Rad autonomno už dozvoljen za ceo ciklus (edit→compile→run→test→commit).

@@ -10,15 +10,14 @@ Svaki modul poseduje sopstvene tabele i izlaže javne native. Ostali moduli **ne
 
 | Sistem | Tabele (vlasnik) | Javni natives (API) |
 |--------|------------------|---------------------|
-| **csgo_core** | `csgo_skins`, `csgo_stattrak_skins`, `csgo_data`, `csgo_case_queue` (nVault) | `csgo_get_money`, `csgo_add_money`, `csgo_set_money`, `csgo_get_skin`, `csgo_give_skin`, `csgo_remove_skin`, `csgo_equip_skin`, `csgo_find_skin`, `csgo_get_skin_count`, `csgo_get_skin_rarity`, `csgo_is_skin_stattrak`, `csgo_get_equipped_stattrak`, `csgo_can_reward`, `csgo_get_min_players`, `csgo_give_case`, `csgo_take_pending_cases`, `csgo_mark_skin_stattrak`, `csgo_get_owned_skin_count`, `csgo_get_user_vip`, `csgo_get_user_svip`, `csgo_get_user_clan`, `csgo_get_clan_members`, `csgo_get_user_zeus`, `csgo_get_user_molotov` |
+| **csgo_core** | `csgo_skins`, `csgo_stattrak_skins`, `csgo_data` | `csgo_get_money`, `csgo_add_money`, `csgo_set_money`, `csgo_get_skin`, `csgo_give_skin`, `csgo_remove_skin`, `csgo_equip_skin`, `csgo_find_skin`, `csgo_get_skin_count`, `csgo_get_skin_rarity`, `csgo_is_skin_stattrak`, `csgo_get_equipped_stattrak`, `csgo_can_reward`, `csgo_get_min_players`, `csgo_mark_skin_stattrak`, `csgo_get_owned_skin_count`, `csgo_get_user_vip`, `csgo_get_user_svip`, `csgo_get_user_clan`, `csgo_get_clan_members`, `csgo_get_user_zeus`, `csgo_get_user_molotov` |
 | **csgo_levels** | `csgo_levels` | `csgo_get_case_tokens` |
 | **csgo_ranks** | `csgo_ranks`, `csgo_ranks_medals` | (samo čita core novac/kornice) |
-| **csgo_cases** | `csgo_case_inventory` | `_csgo_give_case` (primanje nagrada) |
+| **csgo_cases** | `csgo_case_inventory` | `csgo_give_case` (jedini izvor istine za kutije; nema nVault queue-a) |
 | **csgo_daily** | `csgo_daily` | (samo koristi `csgo_add_money`, `csgo_give_case`) |
 | **csgo_craft** | `csgo_scraps` | `csgo_get_scrap`, `csgo_add_scrap`, `csgo_set_scrap` |
 | **csgo_inventory** | (samo čita `csgo_skins`) | (samo koristi `csgo_equip_skin`) |
-| **csgo_trade** | `csgo_trade_sessions` | (samo koristi `csgo_give_skin`, `csgo_remove_skin`, `csgo_find_skin`) |
-| **csgo_cases** | `csgo_case_inventory` | `_csgo_give_case` |
+| **csgo_trade** | `csgo_trade_sessions` | (samo koristi `csgo_give_skin`, `csgo_remove_skin`, `csgo_find_skin`, `csgo_get_skin_count`) |
 | **csgo_dm** | (nema tabela) | — |
 | **csgo_retakes** | (nema tabela) | — |
 | **csgo_roundinfo** | (nema tabela) | — |
@@ -36,9 +35,9 @@ Svaki modul poseduje sopstvene tabele i izlaže javne native. Ostali moduli **ne
 
 | Native | Svrha | Pozivaju |
 |--------|-------|----------|
-| `csgo_can_reward(id)` | Blokira XP/novac/kutije u DM, Retakes, warmup, knife round, < min_players | `csgo_levels::add_xp`, `csgo_ranks::MVP`, `csgo_cases::open_case`, `csgo_daily::claim`, `csgo_core::kill/bomb/round/hostage` |
+| `csgo_can_reward(id)` | Blokira XP/novac/kutije u DM, Retakes, warmup, knife round, < min_players | `csgo_levels::add_xp`, `csgo_ranks::client_death/bomb/hostage`, `csgo_operations::add_progress`, `csgo_stattrak::client_death`, `csgo_cases::open_case`, `csgo_daily::claim` |
 | `csgo_find_skin(weapon, name)` | Jedinstveni lookup skin indeksa | `csgo_craft`, `csgo_inventory`, `csgo_trade`, `csgo_cases` (za trade-up proveru) |
-| `csgo_get_skin_count(id, skinId)` | Provera vlasništva pre uklanjanja | `csgo_craft::tradeup`, `csgo_craft::scrap` |
+| `csgo_get_skin_count(id, skinId)` | Provera vlasništva pre uklanjanja | `csgo_craft::tradeup`, `csgo_craft::scrap`, `csgo_trade::apply_trade` |
 | `csgo_equip_skin(id, skinId)` | Atomsko opremiti skin (briše ACTIVE, postavlja novi) | `csgo_inventory`, `csgo_trade` |
 
 ---

@@ -376,7 +376,6 @@ native csgo_get_case_tokens(id);
  * @return          Count given
  */
 native csgo_give_case(id, caseType, count);
-native csgo_take_pending_cases(id);
 
 /**
  * Checks if player has VIP account.

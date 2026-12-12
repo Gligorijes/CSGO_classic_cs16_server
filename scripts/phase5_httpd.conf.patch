@@ -1,12 +1,15 @@
 # Phase 5: Apache FastDL Configuration
 # File: C:\xampp\apache\conf\httpd.conf
 # Backup first: copy httpd.conf httpd.conf.bak
+#
+# FastDL serves ONLY game assets. Directory listing is OFF and every file
+# outside the asset allowlist (configs, scripts, logs, databases) is denied.
 
 # 1. DocumentRoot and Listen
-# Change DocumentRoot to HLDS cstrike folder
+# Change DocumentRoot to the HLDS root (URL prefix /cstrike/...)
 DocumentRoot "C:/cs16_server/hlds"
 <Directory "C:/cs16_server/hlds">
-    Options Indexes FollowSymLinks
+    Options -Indexes -ExecCGI
     AllowOverride None
     Require all granted
 </Directory>
@@ -37,17 +40,20 @@ Listen 8080
     Require all denied
 </Directory>
 
-<FilesMatch "\.(cfg|ini|sma|inc|log|bat|ps1|dll|exe|vdf|sql|bak|old)$">
+# FastDL asset allowlist. <FilesMatch> uses PCRE, so the negative lookahead
+# denies every filename that does NOT end in an allowed game-asset extension.
+<FilesMatch "(?i)^(?!.*\.(bsp|mdl|spr|wav|mp3|ogg|res|tga|vtx|vvd|phy|ani|nav|zip)$).*$">
     Require all denied
 </FilesMatch>
 
-<FilesMatch "(secret|rcon|password|dbpass)\.(cfg|ini|txt)$">
+<FilesMatch "(?i)(secret|rcon|password|dbpass|csgo_backup)\.(cfg|ini|txt|cnf)$">
     Require all denied
 </FilesMatch>
 
-# 4. Enable directory listing for FastDL (optional, for debugging)
+# 4. Do NOT enable directory listing. FastDL clients request exact filenames;
+#    Indexes only leaks the file tree and is not needed.
 # <Directory "C:/cs16_server/hlds/cstrike">
-#     Options Indexes
+#     Options -Indexes
 # </Directory>
 
 # 5. Restart Apache:

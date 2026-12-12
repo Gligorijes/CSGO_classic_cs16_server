@@ -116,6 +116,10 @@ new playerData[MAX_PLAYERS + 1][playerInfo], Array:playerSkins[MAX_PLAYERS + 1],
 	minPlayerFilter, bool:end, bool:sqlConnected, sqlHost[64], sqlUser[64], sqlPassword[64], sqlDatabase[64], skinsPath[64], force, resetHandle, weaponHud,
 	stTrakChance, Array:stattrakSkins[MAX_PLAYERS + 1], bool:stTrakLoaded[MAX_PLAYERS + 1], stattrakKills[MAX_PLAYERS + 1];   // custom (Gl): StatTrak skinovi + kill cache
 
+// Custom (Gl): zajednicki "aktivan" flagovi koje postavljaju csgo_match i
+// csgo_roundinfo. Reward gate ih samo cita, pa nema zavisnosti od load reda.
+new g_pWarmupActive, g_pKnifeActive;
+
 native csgo_get_zeus(id);
 
 public plugin_init()
@@ -123,6 +127,11 @@ public plugin_init()
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 
 	register_cvar("csgo_version", VERSION, FCVAR_SERVER);
+
+	// Custom (Gl): default vrednosti za shared state flagove. Produceri
+	// (csgo_match / csgo_roundinfo) ih menjaju, core ih samo cita.
+	g_pWarmupActive = register_cvar("csgo_match_warmup_active", "0");
+	g_pKnifeActive = register_cvar("csgo_round_knife_active", "0");
 
 	register_dictionary("csgomod.txt");
 
@@ -435,7 +444,9 @@ public plugin_cfg()
 
 	new queryData[256], bool:hasError;
 
-	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_skins` (name VARCHAR(64), steamid VARCHAR(35), weapon VARCHAR(35), skin VARCHAR(64), count INT NOT NULL DEFAULT 1, PRIMARY KEY(name, steamid, weapon, skin));");
+	// Custom (Gl): PK je (steamid, weapon, skin) — isto kao phase5_skins_pk.sql.
+	// save_type "1" (SteamID) je produkcijski; phase5 SQL migrira stare tabele.
+	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_skins` (name VARCHAR(64), steamid VARCHAR(35), weapon VARCHAR(35), skin VARCHAR(64), count INT NOT NULL DEFAULT 1, PRIMARY KEY(steamid, weapon, skin));");
 
 	new Handle:query = SQL_PrepareQuery(connection, queryData);
 
@@ -465,7 +476,7 @@ public plugin_cfg()
 		hasError = true;
 	}
 
-	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_data` (name VARCHAR(64), steamid VARCHAR(35), money FLOAT NOT NULL DEFAULT 0, exchange INT NOT NULL DEFAULT 0, menu INT NOT NULL DEFAULT 0, online INT NOT NULL DEFAULT 0, PRIMARY KEY(steamid, name));");
+	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_data` (name VARCHAR(64), steamid VARCHAR(35), money DECIMAL(12,2) NOT NULL DEFAULT 0.00, exchange INT NOT NULL DEFAULT 0, menu INT NOT NULL DEFAULT 0, online INT NOT NULL DEFAULT 0, PRIMARY KEY(steamid, name));");
 
 	query = SQL_PrepareQuery(connection, queryData);
 
@@ -508,8 +519,8 @@ public plugin_natives()
 	register_native("csgo_is_skin_stattrak", "_csgo_is_skin_stattrak", 1);   // custom (Gl)
 	register_native("csgo_get_equipped_stattrak", "_csgo_get_equipped_stattrak", 1);   // custom (Gl): kill count za equipovani ST skin
 	register_native("csgo_give_skin", "_csgo_give_skin", 1);   // custom (Gl): daje konkretan skin (cases/craft/trade)
-	register_native("csgo_give_case", "_csgo_give_case", 1);   // custom (Gl): native za nagrade (MVP, daily, level up)
-	register_native("csgo_take_pending_cases", "_csgo_take_pending_cases", 1);   // custom (Gl): csgo_cases prazni queue
+	// Custom (Gl): csgo_give_case je vlasnistvo csgo_cases (jedan izvor istine
+	// za inventory kutija). Core ga vise ne registruje i ne drzi nVault queue.
 	register_native("csgo_remove_skin", "_csgo_remove_skin", 1);   // custom (Gl): uklanjaskin iz inventara
 	register_native("csgo_mark_skin_stattrak", "_csgo_mark_skin_stattrak", 1);   // custom (Gl): ST mark na skin
 	register_native("csgo_get_owned_skin_count", "_csgo_get_owned_skin_count", 1);   // custom (Gl): broj skinova u inventaru
@@ -517,52 +528,8 @@ public plugin_natives()
 	register_native("csgo_equip_skin", "_csgo_equip_skin", 1);   // custom (Gl): opremi skin (meni)
 }
 
-// Custom (Gl): case-queue preko nVault — moduli koji učitavaju PRIJE
-// csgo_cases (ranks/daily/levels) ovde ostavljaju nagrade, a csgo_cases
-// ih pohlepno počni kada se učita. Tako nema zavisnosti od redosleda.
-new g_caseQueueVault;
-
-public _csgo_give_case(id, caseType, count)
-{
-	#pragma unused caseType
-
-	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || count <= 0) return 0;
-
-	if (!g_caseQueueVault) g_caseQueueVault = nvault_open("csgo_case_queue");
-
-	new key[96], steam[35], name[64];
-
-	get_user_authid(id, steam, charsmax(steam));
-	get_user_name(id, name, charsmax(name));
-
-	formatex(key, charsmax(key), "%s_%s", steam, name);
-
-	new queued = nvault_get(g_caseQueueVault, key), value[12];
-
-	num_to_str(queued + count, value, charsmax(value));
-
-	nvault_set(g_caseQueueVault, key, value);
-
-	return count;
-}
-
-public _csgo_take_pending_cases(id)
-{
-	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !g_caseQueueVault) return 0;
-
-	new key[96], steam[35], name[64];
-
-	get_user_authid(id, steam, charsmax(steam));
-	get_user_name(id, name, charsmax(name));
-
-	formatex(key, charsmax(key), "%s_%s", steam, name);
-
-	new queued = nvault_get(g_caseQueueVault, key);
-
-	if (queued > 0) nvault_set(g_caseQueueVault, key, "0");
-
-	return queued;
-}
+// Custom (Gl): kutije se dodeljuju iskljucivo kroz csgo_cases native
+// (csgo_give_case). Core ne drzi paralelni nVault queue — jedan izvor istine.
 
 public plugin_end()
 {
@@ -4031,22 +3998,23 @@ public bool:_csgo_get_min_players()
 	return playersCount >= minPlayers;
 }
 
-// Custom (Gl): kapija za nagrade - proverava da li igrac moze da dobija nagrade
+// Custom (Gl): kapija za nagrade - proverava da li igrac moze da dobija nagrade.
+// Nema create_cvar() u ovoj funkciji (poziva se na svaki kill/damage); svi
+// cvari su registrovani jednom u plugin_init(), a warmup/knife stanje dolazi
+// iz shared flagova koje postavljaju csgo_match i csgo_roundinfo.
 public _csgo_can_reward(id)
 {
 	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id)) return 0;
 
-	// Botovi ne dobijaju nagrade
+	// Botovi i HLTV ne dobijaju nagrade
 	if (is_user_bot(id) || is_user_hltv(id)) return 0;
 
 	// Samo u CLASSIC modu (0) - ne u DM (1) ili Retakes (2)
 	if (get_cvar_num("csgo_mode") != 0) return 0;
 
-	// Ne deli nagrade u nozvoj rundi
-	if (get_pcvar_num(create_cvar("csgo_round_knife", "1"))) {
-		// Provera da li je prva runda - koristi event Round_Start counter
-		// Ovde jednostavno provera: ako je roundtime != 1.92 (klasika) ili je warmup
-	}
+	// Warmup i knife runda su eksplicitni shared flagovi (postavlja producer)
+	if (get_pcvar_num(g_pWarmupActive)) return 0;
+	if (get_pcvar_num(g_pKnifeActive)) return 0;
 
 	// Provera minimalnog broja igraca (csgo_min_players filter)
 	if (!_csgo_get_min_players()) return 0;

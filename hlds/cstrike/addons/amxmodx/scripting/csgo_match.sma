@@ -55,7 +55,12 @@ public plugin_cfg()
 public TaskStartWarmup()
 {
     if (!get_pcvar_num(g_pWarmup))
+    {
+        // Shared reward-gate flag: warmup nije aktivan
+        set_cvar_num("csgo_match_warmup_active", 0);
+
         return;
+    }
 
     // Save original cvar values before warmup
     g_iOrigFreezeTime = get_cvar_num("mp_freezetime");
@@ -68,6 +73,9 @@ public TaskStartWarmup()
 StartWarmup()
 {
     g_warmupActive = true;
+
+    // Shared reward-gate flag: blokiraj nagrade tokom warmupa
+    set_cvar_num("csgo_match_warmup_active", 1);
 
     set_cvar_num("mp_freezetime", 0);
     set_cvar_num("mp_buytime", 0);
@@ -98,6 +106,9 @@ public TaskWarmupHud()
     if (g_warmupTask <= 0.0)
     {
         g_warmupActive = false;
+
+        // Shared reward-gate flag: warmup je zavrsen
+        set_cvar_num("csgo_match_warmup_active", 0);
 
         // Restore original cvar values
         set_cvar_num("mp_freezetime", g_iOrigFreezeTime);
@@ -189,6 +200,9 @@ public EvTeamScore()
 // ---------- Top-3 ekran na kraju mape ----------
 public map_end()
 {
+    // Nema nagrada posle kraja mape
+    set_cvar_num("csgo_match_warmup_active", 0);
+
     if (!get_pcvar_num(g_pTopScreen))
         return PLUGIN_CONTINUE;
 

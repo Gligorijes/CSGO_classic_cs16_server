@@ -89,14 +89,21 @@ public FwdTakeDamagePost(victim, inflictor, attacker, Float:damage, damagebits)
     if (attacker == victim)
         return HAM_IGNORED;
 
-    if (!is_user_alive(attacker) || !is_user_alive(victim))
+    // Napadac mora biti ziv; zrtva NE mora — killing hit se mora racunati.
+    if (!is_user_alive(attacker))
         return HAM_IGNORED;
 
     // Ignorisi stetu od saigraca
     if (get_user_team(attacker) == get_user_team(victim))
         return HAM_IGNORED;
 
-    new iDamage = floatround(g_fHpBefore[victim] - pev(victim, pev_health));
+    // HP posle smrti moze biti <= 0 — klampuj na 0 da damage ne bude prevelik.
+    new Float:fHpAfter = pev(victim, pev_health);
+
+    if (fHpAfter < 0.0)
+        fHpAfter = 0.0;
+
+    new iDamage = floatround(g_fHpBefore[victim] - fHpAfter);
 
     if (iDamage <= 0)
         return HAM_IGNORED;
@@ -124,6 +131,7 @@ public EvRoundStart()
     {
         g_bKnifeRound = false;
         g_bBlockBuy = false;
+        set_cvar_num("csgo_round_knife_active", 0);
         return;
     }
 
@@ -131,6 +139,9 @@ public EvRoundStart()
     {
         g_bKnifeRound = true;
         g_bBlockBuy = true;
+
+        // Shared reward-gate flag: nema nagrada u nozevoj rundi
+        set_cvar_num("csgo_round_knife_active", 1);
 
         set_task(0.3, "TaskSetupKnifeRound");
 
@@ -140,6 +151,7 @@ public EvRoundStart()
     {
         g_bKnifeRound = false;
         g_bBlockBuy = false;
+        set_cvar_num("csgo_round_knife_active", 0);
     }
 }
 
@@ -205,6 +217,9 @@ public EvRoundEnd()
         g_bKnifeRound = false;
         g_bBlockBuy = false;
     }
+
+    // Knife runda je zavrsena — nagrade su opet dozvoljene
+    set_cvar_num("csgo_round_knife_active", 0);
 
     if (get_pcvar_num(g_pMvp))
         ReportMvp();
@@ -290,8 +305,8 @@ public KnifeWinnerMenuHandler(id, menu, item)
 
     if (choice == 1)
     {
-        // Switch sides
-        server_cmd("mp_switchteams 1");
+        // Switch sides - ReGameDLL uses swapteams, not mp_switchteams (TF2 only)
+        server_cmd("swapteams");
         server_cmd("sv_restart 1");
         
         client_print(0, print_chat, "[CS:GO] Pobednik je izabrao promenu strana. Restart runde...");

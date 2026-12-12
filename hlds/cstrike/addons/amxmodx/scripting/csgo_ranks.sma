@@ -759,7 +759,7 @@ public client_death(killer, victim, weapon, hitPlace, TK)
 
 	if (hitPlace == HIT_HEAD) playerData[killer][CURRENT_HS]++;
 
-	if (csgo_get_min_players()) {
+	if (csgo_can_reward(killer)) {
 		playerData[killer][ELO_RANK] = _:set_elo(playerData[killer][ELO_RANK], 1.0, get_elo(playerData[victim][ELO_RANK], playerData[killer][ELO_RANK]));
 		playerData[victim][ELO_RANK] = floatmax(1.0, set_elo(playerData[victim][ELO_RANK], 0.0, get_elo(playerData[killer][ELO_RANK], playerData[victim][ELO_RANK])));
 	}
@@ -821,10 +821,9 @@ public client_death(killer, victim, weapon, hitPlace, TK)
 // originalne signat ure su bile ispravne, samo su im nedostajali guardi.
 public bomb_explode(planter, defuser)
 {
-	if (!csgo_get_min_players()) return;
-
-	// Custom (Gl): sigurnosni guardi — nula row/HLTV/bot ne dobija +3
-	if (!planter || !is_user_connected(planter) || is_user_bot(planter)) return;
+	// Custom (Gl): ista reward kapija kao za kill/ELO (bot/HLTV, warmup,
+	// knife runda, DM, min igraca).
+	if (!csgo_can_reward(planter)) return;
 
 	playerData[planter][KILLS] += 3;
 	playerData[planter][ELO_RANK] += 3.0;
@@ -836,9 +835,8 @@ public bomb_explode(planter, defuser)
 
 public bomb_defused(defuser)
 {
-	if (!csgo_get_min_players()) return;
-
-	if (!defuser || !is_user_connected(defuser) || is_user_bot(defuser)) return;
+	// Custom (Gl): csgo_can_reward pokriva i nula-row/HLTV/bot i min igraca.
+	if (!csgo_can_reward(defuser)) return;
 
 	playerData[defuser][KILLS] += 3;
 	playerData[defuser][ELO_RANK] += 3.0;
@@ -850,13 +848,12 @@ public bomb_defused(defuser)
 
 public hostages_rescued()
 {
-	if (!csgo_get_min_players()) return;
-
 	new rescuer = get_loguser_index();
 
 	// Custom (Gl): get_loguser_index vraca 0 ako log argv nema validnog igraca —
 	// bez ovoga se +3 upisuje u red 0 (world) i gubi.
-	if (!rescuer || !is_user_connected(rescuer) || is_user_bot(rescuer)) return;
+	// csgo_can_reward pokriva i min igraca i reward stanje.
+	if (!csgo_can_reward(rescuer)) return;
 
 	playerData[rescuer][KILLS] += 3;
 	playerData[rescuer][ELO_RANK] += 3.0;

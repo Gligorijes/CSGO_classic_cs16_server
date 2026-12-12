@@ -1,40 +1,47 @@
--- Phase 5: csgo_skins Primary Key Fix
--- Run on COPY of database first, then production after verification
--- mysql -u csgo -p csgo_mod < phase5_skins_pk.sql
+-- Phase 5: csgo_skins primary-key migration
+-- Run on a COPY of the database first, verify, then production.
+--   mysql -u root -p csgo_mod < scripts/phase5_skins_pk.sql
+--
+-- Old PK was (name, steamid, weapon, skin); new PK is (steamid, weapon, skin)
+-- so one player cannot own the same skin twice (matches csgo_core.sma).
+-- Duplicate counts are SUMMED (not MAX) so no copies are lost.
 
 USE csgo_mod;
 
--- 1. Check for duplicates (should be 0 rows after fix)
-SELECT steamid, weapon, skin, COUNT(*) as cnt
+-- 1. Inspect duplicates before migrating (informational)
+SELECT steamid, weapon, skin, COUNT(*) AS rows_merged, SUM(count) AS copies_after
 FROM csgo_skins
 GROUP BY steamid, weapon, skin
 HAVING COUNT(*) > 1;
 
--- 2. If duplicates exist, merge them (keep highest count, sum counts):
--- This is a sample - adjust as needed
-/*
-CREATE TEMPORARY TABLE skins_dedup AS
-SELECT steamid, weapon, skin, MAX(count) as count, MAX(name) as name
+-- 2. Build the new table explicitly (do not rely on LIKE: it copies old PK)
+DROP TABLE IF EXISTS csgo_skins_new;
+CREATE TABLE csgo_skins_new (
+    name    VARCHAR(64),
+    steamid VARCHAR(35) NOT NULL,
+    weapon  VARCHAR(35) NOT NULL,
+    skin    VARCHAR(64) NOT NULL,
+    count   INT NOT NULL DEFAULT 1,
+    PRIMARY KEY (steamid, weapon, skin)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 3. Merge rows by PK, summing copies. MAX(name) only picks a display name.
+START TRANSACTION;
+
+INSERT INTO csgo_skins_new (name, steamid, weapon, skin, count)
+SELECT MAX(name), steamid, weapon, skin, SUM(count)
 FROM csgo_skins
 GROUP BY steamid, weapon, skin;
 
-TRUNCATE TABLE csgo_skins;
-INSERT INTO csgo_skins SELECT * FROM skins_dedup;
-DROP TEMPORARY TABLE skins_dedup;
-*/
+-- 4. Atomically swap tables (RENAME TABLE is atomic in MySQL/MariaDB)
+RENAME TABLE csgo_skins TO csgo_skins_old,
+             csgo_skins_new TO csgo_skins;
 
--- 3. Drop old PK and add new one (steamid, weapon, skin)
--- Note: csgo_save_type "1" = SteamID, so steamid is the unique identifier
-ALTER TABLE csgo_skins DROP PRIMARY KEY;
-ALTER TABLE csgo_skins ADD PRIMARY KEY (steamid, weapon, skin);
+COMMIT;
 
--- 4. Verify
+-- 5. Verify: total copies must match the pre-migration SUM(count)
+SELECT SUM(count) AS copies_after_migration FROM csgo_skins;
 SHOW INDEX FROM csgo_skins WHERE Key_name = 'PRIMARY';
 
--- 5. Update csgo_core.sma INSERT statements to use ON DUPLICATE KEY UPDATE:
--- Current: INSERT INTO csgo_skins (name, steamid, weapon, skin) VALUES (...) ON DUPLICATE KEY UPDATE count = count + 1
--- This already works with new PK since steamid is in PK
-
--- 6. Update csgo_inventory.sma and csgo_trade.sma queries:
--- They SELECT from csgo_skins - no changes needed (same columns)
--- But csgo_inventory uses (name, steamid) in WHERE - change to steamid WHERE possible
+-- 6. After verification + a working server restart, remove the backup table:
+-- DROP TABLE csgo_skins_old;

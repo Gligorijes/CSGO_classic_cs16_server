@@ -1211,7 +1211,22 @@ stock local_to_core_skin(localSkinId)
 	return csgo_find_skin(skinMapWeapon[localSkinId], skinMapName[localSkinId]);
 }
 
-// Applies the trade: skins first (remove from the owner, then give to the other), then the euro
+// Counts how many copies of a skin are present in an offer list (list stores
+// one entry per copy, so duplicates are meaningful).
+stock count_offered_copies(const offer[], offerSize, skinId)
+{
+	new copies = 0;
+
+	for (new i = 0; i < offerSize; i++) {
+		if (offer[i] == skinId) copies++;
+	}
+
+	return copies;
+}
+
+// Applies the trade atomically: verify counts, remove both sides, give both
+// sides. If anything fails mid-way, every removed/given skin is rolled back
+// before the trade is aborted. Money is only moved after all skins succeed.
 stock apply_trade(initiator)
 {
 	new initId = tradeSession[initiator][INITIATOR], targetId = tradeSession[initiator][TARGET];
@@ -1221,54 +1236,131 @@ stock apply_trade(initiator)
 
 	failureReason[0] = EOS;
 
+	if (initSkinsSize > MAX_OFFER_AGG || targetSkinsSize > MAX_OFFER_AGG) {
+		trade_abort(initiator, "too many skins to trade at once");
+
+		return;
+	}
+
+	// 1) Resolve local skin IDs to core IDs (and fail before touching anything)
+	new initCore[MAX_OFFER_AGG], targetCore[MAX_OFFER_AGG];
+
 	for (new i = 0; i < initSkinsSize; i++) {
-		new localId = ArrayGetCell(initSkins, i);
-		new coreId = local_to_core_skin(localId);
-		if (coreId < 0 || !csgo_remove_skin(initId, coreId)) {
+		initCore[i] = local_to_core_skin(ArrayGetCell(initSkins, i));
+
+		if (initCore[i] < 0) {
+			formatex(failureReason, charsmax(failureReason), "invalid skin offered by %s", playerName[initId]);
+			break;
+		}
+	}
+
+	for (new i = 0; i < targetSkinsSize && !failureReason[0]; i++) {
+		targetCore[i] = local_to_core_skin(ArrayGetCell(targetSkins, i));
+
+		if (targetCore[i] < 0) {
+			formatex(failureReason, charsmax(failureReason), "invalid skin offered by %s", playerName[targetId]);
+			break;
+		}
+	}
+
+	// 2) Verify with the core inventory API that both sides still own every
+	//    offered copy (this is the authoritative in-memory count).
+	for (new i = 0; i < initSkinsSize && !failureReason[0]; i++) {
+		if (csgo_get_skin_count(initId, initCore[i]) < count_offered_copies(initCore, initSkinsSize, initCore[i])) {
+			formatex(failureReason, charsmax(failureReason), "%s does not own one of the offered skins anymore", playerName[initId]);
+		}
+	}
+
+	for (new i = 0; i < targetSkinsSize && !failureReason[0]; i++) {
+		if (csgo_get_skin_count(targetId, targetCore[i]) < count_offered_copies(targetCore, targetSkinsSize, targetCore[i])) {
+			formatex(failureReason, charsmax(failureReason), "%s does not own one of the offered skins anymore", playerName[targetId]);
+		}
+	}
+
+	if (failureReason[0]) {
+		trade_abort(initiator, failureReason);
+
+		return;
+	}
+
+	// 3) Remove both sides, remembering exactly what was removed for rollback.
+	new removedInit[MAX_OFFER_AGG], removedInitCount = 0;
+	new removedTarget[MAX_OFFER_AGG], removedTargetCount = 0;
+
+	for (new i = 0; i < initSkinsSize; i++) {
+		if (!csgo_remove_skin(initId, initCore[i])) {
 			formatex(failureReason, charsmax(failureReason), "could not remove a skin from %s", playerName[initId]);
 			break;
 		}
+
+		removedInit[removedInitCount++] = initCore[i];
 	}
 
 	for (new i = 0; i < targetSkinsSize && !failureReason[0]; i++) {
-		new localId = ArrayGetCell(targetSkins, i);
-		new coreId = local_to_core_skin(localId);
-		if (coreId < 0 || !csgo_remove_skin(targetId, coreId)) {
+		if (!csgo_remove_skin(targetId, targetCore[i])) {
 			formatex(failureReason, charsmax(failureReason), "could not remove a skin from %s", playerName[targetId]);
 			break;
 		}
+
+		removedTarget[removedTargetCount++] = targetCore[i];
 	}
 
+	// 4) Give both sides, remembering what was already handed over.
+	new givenTarget[MAX_OFFER_AGG], givenTargetCount = 0;
+	new givenInit[MAX_OFFER_AGG], givenInitCount = 0;
+
 	for (new i = 0; i < initSkinsSize && !failureReason[0]; i++) {
-		new localId = ArrayGetCell(initSkins, i);
-		new coreId = local_to_core_skin(localId);
-		if (coreId < 0 || !csgo_give_skin(targetId, coreId)) {
+		if (!csgo_give_skin(targetId, initCore[i])) {
 			formatex(failureReason, charsmax(failureReason), "could not give a skin to %s", playerName[targetId]);
 			break;
 		}
+
+		givenTarget[givenTargetCount++] = initCore[i];
 	}
 
 	for (new i = 0; i < targetSkinsSize && !failureReason[0]; i++) {
-		new localId = ArrayGetCell(targetSkins, i);
-		new coreId = local_to_core_skin(localId);
-		if (coreId < 0 || !csgo_give_skin(initId, coreId)) {
+		if (!csgo_give_skin(initId, targetCore[i])) {
 			formatex(failureReason, charsmax(failureReason), "could not give a skin to %s", playerName[initId]);
 			break;
 		}
+
+		givenInit[givenInitCount++] = targetCore[i];
 	}
 
+	// 5) On any failure, undo the partial trade so nobody loses skins.
+	if (failureReason[0]) {
+		// Take back skins that were already handed to the wrong side.
+		for (new i = 0; i < givenTargetCount; i++) csgo_remove_skin(targetId, givenTarget[i]);
+		for (new i = 0; i < givenInitCount; i++) csgo_remove_skin(initId, givenInit[i]);
+
+		// Return every removed skin to its original owner.
+		for (new i = 0; i < removedInitCount; i++) csgo_give_skin(initId, removedInit[i]);
+		for (new i = 0; i < removedTargetCount; i++) csgo_give_skin(targetId, removedTarget[i]);
+
+		new initList[192], targetList[192];
+
+		format_side_list(initiator, 1, initList, charsmax(initList));
+		format_side_list(initiator, 2, targetList, charsmax(targetList));
+
+		log_to_file("csgo-trade.log", "Trade between %s and %s failed mid-way: %s. Rolled back. Items: %s + %.2f EUR vs %s + %.2f EUR.",
+			playerName[initId], playerName[targetId], failureReason, initList, tradeSession[initiator][INIT_EURO], targetList, tradeSession[initiator][TARGET_EURO]);
+
+		trade_abort(initiator, failureReason);
+
+		return;
+	}
+
+	// 6) All skins moved successfully — now move the money.
 	new Float:initEuro = tradeSession[initiator][INIT_EURO], Float:targetEuro = tradeSession[initiator][TARGET_EURO];
 
-	if (!failureReason[0]) {
-		if (initEuro > 0.0) {
-			csgo_add_money(targetId, initEuro);
-			csgo_add_money(initId, -initEuro);
-		}
+	if (initEuro > 0.0) {
+		csgo_add_money(targetId, initEuro);
+		csgo_add_money(initId, -initEuro);
+	}
 
-		if (targetEuro > 0.0) {
-			csgo_add_money(initId, targetEuro);
-			csgo_add_money(targetId, -targetEuro);
-		}
+	if (targetEuro > 0.0) {
+		csgo_add_money(initId, targetEuro);
+		csgo_add_money(targetId, -targetEuro);
 	}
 
 	new initList[192], targetList[192];
@@ -1276,17 +1368,8 @@ stock apply_trade(initiator)
 	format_side_list(initiator, 1, initList, charsmax(initList));
 	format_side_list(initiator, 2, targetList, charsmax(targetList));
 
-	if (failureReason[0]) {
-		log_to_file("csgo-trade.log", "Trade between %s and %s failed mid-way: %s. Items: %s + %.2f EUR vs %s + %.2f EUR.",
-			playerName[initId], playerName[targetId], failureReason, initList, initEuro, targetList, targetEuro);
-
-		trade_abort(initiator, failureReason);
-
-		return;
-	}
-
-	client_print_color(initId, initId, "%s Trade completed! You gave: %s + %.2f EUR - you received: %s + %.2f EUR.", CHAT_PREFIX, initList, initEuro, targetList, targetEuro);
-	client_print_color(targetId, targetId, "%s Trade completed! You gave: %s + %.2f EUR - you received: %s + %.2f EUR.", CHAT_PREFIX, targetList, targetEuro, initList, initEuro);
+	client_print_color(initId, initId, "%s Trade completed! You gave: %s + %.2f %s - you received: %s + %.2f %s.", CHAT_PREFIX, initList, initEuro, CURRENCY_SYMBOL, targetList, targetEuro, CURRENCY_SYMBOL);
+	client_print_color(targetId, targetId, "%s Trade completed! You gave: %s + %.2f %s - you received: %s + %.2f %s.", CHAT_PREFIX, targetList, targetEuro, CURRENCY_SYMBOL, initList, initEuro, CURRENCY_SYMBOL);
 
 	log_to_file("csgo-trade.log", "TRADE EXECUTED: %s (%s) gave %s + %.2f EUR to %s (%s) and received %s + %.2f EUR.",
 		playerName[initId], playerSteamId[initId], initList, initEuro, playerName[targetId], playerSteamId[targetId], targetList, targetEuro);

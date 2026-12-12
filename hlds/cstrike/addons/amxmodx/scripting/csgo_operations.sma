@@ -246,6 +246,9 @@ public client_death(killer, victim, weaponId, hitPlace, teamKill)
 {
 	if (!is_user_connected(killer) || !is_user_connected(victim) || !is_user_alive(killer) || get_user_team(victim) == get_user_team(killer)) return PLUGIN_CONTINUE;
 
+	// Custom (Gl): nema napretka operacije van reward stanja
+	if (!csgo_can_reward(killer)) return PLUGIN_CONTINUE;
+
 	switch (playerData[killer][PLAYER_TYPE]) {
 		case TYPE_KILL: add_progress(killer);
 		case TYPE_HEADSHOT: if (hitPlace == HIT_HEAD) add_progress(killer);
@@ -257,6 +260,8 @@ public client_death(killer, victim, weaponId, hitPlace, teamKill)
 public player_take_damage_post(victim, inflictor, attacker, Float:damage, damageBits)
 {
 	if (!is_user_connected(attacker) || !is_user_connected(victim) || get_user_team(victim) == get_user_team(attacker)) return HAM_IGNORED;
+
+	if (!csgo_can_reward(attacker)) return HAM_IGNORED;
 
 	if (playerData[attacker][PLAYER_TYPE] == TYPE_DAMAGE) add_progress(attacker, floatround(damage));
 
@@ -275,6 +280,8 @@ public log_event_operation()
 
 	if (!is_user_connected(id) || playerData[id][PLAYER_TYPE] == TYPE_NONE) return PLUGIN_HANDLED;
 
+	if (!csgo_can_reward(id)) return PLUGIN_HANDLED;
+
 	if ((equal(userAction, "Planted_The_Bomb") || equal(userAction, "Defused_The_Bomb")) && playerData[id][PLAYER_TYPE] == TYPE_BOMB) add_progress(id);
 
 	return PLUGIN_HANDLED;
@@ -283,6 +290,9 @@ public log_event_operation()
 public give_reward(id)
 {
 	if (!is_user_connected(id)) return PLUGIN_HANDLED;
+
+	// Custom (Gl): reward gate (warmup/knife/DM/bot/min igraca)
+	if (!csgo_can_reward(id)) return PLUGIN_HANDLED;
 
 	new reward = get_operation_info(playerData[id][PLAYER_ID], OPERATION_REWARD);
 
@@ -377,7 +387,8 @@ stock get_operation_info(operation, info)
 
 stock add_progress(id, amount = 1)
 {
-	if (!is_user_connected(id) || !csgo_get_min_players()) return PLUGIN_HANDLED;
+	// Custom (Gl): csgo_can_reward ukljucuje min_players i reward stanje
+	if (!is_user_connected(id) || !csgo_can_reward(id)) return PLUGIN_HANDLED;
 
 	playerData[id][PLAYER_PROGRESS] += amount;
 

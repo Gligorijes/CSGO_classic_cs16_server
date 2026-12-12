@@ -23,6 +23,10 @@ public plugin_init()
 
 	bind_pcvar_num(get_cvar_pointer("csgo_save_type"), saveType);
 	bind_pcvar_num(create_cvar("csgo_stattrak_enabled", "1"), statTrakEnabled);
+
+	// Custom (Gl): EvRoundEnd je postojao ali nikad nije bio registrovan,
+	// pa se amortizovani upis nije desavao na kraju runde.
+	register_event("RoundEnd", "EvRoundEnd", "a");
 }
 
 public plugin_natives()
@@ -55,6 +59,8 @@ public client_death(killer, victim, weapon, hitPlace, TK)
 	// botovi i team-killovi se NE broje (glavna zalba na sistem).
 	// weapon 0 (svet/nevalidno) se takodje ne broji.
 	if (!statTrakEnabled || !is_user_connected(victim) || !is_user_connected(killer) || killer == victim) return;
+
+	if (!csgo_can_reward(killer)) return;
 
 	if (!weapon || is_user_bot(victim) || is_user_bot(killer) || TK || (1<<weapon) & excludedWeapons) return;
 
