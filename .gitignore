@@ -44,3 +44,14 @@ hlds/cstrike/addons/amxmodx/data/vault/
 # Agent/dev debris
 hlds/cstrike/addons/amxmodx/scripting/test_*.sma
 hlds/cstrike/addons/amxmodx/scripting/zz_*.sma
+hlds/cstrike/addons/amxmodx/scripting/*.test.amxx
+hlds/cstrike/addons/amxmodx/scripting/min_test.sma
+
+# Engine/sprite runtime caches
+hlds/cstrike/sprites/*.ztmp
+hlds/*.mdmp
+hlds/sys_error.log
+
+# Local portable database used by setup-local-db.ps1
+tools/mariadb/
+tools/mariadb.zip

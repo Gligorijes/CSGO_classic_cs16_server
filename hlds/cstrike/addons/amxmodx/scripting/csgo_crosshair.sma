@@ -31,7 +31,6 @@ new g_color[33];     // 0-7
 new g_sprEnt[33];
 
 new g_vault;
-new g_iMenuCross;
 
 public plugin_init()
 {
@@ -43,8 +42,6 @@ public plugin_init()
     register_clcmd("say_team /crosshair", "CmdCrosshairMenu");
 
     g_vault = nvault_open("csgo_crosshair");
-
-    BuildMenu();
 
     // Jedan globalni task za sve aktivne crosshair-ove (20 Hz, jeftino)
     set_task(0.05, "TaskUpdateCrosshairs", .flags = "b");
@@ -73,21 +70,23 @@ public plugin_cfg()
         remove_entity(ent);
 }
 
-BuildMenu()
+ShowCrosshairMenu(id)
 {
-    g_iMenuCross = menu_create("CS:GO Crosshair", "MenuCrosshairHandler");
+    new menu = menu_create("CS:GO Crosshair", "MenuCrosshairHandler");
 
     new num[4], buffer[64];
 
-    menu_additem(g_iMenuCross, "\wUkljuci / Iskljuci crosshair", "0");
+    menu_additem(menu, "\wUkljuci / Iskljuci crosshair", "0");
 
-    menu_additem(g_iMenuCross, "\wVelicina \y(32 / 64)", "1");
+    menu_additem(menu, "\wVelicina \y(32 / 64)", "1");
 
-    formatex(buffer, charsmax(buffer), "\wBoja \y(%s)", g_szColors[0]);
+    formatex(buffer, charsmax(buffer), "\wBoja \y(%s)", g_szColors[g_color[id]]);
     num_to_str(2, num, charsmax(num));
-    menu_additem(g_iMenuCross, buffer, num);
+    menu_additem(menu, buffer, num);
 
-    menu_setprop(g_iMenuCross, MPROP_EXIT, MEXIT_ALL);
+    menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
+
+    menu_display(id, menu, 0);
 }
 
 public client_putinserver(id)
@@ -143,7 +142,7 @@ public TaskUpdateCrosshairs()
 {
     for (new i = 1; i <= get_maxplayers(); i++)
     {
-        if (!is_user_alive(i) || !g_on[i] || !g_pEnabled)
+        if (!is_user_alive(i) || !g_on[i] || !get_pcvar_num(g_pEnabled))
         {
             if (g_sprEnt[i])
             {
@@ -164,19 +163,21 @@ public TaskUpdateCrosshairs()
             g_sprEnt[i] = ent;
 
             set_pev(ent, pev_classname, "csgo_crosshair_spr");
+            set_pev(ent, pev_solid, SOLID_NOT);
+            set_pev(ent, pev_movetype, MOVETYPE_FOLLOW);
+            set_pev(ent, pev_aiment, i);
+            set_pev(ent, pev_enemy, i);
 
             new model[64];
             formatex(model, charsmax(model), "sprites/csgo_crosshair_%s-%s.spr", g_szSizes[g_size[i]], g_szColors[g_color[i]]);
             engfunc(EngFunc_SetModel, ent, model);
 
-            set_pev(ent, pev_movetype, MOVETYPE_NONE);
-            set_pev(ent, pev_solid, SOLID_NOT);
             set_pev(ent, pev_rendermode, kRenderTransAdd);
             set_pev(ent, pev_renderamt, 255.0);
-            set_pev(ent, pev_scale, 0.045);
+            set_pev(ent, pev_scale, 0.035); // Manji, precizniji krosher
         }
 
-        // Pozicija: 120 jedinica ispred pogleda
+        // Pozicija tacno ispred pogleda (MOVETYPE_FOLLOW automatski prati aiment/igraca, ali doradimo origin offset)
         new Float:origin[3], Float:viewOfs[3], Float:angles[3], Float:fwd[3], Float:pos[3];
 
         pev(i, pev_origin, origin);
@@ -185,9 +186,9 @@ public TaskUpdateCrosshairs()
 
         angle_vector(angles, ANGLEVECTOR_FORWARD, fwd);
 
-        pos[0] = origin[0] + viewOfs[0] + fwd[0] * 120.0;
-        pos[1] = origin[1] + viewOfs[1] + fwd[1] * 120.0;
-        pos[2] = origin[2] + viewOfs[2] + fwd[2] * 120.0;
+        pos[0] = origin[0] + viewOfs[0] + fwd[0] * 50.0;
+        pos[1] = origin[1] + viewOfs[1] + fwd[1] * 50.0;
+        pos[2] = origin[2] + viewOfs[2] + fwd[2] * 50.0;
 
         set_pev(ent, pev_origin, pos);
     }
@@ -207,23 +208,22 @@ public CmdCrosshairMenu(id)
     if (!is_user_connected(id))
         return PLUGIN_HANDLED;
 
-    menu_display(id, g_iMenuCross);
+    ShowCrosshairMenu(id);
 
     return PLUGIN_HANDLED;
 }
 
 public MenuCrosshairHandler(id, menu, item)
 {
+    menu_destroy(menu);
+
     if (item == MENU_EXIT)
     {
-        menu_destroy(menu);
         return PLUGIN_HANDLED;
     }
 
     new data[4], name[64], access, callback;
     menu_item_getinfo(id, item, access, data, charsmax(data), name, charsmax(name), callback);
-
-    menu_destroy(menu);
 
     new choice = str_to_num(data);
 
@@ -259,7 +259,6 @@ public MenuCrosshairHandler(id, menu, item)
     }
 
     SaveCross(id);
-    BuildMenu();
 
     return PLUGIN_HANDLED;
 }

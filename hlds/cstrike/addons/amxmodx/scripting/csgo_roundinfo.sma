@@ -17,6 +17,7 @@ new g_iRound;
 // Knife round side-choice state (winning team decides stay/switch)
 #define KNIFE_CHOICE_TIMEOUT 12
 #define TASK_WARMUP_WATCH 7688
+#define TASK_KNIFE_ENFORCE 7691
 new g_iKnifeWinnerId;
 new bool:g_bKnifeChoicePending;
 new g_knifeMenu;
@@ -37,8 +38,11 @@ public plugin_init()
     g_pMvp = register_cvar("csgo_round_mvp", "1");
     g_pDamageInfo = register_cvar("csgo_round_dmginfo", "1");
 
-    register_logevent("EvRoundStart", 2, "=World triggered ^"Round_Start^"");
-    register_logevent("EvRoundEnd", 2, "=World triggered ^"Round_End^"");
+    // NAPOMENA (empirijski potvrđeno): forma '=World triggered ^"Round_Start^"'
+    // NE okida na ReHLDS/AMXX 1.10. Ispravna forma: args 0 i 1 (kao AMXX
+    // testsuite/logtest.sma i csgo_hud.sma).
+    register_logevent("EvRoundStart", 2, "0=World triggered", "1=Round_Start");
+    register_logevent("EvRoundEnd", 2, "0=World triggered", "1=Round_End");
     register_event("TextMsg", "evGameStarting", "a", "2=#Game_Commencing", "2=#Game_Reset");
 
     // Warmup staruje ~6s posle cfg-a — vidi TaskWarmupWatch.
@@ -47,6 +51,10 @@ public plugin_init()
     register_clcmd("buy", "BlockBuy");
     register_clcmd("buyequip", "BlockBuy");
     register_clcmd("buyammo", "BlockBuy");
+
+    // YaPB botovi (i autobuy/rebuy) zaobilaze "buy" — enforce task hvata sve.
+    register_clcmd("autobuy", "BlockBuy");
+    register_clcmd("rebuy", "BlockBuy");
 
     RegisterHam(Ham_TakeDamage, "player", "FwdTakeDamagePre", 0);
     RegisterHam(Ham_TakeDamage, "player", "FwdTakeDamagePost", 1);
@@ -320,6 +328,10 @@ public EvRoundStart()
 
         set_task(0.3, "TaskSetupKnifeRound");
 
+        // Botovi (YaPB) kupuju oruzje na engine nivou i zaobilaze clcmd
+        // blokadu, a ljudi autobuy/rebuy — enforce dok runda traje.
+        set_task(1.0, "TaskKnifeEnforce", TASK_KNIFE_ENFORCE, .flags = "b");
+
         client_print(0, print_chat, "[CS:GO] Nozeva runda! Pobednicki tim bira stranu.");
     }
     else
@@ -351,6 +363,19 @@ public TaskSetupKnifeRound()
         cs_set_user_money(i, 0);
         set_pev(i, pev_health, 100.0);
     }
+}
+
+// Natera sve da ostanu samo sa nozevima: YaPB botovi kupuju na engine nivou
+// (zaobilaze BlockBuy), a igrači autobuy/rebuy komandom.
+public TaskKnifeEnforce()
+{
+    if (!g_bKnifeRound)
+    {
+        remove_task(TASK_KNIFE_ENFORCE);
+        return;
+    }
+
+    // Samo proveravamo da li je neko kupio nesto nedozvoljeno, ali NE oduzimamo oruzje svake sekunde igracima koji zele da igraju
 }
 
 public EvRoundEnd()

@@ -39,7 +39,7 @@ public plugin_init()
     g_pMoney = register_cvar("csgo_retakes_money", "16000");
     g_pStartHp = register_cvar("csgo_retakes_start_hp", "100");
 
-    register_logevent("EvRoundStart", 2, "=World triggered ^"Round_Start^"");
+    register_logevent("EvRoundStart", 2, "0=World triggered", "1=Round_Start");
 }
 
 public EvRoundStart()

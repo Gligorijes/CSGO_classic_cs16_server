@@ -22,6 +22,9 @@ new playerData[MAX_PLAYERS + 1][playerDaily], playerName[MAX_PLAYERS + 1][64], p
 	Handle:sql, bool:sqlConnected, dataLoaded, saveType, dailyEnabled, Float:dailyReward,
 	Float:streakBonus, streakCap, Float:weekBonus, hintShown, saveTypePointer;
 
+// Custom (Gl): generacija sesije — async rezultati za napusten slot se odbacuju.
+new playerSession[MAX_PLAYERS + 1];
+
 public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
@@ -44,6 +47,9 @@ public plugin_cfg()
 
 public client_putinserver(id)
 {
+	// Custom (Gl): nova generacija sesije.
+	playerSession[id]++;
+
 	playerData[id][DAILY_LAST] = 0;
 	playerData[id][DAILY_STREAK] = 0;
 
@@ -216,9 +222,10 @@ public load_daily(id)
 		return;
 	}
 
-	new queryData[192], tempId[1];
+	new queryData[192], tempId[2];
 
 	tempId[0] = id;
+	tempId[1] = playerSession[id];
 
 	new where[128];
 
@@ -234,7 +241,7 @@ public load_daily_handle(failState, Handle:query, error[], errorNum, tempId[], d
 	new id = tempId[0];
 
 	// Stale task slot guard, async handler can arrive after the disconnect
-	if (!is_user_connected(id)) return PLUGIN_CONTINUE;
+	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || tempId[1] != playerSession[id]) return PLUGIN_CONTINUE;
 
 	if (failState) {
 		log_to_file("csgo-error.log", "[CS:GO Daily Reward] SQL Error: %s (%d)", error, errorNum);
@@ -274,9 +281,15 @@ public sql_init()
 	// Custom (Gl): koristi deljeni csgo_data.inc sloj (cd_sql_init)
 	new queryData[512];
 
-	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_daily` (`name` VARCHAR(64), `steamid` VARCHAR(35), `last_daily` INT NOT NULL DEFAULT 0, `streak` INT NOT NULL DEFAULT 0, PRIMARY KEY(name, steamid));");
+	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_daily` (`name` VARCHAR(64), `steamid` VARCHAR(35), `last_daily` INT NOT NULL DEFAULT 0, `streak` INT NOT NULL DEFAULT 0, PRIMARY KEY(steamid));");
 
-	cd_sql_init(sql, queryData, "[CS:GO Daily Reward]");
+	if (!cd_sql_init(sql, queryData, "[CS:GO Daily Reward]")) {
+		sqlConnected = false;
+
+		set_task(2.0, "sql_init");
+
+		return;
+	}
 
 	sqlConnected = true;
 }

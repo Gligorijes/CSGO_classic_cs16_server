@@ -37,6 +37,9 @@ new playerData[MAX_PLAYERS + 1][playerInfo], playerDamage[MAX_PLAYERS + 1][MAX_P
 
 new Handle:sql, bool:sqlConnected, saveType, levelsLoaded, levelsDirty;
 
+// Custom (Gl): generacija sesije — async rezultati za napusten slot se odbacuju.
+new playerSession[MAX_PLAYERS + 1];
+
 new saveTypePointer;
 new levelsEnabled, xpKill, xpHeadshot, xpBombPlant, xpBombDefuse, xpRoundWin, xpMvp, xpAssist, assistDamage, xpLevelUpBonus;
 
@@ -104,7 +107,7 @@ public csgo_reset_data()
 	// pattern used by csgo_ranks) so the table exists again right away.
 	formatex(queryData, charsmax(queryData), "DROP TABLE IF EXISTS `csgo_levels`; CREATE TABLE IF NOT EXISTS `csgo_levels` ");
 	add(queryData, charsmax(queryData), "(`name` VARCHAR(64), `steamid` VARCHAR(35), `xp` INT NOT NULL DEFAULT 0, `level` INT NOT NULL DEFAULT 1, ");
-	add(queryData, charsmax(queryData), "`cases` INT NOT NULL DEFAULT 0, PRIMARY KEY(name, steamid));");
+	add(queryData, charsmax(queryData), "`cases` INT NOT NULL DEFAULT 0, PRIMARY KEY(steamid));");
 
 	SQL_ThreadQuery(sql, "ignore_handle", queryData);
 }
@@ -115,15 +118,24 @@ public sql_init()
 	new queryData[256];
 
 	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_levels` (`name` VARCHAR(64), `steamid` VARCHAR(35), `xp` INT NOT NULL DEFAULT 0, `level` INT NOT NULL DEFAULT 1, ");
-	add(queryData, charsmax(queryData), "`cases` INT NOT NULL DEFAULT 0, PRIMARY KEY(name, steamid));");
+	add(queryData, charsmax(queryData), "`cases` INT NOT NULL DEFAULT 0, PRIMARY KEY(steamid));");
 
-	cd_sql_init(sql, queryData, "[CS:GO Levels]");
+	if (!cd_sql_init(sql, queryData, "[CS:GO Levels]")) {
+		sqlConnected = false;
+
+		set_task(2.0, "sql_init");
+
+		return;
+	}
 
 	sqlConnected = true;
 }
 
 public client_putinserver(id)
 {
+	// Custom (Gl): nova generacija sesije.
+	playerSession[id]++;
+
 	clear_temp_state(id);
 
 	playerData[id][PLAYER_XP] = 0;
@@ -181,9 +193,10 @@ public load_data(id)
 		return;
 	}
 
-	new queryData[192], tempId[1];
+	new queryData[192], tempId[2];
 
 	tempId[0] = id;
+	tempId[1] = playerSession[id];
 
 	new where[128];
 
@@ -200,7 +213,7 @@ public load_data_handle(failState, Handle:query, error[], errorNum, tempId[], da
 
 	// Custom (Gl): async query can arrive after a disconnect — the slot may
 	// already hold another player, so bail out early.
-	if (!is_user_connected(id)) return;
+	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || tempId[1] != playerSession[id]) return;
 
 	if (failState) {
 		log_to_file("csgo-error.log", "[CS:GO Levels] SQL Error: %s (%d)", error, errorNum);

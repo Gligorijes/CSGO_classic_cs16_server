@@ -349,6 +349,33 @@ native csgo_get_skin_count(id, skinId);
 native csgo_equip_skin(id, skinId);
 
 /**
+ * Atomically commits a player-to-player trade.
+ *
+ * All inventory and money changes are applied in a single SQL transaction on
+ * the shared synchronous connection, guarded by a UNIQUE idempotency key in
+ * csgo_trade_ledger. On any failure the transaction is rolled back and the
+ * in-memory inventories/money are left untouched.
+ *
+ * @param initiator     Initiator player index
+ * @param target        Target player index
+ * @param initSteam     Initiator SteamID (must match loaded data)
+ * @param targetSteam   Target SteamID (must match loaded data)
+ * @param initName      Initiator name (for newly inserted skin rows)
+ * @param targetName    Target name
+ * @param initSkins     Comma separated core skin IDs offered by initiator
+ * @param targetSkins   Comma separated core skin IDs offered by target
+ * @param initEuro      Euro offered by initiator
+ * @param targetEuro    Euro offered by target
+ * @param tradeKey      Unique idempotency key (e.g. "steamA|steamB|time|rand")
+ * @param error         Output buffer for the failure reason
+ * @param errorLen      Size of the error buffer
+ *
+ * @return              1 on success, 0 on failure
+ */
+native csgo_trade_commit(initiator, target, const initSteam[], const targetSteam[], const initName[], const targetName[],
+	const initSkins[], const targetSkins[], Float:initEuro, Float:targetEuro, const tradeKey[], error[], errorLen);
+
+/**
  * Returns the player's scrap count (for crafting).
  *
  * @param id        Player index

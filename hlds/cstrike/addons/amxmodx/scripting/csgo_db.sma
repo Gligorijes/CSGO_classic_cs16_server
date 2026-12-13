@@ -62,6 +62,15 @@ public _csgo_db_connection(plugin, params)
 {
 	ensure_tuple();
 
+	// Custom (Gl): ako je MySQL u medjuvremenu restartovan, stari handle je
+	// mrtav ali i dalje != Empty_Handle — bez ovog ping-a svi sync upiti bi
+	// zauvek padali. Ping je jeftin i zove se samo pri init-u/trade commit-u.
+	if (g_Connection != Empty_Handle && !db_ping()) {
+		SQL_FreeHandle(g_Connection);
+
+		g_Connection = Empty_Handle;
+	}
+
 	if (g_Connection == Empty_Handle) {
 		new error[256], errorNum;
 
@@ -80,6 +89,19 @@ public _csgo_db_connection(plugin, params)
 	}
 
 	return _:g_Connection;
+}
+
+stock bool:db_ping()
+{
+	new Handle:query = SQL_PrepareQuery(g_Connection, "SELECT 1;");
+
+	if (query == Empty_Handle) return false;
+
+	new bool:ok = bool:SQL_Execute(query);
+
+	SQL_FreeHandle(query);
+
+	return ok;
 }
 
 public plugin_end()

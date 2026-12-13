@@ -101,8 +101,10 @@ public transfer_handle(id)
 {
 	if (!is_user_connected(id) || !csgo_check_account(id)) return PLUGIN_HANDLED;
 
-	// Custom (Gl): ne dozvoli stale/self target (meni vec bloика self, ovo je zastita)
-	if (!is_user_connected(transferPlayer[id]) || transferPlayer[id] == id) {
+	// Custom (Gl): ne dozvoli stale/self target (meni vec blokira self, ovo je zastita)
+	new target = transferPlayer[id];
+
+	if (!is_user_connected(target) || target == id || is_user_bot(target) || is_user_hltv(target)) {
 		transferPlayer[id] = 0;
 
 		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_TRANSFER_NO_PLAYER");
@@ -129,13 +131,30 @@ public transfer_handle(id)
 		return PLUGIN_HANDLED;
 	}
 
-	new playerName[32], playerIdName[32];
+	new playerName[32], playerIdName[32], initSteam[35], targetSteam[35], error[192];
 
 	get_user_name(id, playerName, charsmax(playerName));
-	get_user_name(transferPlayer[id], playerIdName, charsmax(playerIdName));
+	get_user_name(target, playerIdName, charsmax(playerIdName));
+	get_user_authid(id, initSteam, charsmax(initSteam));
+	get_user_authid(target, targetSteam, charsmax(targetSteam));
 
-	csgo_add_money(transferPlayer[id], cashAmount);
-	csgo_add_money(id, -cashAmount);
+	// Custom (Gl): transfer ide kroz core-owned atomski commit (transakcija +
+	// ledger idempotency), isto kao trade. Nema vise dve odvojene izmene
+	// novca koje ostavljaju pola transfera ako drugi upis padne.
+	new tradeKey[96];
+
+	formatex(tradeKey, charsmax(tradeKey), "transfer|%s|%s|%d|%d", initSteam, targetSteam, get_systime(), random_num(100000, 999999));
+
+	// Semantika csgo_trade_commit-a: initiator placa initEuro targetu.
+	if (!csgo_trade_commit(id, target, initSteam, targetSteam, playerName, playerIdName, "", "", cashAmount, 0.0, tradeKey, error, charsmax(error))) {
+		client_print_color(id, id, "%s Transfer failed: %s", CHAT_PREFIX, error[0] ? error : "database error");
+		log_to_file("csgo-transfer.log", "Transfer %s (%s) -> %s (%s) of %.2f EUR FAILED: %s. Key: %s",
+			playerName, initSteam, playerIdName, targetSteam, cashAmount, error, tradeKey);
+
+		return PLUGIN_HANDLED;
+	}
+
+	transferPlayer[id] = 0;
 
 	for (new i = 1; i <= MAX_PLAYERS; i++) {
 		if (!is_user_connected(i) || is_user_hltv(i) || is_user_bot(i)) continue;
@@ -143,7 +162,8 @@ public transfer_handle(id)
 		client_print_color(i, id, "%s %L", CHAT_PREFIX, i, "CSGO_TRANSFER_COMPLETED", playerName, cashAmount, playerIdName);
 	}
 
-	log_to_file("csgo-transfer.log", "Player %s transfered %.2f Euro to the %s account.", playerName, cashAmount, playerIdName);
+	log_to_file("csgo-transfer.log", "Player %s (%s) transfered %.2f Euro to the %s (%s) account. Key: %s",
+		playerName, initSteam, cashAmount, playerIdName, targetSteam, tradeKey);
 
 	return PLUGIN_HANDLED;
 }

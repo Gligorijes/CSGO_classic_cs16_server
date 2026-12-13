@@ -80,6 +80,17 @@ stock bool:cd_sql_init(&Handle:sql, const tableCreate[], const errorTag[])
 
     new Handle:query = SQL_PrepareQuery(connectHandle, tableCreate);
 
+    // Custom (Gl) fix: SQL_PrepareQuery vraca Empty_Handle kada upit ne moze
+    // da se pripremi; ranije se takav handle prosledjivao u SQL_Execute i
+    // funkcija je uvek vracala true, pa su moduli radili nad nepostojecom
+    // tabelom. Sada svaka greska vraca false i pozivalac mora da odlozi init.
+    if (query == Empty_Handle)
+    {
+        log_to_file("csgo-error.log", "%s Init SQL Error: could not prepare table query", errorTag);
+
+        return false;
+    }
+
     if (!SQL_Execute(query))
     {
         new error[256];
@@ -87,6 +98,10 @@ stock bool:cd_sql_init(&Handle:sql, const tableCreate[], const errorTag[])
         SQL_QueryError(query, error, charsmax(error));
 
         log_to_file("csgo-error.log", "%s Init SQL Error: %s", errorTag, error);
+
+        SQL_FreeHandle(query);
+
+        return false;
     }
 
     SQL_FreeHandle(query);

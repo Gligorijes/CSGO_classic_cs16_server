@@ -17,6 +17,9 @@ new const excludedWeapons = (1<<CSW_SHIELDGUN) | (1<<CSW_SMOKEGRENADE) | (1<<CSW
 new playerData[MAX_PLAYERS + 1][CSW_P90 + 1], playerName[MAX_PLAYERS + 1][64], playerSteamId[MAX_PLAYERS + 1][35],
 	Handle:sql, bool:sqlConnected, dataLoaded, saveType, statTrakEnabled, playerKills[MAX_PLAYERS + 1];
 
+// Custom (Gl): generacija sesije — async rezultati za napusten slot se odbacuju.
+new playerSession[MAX_PLAYERS + 1];
+
 public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
@@ -39,6 +42,9 @@ public plugin_cfg()
 
 public client_putinserver(id)
 {
+	// Custom (Gl): nova generacija sesije.
+	playerSession[id]++;
+
 	for (new weapon = 1; weapon <= CSW_P90; weapon++) playerData[id][weapon] = 0;
 
 	rem_bit(id, dataLoaded);
@@ -107,9 +113,10 @@ public load_data(id)
 		return;
 	}
 
-	new queryData[128], tempId[1];
+	new queryData[128], tempId[2];
 
 	tempId[0] = id;
+	tempId[1] = playerSession[id];
 
 	switch (saveType) {
 		case SAVE_NAME: formatex(queryData, charsmax(queryData), "SELECT * FROM `csgo_stattrak` WHERE name = ^"%s^" LIMIT 1;", playerName[id]);
@@ -124,7 +131,7 @@ public load_data_handle(failState, Handle:query, error[], errorNum, tempId[], da
 	new id = tempId[0];
 
 	// Custom (Gl): async može stićи posle disconnecta — slot može biti novi igrač
-	if (!is_user_connected(id)) return;
+	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || tempId[1] != playerSession[id]) return;
 
 	if (failState) {
 		log_to_file("csgo-error.log", "[CS:GO StratTrak] SQL Error: %s (%d)", error, errorNum);
@@ -222,7 +229,7 @@ public sql_init()
 		add(queryData, charsmax(queryData), queryTemp);
 	}
 
-	add(queryData, charsmax(queryData), "PRIMARY KEY(name, steamid));");
+	add(queryData, charsmax(queryData), "PRIMARY KEY(steamid));");
 
 	new Handle:query = SQL_PrepareQuery(connectHandle, queryData);
 
