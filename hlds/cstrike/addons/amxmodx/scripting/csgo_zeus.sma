@@ -19,9 +19,9 @@
 
 enum { ViewModel, PlayerModel, WorldModel }
 new const models[][] = {
-	"models/csgo_v2_models/zeus/v_zeus.mdl",
-	"models/csgo_v2_models/zeus/p_zeus.mdl",
-	"models/csgo_v2_models/zeus/w_zeus.mdl"
+	"models/csgo_hd/zeus/v_zeus.mdl",
+	"models/csgo_hd/zeus/p_zeus.mdl",
+	"models/csgo_hd/zeus/w_zeus.mdl"
 }
 
 enum { Deploy, Hit, Shoot }

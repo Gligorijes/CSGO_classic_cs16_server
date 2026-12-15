@@ -21,10 +21,10 @@
 
 enum { ViewModel, PlayerModel, WorldModel, WorldModelBroken }
 new const models[][] = {
-	"models/csgo_v2_models/molotov/v_molotov.mdl",
-	"models/csgo_v2_models/molotov/p_molotov.mdl",
-	"models/csgo_v2_models/molotov/w_molotov.mdl",
-	"models/csgo_v2_models/molotov/w_broken_molotov.mdl"
+	"models/csgo_hd/molotov/v_molotov.mdl",
+	"models/csgo_hd/molotov/p_molotov.mdl",
+	"models/csgo_hd/molotov/w_molotov.mdl",
+	"models/csgo_hd/molotov/w_broken_molotov.mdl"
 };
 
 enum { Fire, Explode, Extinguish }
