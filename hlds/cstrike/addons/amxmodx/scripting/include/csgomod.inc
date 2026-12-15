@@ -349,6 +349,19 @@ native csgo_get_skin_count(id, skinId);
 native csgo_equip_skin(id, skinId);
 
 /**
+ * Applies a session-only default knife skin (team default). The skin is NOT
+ * added to the player's inventory, is NOT written to the database and cannot
+ * be sold, traded or crafted. It is overwritten as soon as the player equips
+ * an owned knife (csgo_equip_skin) or changes team.
+ *
+ * @param id        Player index
+ * @param skinId    Skin index (must be a KNIFE skin)
+ *
+ * @return          1 if applied (or already active), 0 if data is not loaded yet
+ */
+native csgo_apply_default_knife(id, skinId);
+
+/**
  * Atomically commits a player-to-player trade.
  *
  * All inventory and money changes are applied in a single SQL transaction on

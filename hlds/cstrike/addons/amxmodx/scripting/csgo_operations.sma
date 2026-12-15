@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <cstrike>
 #include <hamsandwich>
@@ -48,6 +54,10 @@ public plugin_natives()
 
 public plugin_cfg()
 {
+	// Custom (Gl): plugin_cfg se poziva na svakoj mapi. Ocisti pre punjenja
+	// da se operacije ne dupliraju iz mape u mapu.
+	ArrayClear(operationList);
+
 	new filePath[64];
 
 	get_localinfo("amxx_configsdir", filePath, charsmax(filePath));
@@ -83,7 +93,13 @@ public plugin_cfg()
 }
 
 public plugin_end()
-	nvault_close(operations);
+{
+	if (operations != INVALID_HANDLE)
+		nvault_close(operations);
+
+	if (operationList)
+		ArrayDestroy(operationList);
+}
 
 public csgo_reset_data()
 {

@@ -1,8 +1,9 @@
-# Send-Rcon.ps1 — salje RCON komandu lokalnom HLDS/ReHLDS serveru (HL protokol)
-# Koristenje:
-#   .\send-rcon.ps1 -Command "yb add"
-#   .\send-rcon.ps1 -Command "amx_bench" -Password "localtest" -Port 27015
+# Send-Rcon.ps1 - sends an RCON command to a local HLDS/ReHLDS server (HL protocol).
+# Usage:
+#   .\send-rcon.ps1 -Command "status" -Password "rcon_pass"
+#   .\send-rcon.ps1 -Command "amx_bench" -Password "pass" -Port 27015
 # HL rcon handshake: challenge rcon -> rcon <challenge> <password> <command>  (UDP)
+# NOTE: keep this file ASCII-only so Windows PowerShell 5.1 parses it correctly.
 param(
     [Parameter(Mandatory = $true)][string]$Command,
     [string]$Password = "localtest",
@@ -35,7 +36,7 @@ function Read-Replies {
             }
         }
     } catch {
-        if ($replies.Count -eq 0) { $replies = @("(nema odgovora)") }
+        if ($replies.Count -eq 0) { $replies = @("(no response)") }
     }
 
     return $replies
@@ -57,7 +58,7 @@ foreach ($r in $replies) {
 
 if (-not $challenge) {
     $udp.Close()
-    Write-Output "(nema challenge-a — server ne odgovara ili je pogresan port)"
+    Write-Output "(no challenge - server not responding or wrong port)"
     exit 1
 }
 

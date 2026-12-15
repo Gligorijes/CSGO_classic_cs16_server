@@ -1,5 +1,13 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_craft — Persistence Module
 // Player connect, scraps load/save and scrap natives.
+
+forward load_scraps(id);
 
 public client_putinserver(id)
 {
@@ -19,7 +27,7 @@ public client_putinserver(id)
     load_scraps(id);
 }
 
-load_scraps(id)
+public load_scraps(id)
 {
     if (!sqlConnected)
     {

@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <fakemeta>
 #include <cstrike>
@@ -48,6 +54,14 @@ public plugin_init()
 
 public plugin_cfg()
 {
+    // Custom (Gl): per-map reset.
+    g_teamT = 0;
+    g_teamCT = 0;
+    g_warmupActive = false;
+    g_warmupTask = 0.0;
+
+    remove_task(TASK_HUD_ID);
+
     // Warmup tek posle server.cfg (cvarovi kasno stizu)
     set_task(6.0, "TaskStartWarmup");
 }
@@ -81,14 +95,14 @@ StartWarmup()
     set_cvar_num("mp_buytime", 0);
     set_cvar_num("mp_roundtime", 3);
 
-    set_task(1.0, "TaskWarmupHud", .flags = "b");
+    set_task(1.0, "TaskWarmupHud", TASK_HUD_ID, .flags = "b");
 
     client_print_color(0, print_chat, "^4[CS:GO]^1 WARMUP — beskonacna ruka, buy zabranjen. Glasanje za mapu uskoro.");
 
     g_warmupTask = WARMUP_TIME;
 }
 
-public TaskWarmupHud()
+public TaskWarmupHud(taskid)
 {
     if (!g_warmupActive)
     {
@@ -202,6 +216,9 @@ public map_end()
 {
     // Nema nagrada posle kraja mape
     set_cvar_num("csgo_match_warmup_active", 0);
+
+    g_warmupActive = false;
+    remove_task(TASK_HUD_ID);
 
     if (!get_pcvar_num(g_pTopScreen))
         return PLUGIN_CONTINUE;

@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <csgo_data>
 #include <amxmisc>
@@ -73,7 +79,7 @@ public plugin_init()
 	register_event("Damage", "player_damage", "be", "2!0", "3=0", "4!0");
 	register_event("SendAudio", "t_win_round", "a", "2&%!MRAD_terwin");
 	register_event("SendAudio", "ct_win_round", "a", "2=%!MRAD_ctwin");
-	register_logevent("round_start", 2, "1=Round_Start");
+	register_logevent("round_start", 2, "0=World triggered", "1=Round_Start");
 
 	RegisterHam(Ham_Spawn, "player", "player_spawn", 1);
 }
@@ -101,13 +107,11 @@ public csgo_reset_data()
 
 	sqlConnected = false;
 
-	new queryData[256];
+	// Custom (Gl): reset = obrisi redove, ne dropuj tabelu. `csgo` DB
+	// korisnik nema DROP privilegiju.
+	new queryData[128];
 
-	// Custom (Gl): DROP + CREATE (single threaded query, same multi-statement
-	// pattern used by csgo_ranks) so the table exists again right away.
-	formatex(queryData, charsmax(queryData), "DROP TABLE IF EXISTS `csgo_levels`; CREATE TABLE IF NOT EXISTS `csgo_levels` ");
-	add(queryData, charsmax(queryData), "(`name` VARCHAR(64), `steamid` VARCHAR(35), `xp` INT NOT NULL DEFAULT 0, `level` INT NOT NULL DEFAULT 1, ");
-	add(queryData, charsmax(queryData), "`cases` INT NOT NULL DEFAULT 0, PRIMARY KEY(steamid));");
+	formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_levels`;");
 
 	SQL_ThreadQuery(sql, "ignore_handle", queryData);
 }

@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <fakemeta>
 #include <cstrike>
@@ -76,13 +82,32 @@ public TaskCheckAfk()
             continue;
         }
 
+        // Custom (Gl): igrac koji je u bilo kom meniju (server menu, skine,
+        // cases, admin) ne sme da bude AFK-kickovan dok cita meni.
+        new menuId, newMenuId;
+
+        player_menu_info(i, menuId, newMenuId);
+
+        if (menuId || newMenuId) {
+            g_iAfk[i] = 0;
+            continue;
+        }
+
         new Float:origin[3], Float:angles[3];
         pev(i, pev_origin, origin);
         pev(i, pev_v_angle, angles);
 
-        if (get_distance_f(origin, g_fLastOrigin[i]) > 8.0 ||
-            floatabs(angles[0] - g_fLastAngles[i][0]) > 20.0 ||
-            floatabs(angles[1] - g_fLastAngles[i][1]) > 20.0)
+        // Custom (Gl): relaxed thresholds - AWP players holding angle shouldn't get kicked
+        // Movement: 12 units (was 8), Angle: 30 deg (was 20) - accounts for crosshair drift
+        // Also handle angle wrap-around (359->0)
+        new Float:angleDiff0 = floatabs(angles[0] - g_fLastAngles[i][0]);
+        new Float:angleDiff1 = floatabs(angles[1] - g_fLastAngles[i][1]);
+        if (angleDiff0 > 180.0) angleDiff0 = 360.0 - angleDiff0;
+        if (angleDiff1 > 180.0) angleDiff1 = 360.0 - angleDiff1;
+
+        if (get_distance_f(origin, g_fLastOrigin[i]) > 12.0 ||
+            angleDiff0 > 30.0 ||
+            angleDiff1 > 30.0)
         {
             // aktivan
             g_fLastOrigin[i] = origin;
@@ -136,11 +161,14 @@ public TaskCheckPing()
         new iPing, iLoss;
         get_user_ping(i, iPing, iLoss);
 
+        // Custom (Gl): More tolerant ping check - allow spikes
+        // Require 3 consecutive checks (was 2) over 20s intervals (was 15s)
         if (iPing > iPingLimit)
         {
             g_iPingCount[i]++;
 
-            if (g_iPingCount[i] >= iMaxChecks)
+            // Custom (Gl): More checks before kick (3 instead of 2)
+            if (g_iPingCount[i] >= max(iMaxChecks, 3))
             {
                 new szName[32], szUserId[12];
                 get_user_name(i, szName, charsmax(szName));
@@ -159,7 +187,7 @@ public TaskCheckPing()
 
                 new szName[32];
                 get_user_name(i, szName, charsmax(szName));
-                client_print_color(0, print_chat, "^4[CS:GO]^1 %s ping je %d ms. Pre visoko! Max je %d ms.", szName, iPing, iPingLimit);
+                client_print_color(0, print_chat, "^4[CS:GO]^1 %s ping je %d ms. Previsok! Max je %d ms.", szName, iPing, iPingLimit);
             }
         }
         else

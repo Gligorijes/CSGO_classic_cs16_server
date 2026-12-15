@@ -1,5 +1,12 @@
 # CS:GO Mod Code Review — Brutal Honest Assessment
 
+> **Napomena (2026-12-15):** Ovaj review je pisan 12.12.2026. Deo nalaza je u
+> međuvremenu rešen u Phase 6 (atomski trade, shared DB sloj, session guardovi,
+> market refund, SQL retry) i u dopuni od 15.12. (set_skin NONE guard, official
+> skin katalog, team knives session-only native, heapsize fix). Preostali
+> nalazi važe kao tehnički dug; aktuelno stanje je u `README.md` i
+> `docs/PHASE6_STABILIZACIJA.md` §11.
+
 ## Executive Summary
 
 **Verdict: The codebase works but is a maintenance nightmare.** ~6,000+ lines across 4 monolithic plugins with duplicated logic, zero separation of concerns, and several active bugs waiting to corrupt player data.

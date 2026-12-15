@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <hamsandwich>
 #include <fakemeta>
@@ -19,6 +25,8 @@ enum _:playerInfo { NAME[32], SAFE_NAME[64], STEAM_ID[35], CLAN, CHOSEN_ID, WAR_
 
 new playerData[MAX_PLAYERS + 1][playerInfo], Handle:sql, bool:sqlConnected, Array:csgoClans, Array:csgoWars, Handle:connection, bool:end, info, loaded,
 	Float:createFee, Float:joinFee, membersStart, levelMax, chatPrefix, Float:levelCost, Float:nextLevelCost, membersPerLevel, saveType;
+new bool:g_bWarActive; // Custom (Gl): da li je rat aktivan - za FM_AddToFullPack
+new g_iForwardFullPack; // Custom (Gl): registerId za FM_AddToFullPack
 
 // Custom (Gl): generacija sesije — async rezultati za napusten slot se odbacuju.
 new playerSession[MAX_PLAYERS + 1];
@@ -55,7 +63,7 @@ public plugin_init()
 	register_message(get_user_msgid("SayText"), "say_text");
 	register_message(SVC_INTERMISSION, "message_intermission");
 
-	register_forward(FM_AddToFullPack, "add_to_full_pack", 1);
+	// FM_AddToFullPack se registruje dinamicki kada rat pocinje (vidje logic.inl)
 }
 
 public plugin_natives()
@@ -68,6 +76,14 @@ public plugin_natives()
 
 public plugin_cfg()
 {
+	// Custom (Gl): per-map reset. `end` se postavlja na intermission-u i
+	// bez ovoga svi klanski meniji su trajno blokirani posle prve mape.
+	end = false;
+
+	ArrayClear(csgoClans);
+	ArrayClear(csgoWars);
+
+	// Index 0 je dummy (get_clan_id/g et_clan_info krecu od 1).
 	new csgoClan[clanInfo];
 
 	ArrayPushArray(csgoClans, csgoClan);
@@ -78,6 +94,7 @@ public plugin_cfg()
 public plugin_end()
 {
 	ArrayDestroy(csgoClans);
+	ArrayDestroy(csgoWars);
 }
 
 public csgo_reset_data()
@@ -86,9 +103,32 @@ public csgo_reset_data()
 
 	sqlConnected = false;
 
-	new tempData[256];
+	// Custom (Gl): reset = obrisi redove, ne dropuj tabele. `csgo` DB
+	// korisnik nema DROP privilegiju.
+	if (sql == Empty_Handle) return;
 
-	formatex(tempData, charsmax(tempData), "DROP TABLE `csgo_clans`; DROP TABLE `csgo_clans_applications`; DROP TABLE `csgo_clans_members`; DROP TABLE `csgo_clans_wars`;");
+	ArrayClear(csgoWars);
+	ArrayClear(csgoClans);
+
+	new csgoClan[clanInfo];
+
+	ArrayPushArray(csgoClans, csgoClan);
+
+	new tempData[128];
+
+	formatex(tempData, charsmax(tempData), "DELETE FROM `csgo_clans`;");
+
+	SQL_ThreadQuery(sql, "ignore_handle", tempData);
+
+	formatex(tempData, charsmax(tempData), "DELETE FROM `csgo_clans_applications`;");
+
+	SQL_ThreadQuery(sql, "ignore_handle", tempData);
+
+	formatex(tempData, charsmax(tempData), "DELETE FROM `csgo_clans_members`;");
+
+	SQL_ThreadQuery(sql, "ignore_handle", tempData);
+
+	formatex(tempData, charsmax(tempData), "DELETE FROM `csgo_clans_wars`;");
 
 	SQL_ThreadQuery(sql, "ignore_handle", tempData);
 }

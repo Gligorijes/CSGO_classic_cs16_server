@@ -1,7 +1,16 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <amxmisc>
 #include <nvault>
 #include <csgomod>
+
+// Native from csgo_dm
+native csgo_dm_open_loadout(id);
 
 #define PLUGIN "CS:GO Mode Manager"
 #undef VERSION
@@ -22,6 +31,8 @@ new const g_szModeNames[][] =
 new g_iMenuMode;
 new g_iMenuMain;
 new g_vault;
+new bool:g_modeApplied = false;
+new g_iOrigTimeLimit;
 
 public plugin_init()
 {
@@ -64,6 +75,15 @@ public plugin_init()
     menu_setprop(g_iMenuMain, MPROP_EXIT, MEXIT_ALL);
 }
 
+public plugin_end()
+{
+    if (g_vault != INVALID_HANDLE)
+        nvault_close(g_vault);
+
+    if (g_iMenuMode) menu_destroy(g_iMenuMode);
+    if (g_iMenuMain) menu_destroy(g_iMenuMain);
+}
+
 public CmdOpenMainMenu(id)
 {
     if (!is_user_connected(id))
@@ -97,7 +117,7 @@ public MenuMainHandler(id, menu, item)
         }
         case 3:
         {
-            client_cmd(id, "say /dm");
+            csgo_dm_open_loadout(id);
         }
         case 4:
         {
@@ -155,18 +175,29 @@ ShowServerInfo(id)
 
 public plugin_cfg()
 {
-    // Ucitavamo rezim iz baze da prezivi restart servera
-    new iMode = nvault_get(g_vault, "mode");
+    // Original mp_timelimit from server.cfg, da se vrati posle DM-a.
+    if (!g_iOrigTimeLimit)
+        g_iOrigTimeLimit = get_cvar_num("mp_timelimit");
 
-    if (iMode >= MODE_CLASSIC && iMode <= MODE_RETAKES)
+    // Apply mode only on first map of server session to avoid interfering
+    // with knife round/warmup on subsequent map changes.
+    if (!g_modeApplied)
     {
-        set_task(5.0, "TaskInitMode", iMode);
-    }
-    else
-    {
-        new szMode[4];
-        num_to_str(get_cvar_num("csgo_mode"), szMode, charsmax(szMode));
-        nvault_set(g_vault, "mode", szMode);
+        g_modeApplied = true;
+
+        // Ucitavamo rezim iz baze da prezivi restart servera
+        new iMode = nvault_get(g_vault, "mode");
+
+        if (iMode >= MODE_CLASSIC && iMode <= MODE_RETAKES)
+        {
+            set_task(5.0, "TaskInitMode", iMode);
+        }
+        else
+        {
+            new szMode[4];
+            num_to_str(get_cvar_num("csgo_mode"), szMode, charsmax(szMode));
+            nvault_set(g_vault, "mode", szMode);
+        }
     }
 }
 
@@ -228,8 +259,15 @@ public CmdSetModeConsole(id, level, cid)
         return PLUGIN_HANDLED;
     }
 
+    new bool:retakesUnavailable = (iMode == MODE_RETAKES);
+
     ApplyMode(iMode);
-    console_print(id, "* Rezim igre promenjen na: %s", g_szModeNames[iMode]);
+
+    if (retakesUnavailable) {
+        console_print(id, "* Retakes trenutno nije dostupan - prebaceno na: %s", g_szModeNames[MODE_CLASSIC]);
+    } else {
+        console_print(id, "* Rezim igre promenjen na: %s", g_szModeNames[iMode]);
+    }
 
     return PLUGIN_HANDLED;
 }
@@ -280,7 +318,8 @@ ApplyMode(iMode)
             set_cvar_float("mp_roundtime", 1.92);
             set_cvar_num("mp_c4timer", 35);
             set_cvar_num("mp_startmoney", 800);
-            set_cvar_num("mp_timelimit", 20);   // Custom (Gl): povratak na default
+            // Vrati originalni mp_timelimit (DM ga je postavio na 10).
+            set_cvar_num("mp_timelimit", g_iOrigTimeLimit);
 
             // Ostali rezimi - runde se zavrsavaju normalno
             set_cvar_num("mp_round_infinite", 0);

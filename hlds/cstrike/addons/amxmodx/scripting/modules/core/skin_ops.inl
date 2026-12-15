@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_core — Skin Ops Module
 // Local inventory add/remove/equip helpers.
 
@@ -35,15 +41,28 @@ stock remove_skin(id, skinId, weapon[], skin[])
 	SQL_ThreadQuery(sql, "ignore_handle", queryData);
 }
 
-stock remove_active_skin(id, weapon[])
+stock remove_active_skin(id, weapon[], const keepSkin[] = "")
 {
 	if (!playerData[id][SKINS_LOADED]) return;
 
-	new queryData[256];
+	new queryData[288], keep[64];
+
+	if (keepSkin[0])
+		mysql_escape_string(keepSkin, keep, charsmax(keep));
 
 	switch (saveType) {
-		case SAVE_NAME: formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_skins` WHERE name = ^"%s^" AND weapon = '%s ACTIVE';", playerData[id][SAFE_NAME], weapon);
-		case SAVE_STEAM_ID: formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_skins` WHERE steamid = ^"%s^" AND weapon = '%s ACTIVE';", playerData[id][STEAM_ID], weapon);
+		case SAVE_NAME: {
+			if (keepSkin[0])
+				formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_skins` WHERE name = ^"%s^" AND weapon = '%s ACTIVE' AND skin != '%s';", playerData[id][SAFE_NAME], weapon, keep);
+			else
+				formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_skins` WHERE name = ^"%s^" AND weapon = '%s ACTIVE';", playerData[id][SAFE_NAME], weapon);
+		}
+		case SAVE_STEAM_ID: {
+			if (keepSkin[0])
+				formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_skins` WHERE steamid = ^"%s^" AND weapon = '%s ACTIVE' AND skin != '%s';", playerData[id][STEAM_ID], weapon, keep);
+			else
+				formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_skins` WHERE steamid = ^"%s^" AND weapon = '%s ACTIVE';", playerData[id][STEAM_ID], weapon);
+		}
 	}
 
 	SQL_ThreadQuery(sql, "ignore_handle", queryData);
@@ -80,6 +99,15 @@ stock set_skin(id, weapon[], skin[] = "", skinId = NONE, active = 0)
 
 	if (playerData[id][TEMP][WEAPON] == weaponId) {
 		reset_skin(id);
+	}
+
+	// Custom (Gl) fix: NONE (-1) znaci "default / skin skinut". Ranije je
+	// ovaj poziv prolazio guard (skinId < NONE je false za -1) i pucao na
+	// ArrayGetArray(skins, -1) -> "Invalid index -1" (runtime error 10).
+	if (skinId == NONE) {
+		stattrakKills[id] = 0;
+
+		return;
 	}
 
 	// Custom (Gl): ucitaj StatTrak kills za novi equipovani skin

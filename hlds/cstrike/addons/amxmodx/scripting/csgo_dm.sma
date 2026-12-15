@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <fakemeta>
 #include <cstrike>
@@ -133,6 +139,36 @@ public CmdOpenLoadout(id)
 
     menu_display(id, g_iMenuPrimary);
     return PLUGIN_HANDLED;
+}
+
+public client_putinserver(id)
+{
+    // Custom (Gl): novi igrac u istom slotu ne nasledjuje stari loadout/meni.
+    g_bMenuShown[id] = false;
+    g_iPrimary[id] = -1;
+    g_iSecondary[id] = -1;
+
+    remove_task(id);
+    remove_task(id + TASK_LOADOUT_CHANGE);
+}
+
+public client_disconnected(id)
+{
+    remove_task(id);
+    remove_task(id + TASK_LOADOUT_CHANGE);
+}
+
+public plugin_natives()
+{
+    register_native("csgo_dm_open_loadout", "_csgo_dm_open_loadout", 1);
+}
+
+public _csgo_dm_open_loadout(plugin, params)
+{
+    new id = get_param(1);
+    if (is_user_connected(id))
+        CmdOpenLoadout(id);
+    return 1;
 }
 
 public MenuPrimaryHandler(id, menu, item)

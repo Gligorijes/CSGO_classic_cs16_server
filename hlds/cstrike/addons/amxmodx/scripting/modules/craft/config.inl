@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_craft — Config Module
 // Skin config loading and SQL init.
 
@@ -40,6 +46,14 @@ public load_skins_config()
 
         formatex(skin[SC_NAME], charsmax(skin[SC_NAME]), tempValue[0]);
         copy(skin[SC_WEAPON], charsmax(skin[SC_WEAPON]), section);
+
+        // Custom (Gl): core koristi "M4A1" za sve M4A4 skinove i "KNIFE"
+        // za sve nozeve. Bez ovoga csgo_find_skin() ne nalazi te skinove.
+        if (containi(skin[SC_WEAPON], "KNIFE") != -1)
+            copy(skin[SC_WEAPON], charsmax(skin[SC_WEAPON]), "KNIFE");
+        else if (equali(skin[SC_WEAPON], "M4A4"))
+            copy(skin[SC_WEAPON], charsmax(skin[SC_WEAPON]), "M4A1");
+
         skin[SC_RARITY] = str_to_num(tempValue[4]);
 
         // knife tier nikad ispod Exceedingly Rare

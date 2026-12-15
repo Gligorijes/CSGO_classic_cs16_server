@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <fakemeta>
 #include <hamsandwich>
@@ -44,6 +50,25 @@ public plugin_init()
 
 public plugin_cfg()
 	set_task(0.1, "sql_init");
+
+public csgo_reset_data()
+{
+	for (new i = 1; i <= MAX_PLAYERS; i++) {
+		playerData[i][DAILY_LAST] = 0;
+		playerData[i][DAILY_STREAK] = 0;
+
+		rem_bit(i, dataLoaded);
+		rem_bit(i, hintShown);
+	}
+
+	if (sql != Empty_Handle) {
+		new queryData[64];
+
+		formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_daily`;");
+
+		SQL_ThreadQuery(sql, "ignore_handle", queryData);
+	}
+}
 
 public client_putinserver(id)
 {
@@ -139,6 +164,15 @@ public daily_command(id)
 		return PLUGIN_HANDLED;
 	}
 
+	// Custom (Gl): kapija za nagrade PRE bilo kakve promene stanja. Ranije
+	// se last_daily/streak upisao i kada nagrada nije mogla da se dodeli,
+	// pa je igrac izgubio daily za taj dan.
+	if (!csgo_can_reward(id)) {
+		client_print_color(id, id, "%s Nagrade su onemogucene u ovom rezimu.", CHAT_PREFIX);
+
+		return PLUGIN_HANDLED;
+	}
+
 	// Streak is continued only if the previous reward was claimed yesterday (24-48h window)
 	if (lastDaily && elapsed < 2 * SECONDS_IN_DAY) playerData[id][DAILY_STREAK]++;
 	else playerData[id][DAILY_STREAK] = 1;
@@ -147,12 +181,14 @@ public daily_command(id)
 		Float:reward = dailyReward + streakBonus * float(min(streak, streakCap));
 
 	// Custom (Gl): adaptivna ekonomija — nagrada zavisi od broja aktivnih
-	// igrača (server ne treba da daje ista zarada u 1v1 kao u punom 8v8).
-	new players = get_playersnum(), Float:adaptive = 1.0;
+	// igrača (botovi i HLTV se ne racunaju).
+	new players[32], playersCount, Float:adaptive = 1.0;
 
-	if (players >= 8) adaptive = 1.5;
-	else if (players >= 4) adaptive = 1.0;
-	else if (players >= 2) adaptive = 0.75;
+	get_players(players, playersCount, "ch");
+
+	if (playersCount >= 8) adaptive = 1.5;
+	else if (playersCount >= 4) adaptive = 1.0;
+	else if (playersCount >= 2) adaptive = 0.75;
 	else adaptive = 0.5;
 
 	reward *= adaptive;
@@ -162,15 +198,10 @@ public daily_command(id)
 
 	playerData[id][DAILY_LAST] = now;
 
-	// Custom (Gl): kapija za nagrade
-	if (csgo_can_reward(id)) {
-		csgo_add_money(id, reward);
+	csgo_add_money(id, reward);
 
-		// Custom (Gl): svaki treci dan streak-a donosi jednu kutiju (type 1)
-		if (streak % 3 == 0) csgo_give_case(id, 0, 1);
-	} else {
-		client_print_color(id, id, "%s Nagrade su onemogucene u ovom rezimu.", CHAT_PREFIX);
-	}
+	// Custom (Gl): svaki treci dan streak-a donosi jednu kutiju (type 1)
+	if (streak % 3 == 0) csgo_give_case(id, 0, 1);
 
 	client_print_color(id, id, "%s You claimed your daily reward of %.2f EUR (x%.2f players). Streak: %d day(s).", CHAT_PREFIX, reward, adaptive, streak);
 

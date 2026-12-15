@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_core — Natives Module
 // Public npc natives (money, skins, rarity, reward).
 
@@ -103,24 +109,56 @@ public _csgo_can_reward(id)
 // Custom (Gl): jedinstveni API za pronalaženje skin indeksa po weapon short name i skin name
 public _csgo_find_skin(const weapon[], const name[])
 {
-	static skin[skinsInfo];
-	new weaponLower[32], nameLower[64];
+	// Custom (Gl): native string parametri se moraju konvertovati pre citanja.
+	// Bez ovoga su craft i team-knives dobijali prazan/garbage string i
+	// csgo_find_skin je uvek vracao -1 ("Skin nije prepoznat u core-u.").
+	param_convert(1);
+	param_convert(2);
 
-	// Normalizuj weapon string za poređenje (core koristi SKIN_WEAPON_SHORT)
+	static skin[skinsInfo];
+	new weaponLower[32], nameLower[64], skinWeapon[32], skinName[64];
+
+	// Custom (Gl): normalizuj obe strane. Craft config dolazi iz .ini
+	// sekcija (npr. M4A4, KNIFE_KARAMBIT, navodnici), a core koristi
+	// SKIN_WEAPON_SHORT (M4A1 / KNIFE / bez navodnika). Bez ovoga craft
+	// prijavi "Skin nije prepoznat u core-u." za deo skinova.
 	copy(weaponLower, charsmax(weaponLower), weapon);
+	replace_all(weaponLower, charsmax(weaponLower), "^"", "");
+	replace_all(weaponLower, charsmax(weaponLower), "_", " ");
+	trim(weaponLower);
+
+	if (containi(weaponLower, "KNIFE") != -1) {
+		copy(weaponLower, charsmax(weaponLower), "KNIFE");
+	} else if (containi(weaponLower, "M4A4") != -1) {
+		copy(weaponLower, charsmax(weaponLower), "M4A1");
+	}
+
 	strtolower(weaponLower);
 
 	copy(nameLower, charsmax(nameLower), name);
+	replace_all(nameLower, charsmax(nameLower), "^"", "");
+	trim(nameLower);
 	strtolower(nameLower);
 
 	for (new i = 0; i < ArraySize(skins); i++) {
 		ArrayGetArray(skins, i, skin);
 
-		new skinWeapon[32], skinName[64];
 		copy(skinWeapon, charsmax(skinWeapon), skin[SKIN_WEAPON_SHORT]);
+		replace_all(skinWeapon, charsmax(skinWeapon), "^"", "");
+		replace_all(skinWeapon, charsmax(skinWeapon), "_", " ");
+		trim(skinWeapon);
+
+		if (containi(skinWeapon, "KNIFE") != -1) {
+			copy(skinWeapon, charsmax(skinWeapon), "KNIFE");
+		} else if (containi(skinWeapon, "M4A4") != -1) {
+			copy(skinWeapon, charsmax(skinWeapon), "M4A1");
+		}
+
 		strtolower(skinWeapon);
 
 		copy(skinName, charsmax(skinName), skin[SKIN_NAME]);
+		replace_all(skinName, charsmax(skinName), "^"", "");
+		trim(skinName);
 		strtolower(skinName);
 
 		if (equal(skinWeapon, weaponLower) && equal(skinName, nameLower)) {

@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_core — Persistence Module
 // Player data/skin load and save.
 
@@ -80,7 +86,15 @@ stock save_data(id, end = 0)
 		case 2: {
 			static error[128], errorNum, Handle:query;
 
+			if (connection == Empty_Handle) return;
+
 			query = SQL_PrepareQuery(connection, queryData);
+
+			if (query == Empty_Handle) {
+				log_to_file("csgo-error.log", "Save Query Nonthreaded failed: could not prepare query");
+
+				return;
+			}
 
 			if (!SQL_Execute(query)) {
 				errorNum = SQL_QueryError(query, error, charsmax(error));
@@ -354,8 +368,38 @@ public _csgo_equip_skin(id, skinId)
 	static skin[skinsInfo];
 	ArrayGetArray(skins, skinId, skin);
 
-	remove_active_skin(id, skin[SKIN_WEAPON_SHORT]);
+	// Vec opremljen — ne diraj bazu (izbegava race DELETE/INSERT).
+	if (playerData[id][ACTIVE][get_weapon_id(skin[SKIN_WEAPON_SHORT])] == skinId)
+		return 1;
+
+	remove_active_skin(id, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]);
 	set_skin(id, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME], skinId, 1);
+
+	return 1;
+}
+
+// Custom (Gl): session-only default noz (team knives). Ne upisuje se u bazu i
+// ne ulazi u playerSkins (igrac ga ne "poseduje"), pa se ne moze prodati,
+// trejdovati, craftovati niti ponovo farmovati kroz give_skin. Vraca 1 ako je
+// primenjen (ili je vec bio aktivan), 0 ako podaci jos nisu ucitani / skin
+// nije noz.
+public _csgo_apply_default_knife(id, skinId)
+{
+	if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id) || !playerData[id][SKINS_LOADED]) return 0;
+	if (skinId < 0 || skinId >= ArraySize(skins)) return 0;
+
+	static skin[skinsInfo];
+	ArrayGetArray(skins, skinId, skin);
+
+	if (!is_skin_knife(skin[SKIN_WEAPON_SHORT])) return 0;
+
+	if (playerData[id][ACTIVE][CSW_KNIFE] == skinId) return 1;
+
+	playerData[id][ACTIVE][CSW_KNIFE] = skinId;
+
+	if (playerData[id][TEMP][WEAPON] == CSW_KNIFE) {
+		reset_skin(id);
+	}
 
 	return 1;
 }

@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <sqlx>
 #include <csgo_db>
@@ -16,8 +22,10 @@
 //   sha256$<iterations>$<salt>$<hex digest>
 // Legacy MD5 (32 hex) and legacy plaintext rows are still accepted ONCE and
 // migrated to the new format on a successful login.
-#define PASSWORD_ITERATIONS 1200
-#define PASSWORD_MAX_ITER   20000
+// Custom (Gl): Increased from 1200 to 10000 for better security (Pawn performance limit)
+// Custom (Gl): Salt uses random_num (not crypto-secure) - AMXX limitation
+#define PASSWORD_ITERATIONS 10000
+#define PASSWORD_MAX_ITER   50000
 
 enum _:playerInfo { STATUS, FAILS, PASSWORD[192], TEMP_PASSWORD[32], NAME[32], SAFE_NAME[64], STEAM_ID[35] };
 enum _:status { NOT_REGISTERED, NOT_LOGGED, LOGGED, GUEST };
@@ -28,6 +36,7 @@ new const commandAccount[][] = { "say /haslo", "say_team /haslo", "say /password
 
 new playerData[MAX_PLAYERS + 1][playerInfo], setinfo[16], Handle:sql, bool:sqlConnected, dataLoaded, saveType,
 	autoLogin, accountsEnabled, loginMaxTime, passwordMaxFails, passwordMinLength, blockMovement, steamAutoLogin, forwardResult, loginForward, registerForward;
+new Float:g_lastLoginNotice[MAX_PLAYERS + 1];
 
 // Custom (Gl): generacija sesije po slotu — stari async account callbackovi
 // ne smeju da upisu status u slot koji je u medjuvremenu preuzeo drugi igrac.

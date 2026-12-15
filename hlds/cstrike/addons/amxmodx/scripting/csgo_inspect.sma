@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <cstrike>
 #include <fakemeta>
@@ -147,9 +153,13 @@ public inspect_weapon(id)
 
 stock play_inspect(id, weapon, animation)
 {
-	#pragma unused id
+	// Custom (Gl): body (submodel) se NE sme poslati kao 0. Core je pre
+	// inspect-a postavio pev_body na SKIN_SUBMODEL (npr. Butterfly Marble
+	// Fade). Slanje 0 je resetovalo model na default submodel — zato se
+	// skin menjao sam od sebe posle inspecta.
+	new body = pev(id, pev_body);
 
 	set_pdata_float(weapon, OFFSET_WEAPON_IDLE, 7.0, OFFSET_ITEM_LINUX);
 
-	ExecuteHamB(Ham_CS_Weapon_SendWeaponAnim, weapon, animation, 0);
+	ExecuteHamB(Ham_CS_Weapon_SendWeaponAnim, weapon, animation, body);
 }

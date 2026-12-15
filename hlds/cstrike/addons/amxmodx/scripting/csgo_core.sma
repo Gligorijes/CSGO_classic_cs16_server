@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <amxmisc>
 #include <fakemeta>
@@ -11,13 +17,18 @@
 #include <nvault>
 #include <csgomod>
 
+// Custom (Gl): native za rebuild DB tuple nakon config exec
+native csgo_db_rebuild_tuple();
+
 #define PLUGIN	"CS:GO Mod Core"
 #define AUTHOR	"O'Zone"
 
 #pragma dynamic 65536
 #pragma semicolon 1
 
-#define ADMIN_FLAG	ADMIN_ADMIN
+// Custom (Gl): ADMIN_ADMIN nije stvarni flag koji admin ima (AMXX ga ne
+// dodeljuje iz users.ini). Koristimo ADMIN_CVAR + cmd_access provere.
+#define ADMIN_FLAG	ADMIN_CVAR
 
 #define FIELD_PLAYER	EV_INT_iuser3
 #define FIELD_SKIN		EV_INT_iuser4
@@ -148,7 +159,7 @@ public plugin_init()
 	bind_pcvar_string(create_cvar("csgo_sql_pass", "password", FCVAR_SPONLY | FCVAR_PROTECTED), sqlPassword, charsmax(sqlPassword));
 	bind_pcvar_string(create_cvar("csgo_sql_db", "database", FCVAR_SPONLY | FCVAR_PROTECTED), sqlDatabase, charsmax(sqlDatabase));
 
-	bind_pcvar_num(create_cvar("csgo_save_type", "0"), saveType);
+	bind_pcvar_num(create_cvar("csgo_save_type", "1"), saveType);
 	bind_pcvar_num(create_cvar("csgo_multiple_skins", "1"), multipleSkins);
 	bind_pcvar_num(create_cvar("csgo_default_skins", "1"), defaultSkins);
 	bind_pcvar_num(create_cvar("csgo_min_players", "4"), minPlayers);
@@ -205,7 +216,11 @@ public plugin_init()
 	register_forward(FM_SetModel, "set_model", 0);
 
 	#if !defined DISABLE_SUBMODELS
-	register_forward(FM_UpdateClientData, "update_client_data_post", 1);
+	// Custom (Gl): FM_UpdateClientData je izuzetno vruc hook (svaki klijent, svaki frame).
+	// Optimizacija: registruj samo kada ima spektajlera, a ne globalno.
+	// Ovo ce se dinamicki upaliti/iskljuciti u spectator handler-u.
+	// register_forward(FM_UpdateClientData, "update_client_data_post", 1);
+
 	register_forward(FM_PlaybackEvent, "client_playback_event");
 	register_forward(FM_ClientUserInfoChanged, "client_user_info_changed");
 	#endif
@@ -507,18 +522,10 @@ public init_db()
 
 public plugin_cfg()
 {
-	// Custom (Gl): na svakoj promeni mape — refund svih preostalih market
-	// listingа u bazu (listingovi su session-scoped; DB ostaje izvor istine).
-	new marketSkin[marketInfo];
-
-	for (new i = ArraySize(market) - 1; i >= 0; i--)
-	{
-		ArrayGetArray(market, i, marketSkin);
-
-		refund_skin_to_db(marketSkin[MARKET_OWNER_NAME], marketSkin[MARKET_OWNER_STEAM], marketSkin[MARKET_WEAPON], marketSkin[MARKET_SKIN_NAME]);
-
-		ArrayDeleteItem(market, i);
-	}
+	// Custom (Gl): per-map state. `end` se postavlja na intermission-u i
+	// mora se resetovati na svakoj novoj mapi, inace svi disconnecti posle
+	// prve mape idu kroz sinhroni save.
+	end = false;
 
 	new configPath[64];
 
@@ -533,7 +540,32 @@ public plugin_cfg()
 	server_cmd("exec secret.cfg");
 	server_exec();
 
+	// Rebuild DB tuple with production credentials from secret.cfg
+	csgo_db_rebuild_tuple();
+
 	init_sql_connection();
+}
+
+public plugin_end()
+{
+	// Custom (Gl): na kraju mape — refund svih preostalih market listingа u bazu.
+	// plugin_end se izvrsava posle plugin_precache, pa market array vec postoji.
+	new marketSkin[marketInfo];
+
+	for (new i = ArraySize(market) - 1; i >= 0; i--)
+	{
+		ArrayGetArray(market, i, marketSkin);
+
+		refund_skin_to_db(marketSkin[MARKET_OWNER_NAME], marketSkin[MARKET_OWNER_STEAM], marketSkin[MARKET_WEAPON], marketSkin[MARKET_SKIN_NAME]);
+
+		ArrayDeleteItem(market, i);
+	}
+
+	// Original plugin_end cleanup
+	ArrayDestroy(skins);
+
+	for (new i = 1; i <= MAX_PLAYERS; i++) ArrayDestroy(playerSkins[i]);
+	for (new i = 1; i <= MAX_PLAYERS; i++) ArrayDestroy(stattrakSkins[i]);
 }
 
 public plugin_natives()
@@ -563,19 +595,12 @@ public plugin_natives()
 	register_native("csgo_get_owned_skin_count", "_csgo_get_owned_skin_count", 1);   // custom (Gl): broj skinova u inventaru
 	register_native("csgo_get_skin_count", "_csgo_get_skin_count", 1);   // custom (Gl): broj kopija konkretnog skina
 	register_native("csgo_equip_skin", "_csgo_equip_skin", 1);   // custom (Gl): opremi skin (meni)
+	register_native("csgo_apply_default_knife", "_csgo_apply_default_knife", 1);   // custom (Gl): session-only team noz (bez DB/vlasnistva)
 	register_native("csgo_trade_commit", "_csgo_trade_commit", 1);   // custom (Gl): atomski trade commit (transakcija + ledger)
 }
 
 // Custom (Gl): kutije se dodeljuju iskljucivo kroz csgo_cases native
 // (csgo_give_case). Core ne drzi paralelni nVault queue — jedan izvor istine.
-
-public plugin_end()
-{
-	ArrayDestroy(skins);
-
-	for (new i = 1; i <= MAX_PLAYERS; i++) ArrayDestroy(playerSkins[i]);
-	for (new i = 1; i <= MAX_PLAYERS; i++) ArrayDestroy(stattrakSkins[i]);   // custom (Gl)
-}
 
 
 #include "modules/core/connect.inl"

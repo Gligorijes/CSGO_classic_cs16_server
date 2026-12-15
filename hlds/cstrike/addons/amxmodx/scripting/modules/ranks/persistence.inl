@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_ranks — Persistence Module
 // Load/save rank data, HUD preferences, statistics
 
@@ -239,13 +245,21 @@ stock save_data(id, end = 0)
 	switch(end) {
 		case 0, 1: SQL_ThreadQuery(sql, "ignore_handle", queryData, playerId, sizeof(playerId));
 		case 2: {
-			static error[128], errorNum, Handle:sqlConnection, Handle:query;
+			static error[128], errorNum, Handle:query;
 
-			sqlConnection = SQL_Connect(sql, errorNum, error, charsmax(error));
+			// Custom (Gl): ne otvaraj novu konekciju po igracu. Koristi
+			// deljenu konekciju iz csgo_db sloja.
+			new Handle:sqlConnection = csgo_db_connection();
 
-			if (!sqlConnection) return;
+			if (sqlConnection == Empty_Handle) return;
 
 			query = SQL_PrepareQuery(sqlConnection, queryData);
+
+			if (query == Empty_Handle) {
+				log_to_file("csgo-error.log", "Save query nonthreaded failed: could not prepare query");
+
+				return;
+			}
 
 			if (!SQL_Execute(query)) {
 				errorNum = SQL_QueryError(query, error, charsmax(error));
@@ -253,13 +267,11 @@ stock save_data(id, end = 0)
 				log_to_file("csgo-error.log", "Save query nonthreaded failed. [%d] %s", errorNum, error);
 
 				SQL_FreeHandle(query);
-				SQL_FreeHandle(sqlConnection);
 
 				return;
 			}
 
 			SQL_FreeHandle(query);
-			SQL_FreeHandle(sqlConnection);
 		}
 	}
 

@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <hamsandwich>
 #include <cstrike>
@@ -26,7 +32,7 @@ public plugin_init()
 
 	register_event("Damage", "player_damage", "be", "2!0", "3=0", "4!0");
 	register_event("DeathMsg", "player_die", "ae");
-	register_logevent("round_start", 2, "1=Round_Start");
+	register_logevent("round_start", 2, "0=World triggered", "1=Round_Start");
 
 	RegisterHam(Ham_Spawn, "player", "player_spawn", 1);
 

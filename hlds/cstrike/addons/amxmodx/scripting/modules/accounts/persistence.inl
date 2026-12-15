@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_accounts — Persistence Module
 // Table setup, account load/save/delete and the csgo_check_account native.
 
@@ -73,6 +79,14 @@ public load_account(id)
 {
 	id -= TASK_LOAD;
 
+	// Custom (Gl): Steam autorizacija ume da kasni, pa upit ne sme da se
+	// posalje za slot koji jos nije potpuno usao (callback bi ga odbacio).
+	if (!is_user_connected(id)) {
+		if (is_user_connecting(id)) set_task(0.25, "load_account", id + TASK_LOAD);
+
+		return;
+	}
+
 	if (!sqlConnected) {
 		set_task(1.0, "load_account", id + TASK_LOAD);
 
@@ -105,7 +119,9 @@ public load_account_handle(failState, Handle:query, error[], errorNum, tempId[],
 		return;
 	}
 
-	if (SQL_MoreResults(query)) {
+	new bool:hasRow = bool:SQL_MoreResults(query);
+
+	if (hasRow) {
 		static storedPass[192];
 
 		SQL_ReadResult(query, SQL_FieldNameToNum(query, "pass"), storedPass, charsmax(storedPass));
@@ -113,17 +129,58 @@ public load_account_handle(failState, Handle:query, error[], errorNum, tempId[],
 		if (storedPass[0]) {
 			copy(playerData[id][PASSWORD], charsmax(playerData[][PASSWORD]), storedPass);
 
-			// Custom (Gl): lozinka je OBAVEZNA. Vise nema auto-logina iz
-			// setinfo/config.cfg niti Steam bypass-a; igrac mora da je unese.
 			if (playerData[id][STATUS] < LOGGED) {
 				playerData[id][STATUS] = NOT_LOGGED;
 			}
-		} else if (playerData[id][STATUS] == NOT_REGISTERED) {
-			// Prazan pass = red bez lozinke; tretiraj kao neregistrovan.
 		}
 	}
 
+	// Custom (Gl): Steam auto-login. SteamID je validan identitet, pa
+	// autorizovan Steam korisnik ne mora da unosi posebnu CS:GO lozinku.
+	// Cvar csgo_accounts_steam_autologin moze ovo da iskljuci (0).
+	if (is_steam_autologin_available(id)) {
+		playerData[id][STATUS] = LOGGED;
+		set_bit(id, autoLogin);
+		remove_task(id + TASK_PASSWORD);
+		// Otkazi eventualni account_menu task zakazan pre nego sto je
+		// async load zavrsio (inace bi se login meni prikazao posle auto-logina).
+		remove_task(id);
+
+		// Ako je meni vec bio otvoren dok je Steam autorizacija kasnila,
+		// zatvori ga da igrac ne gleda zastareli "niste prijavljeni" ekran.
+		menu_cancel(id);
+
+		if (!hasRow) {
+			// Napravi red sa praznom lozinkom; nalog je vezan za SteamID.
+			account_query(id, INSERT);
+		}
+
+		set_bit(id, dataLoaded);
+		ExecuteForward(loginForward, forwardResult, id);
+
+		return;
+	}
+
 	set_bit(id, dataLoaded);
+}
+
+stock bool:is_steam_autologin_available(id)
+{
+	if (!steamAutoLogin || id < 1 || id > MAX_PLAYERS) return false;
+
+	if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id)) return false;
+
+	// Samo Steam-autorizovani klijenti; LAN/offline klijenti i dalje
+	// koriste lozinku.
+	if (!is_user_authorized(id)) return false;
+
+	new auth[35];
+
+	get_user_authid(id, auth, charsmax(auth));
+
+	if (!auth[0] || equali(auth, "STEAM_ID_PENDING") || equali(auth, "BOT")) return false;
+
+	return (containi(auth, "STEAM_") == 0);
 }
 
 public account_query(id, type)
@@ -176,7 +233,15 @@ public _csgo_check_account(id)
 	}
 
 	if (playerData[id][STATUS] < LOGGED) {
-		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_ACCOUNTS_LOGIN_FIRST");
+		// Custom (Gl): ne spamuj istu poruku 2x u istom frame-u (meni +
+		// komanda). I dalje otvaramo account meni, ali obavestenje ima cooldown.
+		new Float:now = get_gametime();
+
+		if (now - g_lastLoginNotice[id] > 2.0) {
+			client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_ACCOUNTS_LOGIN_FIRST");
+
+			g_lastLoginNotice[id] = now;
+		}
 
 		account_menu(id);
 

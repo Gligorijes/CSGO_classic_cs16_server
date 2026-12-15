@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_core — Gameplay Module
 // Death/round/weapon engine hooks and skin rendering.
 
@@ -14,13 +20,11 @@ public client_death(killer, victim, weaponId, hitPlace, teamKill)
 
 	// Custom (Gl): StatTrak kill counter za equipovani skin
 	// Proveri da li killer ima StatTrak skin za ovo oruzje
-	if (stTrakChance > 0 && playerData[killer][SKINS_LOADED]) {
+	if (playerData[killer][SKINS_LOADED]) {
 		new weaponShort[32];
 		get_weaponname(weaponId, weaponShort, charsmax(weaponShort));
 		// Convert to short name (e.g., "weapon_ak47" -> "AK47")
 		if (contain(weaponShort, "weapon_") == 0) {
-			// Already short name
-		} else {
 			copy(weaponShort, charsmax(weaponShort), weaponShort[7]);
 			strtoupper(weaponShort);
 		}
@@ -162,6 +166,9 @@ public message_intermission()
 
 	for (new id = 1; id <= MAX_PLAYERS; id++) {
 		if (!is_user_connected(id) || is_user_hltv(id) || is_user_bot(id)) continue;
+
+		// Custom (Gl): kapija za nagrade — AFK/spec ne dobijaju novac
+		if (!csgo_can_reward(id)) continue;
 
 		new Float:money;
 

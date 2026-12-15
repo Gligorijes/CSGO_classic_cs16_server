@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <fakemeta>
 #include <cstrike>
@@ -42,8 +48,9 @@ public plugin_init()
     // Damage indikator zrtvi
     RegisterHam(Ham_TakeDamage, "player", "FwdTakeDamage", 0);
 
-    // Refresh score HUD-a
-    register_logevent("EvRoundStart", 2, "1=Round_Start");
+    // Refresh score HUD-a + damage report na kraju runde
+    register_logevent("EvRoundStart", 2, "0=World triggered", "1=Round_Start");
+    register_logevent("EvRoundEnd", 2, "0=World triggered", "1=Round_End");
     RegisterHam(Ham_Killed, "player", "FwdKilled", 0);
     RegisterHam(Ham_Spawn, "player", "FwdSpawn", 1);
 
@@ -70,7 +77,7 @@ public EvDeathMsg()
     if (!killer || killer == victim)
         return PLUGIN_CONTINUE;
 
-    new killerName[32], victimName[32], killerTeam[4], victimTeam[4];
+    new killerName[32], victimName[32], killerTeam[8], victimTeam[8];
 
     get_user_name(killer, killerName, charsmax(killerName));
     get_user_name(victim, victimName, charsmax(victimName));
@@ -203,14 +210,12 @@ public EvRoundStart()
 {
     if (get_pcvar_num(g_pScore))
         set_task(1.5, "TaskScoreHud");
+}
 
-    // Custom (Gl): damage report za svaku zavrsenu rundu
+public EvRoundEnd()
+{
     if (get_pcvar_num(g_pDamageReport))
         set_task(0.5, "TaskDamageReport");
-
-    for (new i = 1; i <= get_maxplayers(); i++)
-        for (new j = 1; j <= get_maxplayers(); j++)
-            g_dmgGiven[i][j] = 0;
 }
 
 public TaskDamageReport()
@@ -246,9 +251,12 @@ public TaskDamageReport()
             get_user_name(victim, victimName, charsmax(victimName));
 
             client_print(attacker, print_chat, "  %s: %d dmg", victimName, g_dmgGiven[attacker][victim]);
-            g_dmgGiven[attacker][victim] = 0;
         }
     }
+
+    for (new i = 1; i <= get_maxplayers(); i++)
+        for (new j = 1; j <= get_maxplayers(); j++)
+            g_dmgGiven[i][j] = 0;
 }
 
 public FwdKilled(id)

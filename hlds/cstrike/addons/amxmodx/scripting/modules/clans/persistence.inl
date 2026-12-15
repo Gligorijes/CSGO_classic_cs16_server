@@ -1,71 +1,93 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_clans — Persistence Module
 // SQL init, clan load/save, natives.
 
 public sql_init()
 {
-	new error[256];
-
-	// Custom (Gl): zajednicki DB sloj (csgo_db.amxx) — handleovi su vlasnistvo csgo_db.
+	// Custom (Gl): zajednicki DB sloj (csgo_db.amxx) - handleovi su vlasnistvo csgo_db.
 	sql = csgo_db_sql();
 
 	connection = csgo_db_connection();
 
 	if (connection == Empty_Handle) {
-		log_to_file("csgo-error.log", "[CS:GO Clans] Init SQL Error: shared connection unavailable (pogledaj [CS:GO DB] u logu)");
+		static bool:logged;
+
+		if (!logged) {
+			log_to_file("csgo-error.log", "[CS:GO Clans] Init SQL Error: shared connection unavailable (pogledaj [CS:GO DB] u logu)");
+			logged = true;
+		}
+
+		sqlConnected = false;
+
+		set_task(2.0, "sql_init");
 
 		return;
 	}
 
-	new queryData[512], bool:hasError
+	new queryData[512], bool:hasError;
 
 	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_clans` (`id` INT NOT NULL AUTO_INCREMENT, `name` VARCHAR(64) NOT NULL, `members` INT NOT NULL DEFAULT 1, ");
 	add(queryData, charsmax(queryData), "`money` DOUBLE(16, 2) NOT NULL DEFAULT 0, `kills` INT NOT NULL DEFAULT 0, `level` INT NOT NULL DEFAULT 0, `wins` INT NOT NULL DEFAULT 0, PRIMARY KEY (`id`));");
 
-	new Handle:query = SQL_PrepareQuery(connection, queryData);
-
-	SQL_Execute(query);
+	if (!clan_sql_exec(connection, queryData, "[CS:GO Clans] csgo_clans"))
+		hasError = true;
 
 	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_clans_members` (`name` varchar(64), `steamid` VARCHAR(35), `clan` INT NOT NULL, ");
 	add(queryData, charsmax(queryData), "`flag` INT NOT NULL DEFAULT 0, `deposit` DOUBLE(16, 2) NOT NULL DEFAULT 0, `withdraw` DOUBLE(16, 2) NOT NULL DEFAULT 0, PRIMARY KEY (steamid));");
 
-	query = SQL_PrepareQuery(connection, queryData);
-
-	if (!SQL_Execute(query)) {
-		SQL_QueryError(query, error, charsmax(error));
-
-		log_to_file("csgo-error.log", "[CS:GO Clans] Init SQL Error: %s", error);
-
+	if (!clan_sql_exec(connection, queryData, "[CS:GO Clans] csgo_clans_members"))
 		hasError = true;
-	}
 
 	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_clans_applications` (`name` VARCHAR(64), `steamid` VARCHAR(35), `clan` INT NOT NULL, PRIMARY KEY (steamid, clan));");
 
-	query = SQL_PrepareQuery(connection, queryData);
-
-	if (!SQL_Execute(query)) {
-		SQL_QueryError(query, error, charsmax(error));
-
-		log_to_file("csgo-error.log", "[CS:GO Clans] Init SQL Error: %s", error);
-
+	if (!clan_sql_exec(connection, queryData, "[CS:GO Clans] csgo_clans_applications"))
 		hasError = true;
-	}
 
 	formatex(queryData, charsmax(queryData), "CREATE TABLE IF NOT EXISTS `csgo_clans_wars` (`id` INT NOT NULL AUTO_INCREMENT, `clan` INT NOT NULL DEFAULT 0, `clan2` INT NOT NULL DEFAULT 0, ");
 	add(queryData, charsmax(queryData), "`progress` INT NOT NULL DEFAULT 0, `progress2` INT NOT NULL DEFAULT 0, `duration` INT NOT NULL DEFAULT 0, `reward` INT NOT NULL DEFAULT 0, `started` INT NOT NULL DEFAULT 0, PRIMARY KEY (`id`));");
 
-	query = SQL_PrepareQuery(connection, queryData);
+	if (!clan_sql_exec(connection, queryData, "[CS:GO Clans] csgo_clans_wars"))
+		hasError = true;
+
+	if (!hasError) {
+		sqlConnected = true;
+	} else {
+		sqlConnected = false;
+
+		set_task(2.0, "sql_init");
+	}
+}
+
+stock bool:clan_sql_exec(Handle:conn, const sql[], const context[])
+{
+	new Handle:query = SQL_PrepareQuery(conn, sql);
+
+	if (query == Empty_Handle) {
+		log_to_file("csgo-error.log", "%s: could not prepare query", context);
+
+		return false;
+	}
 
 	if (!SQL_Execute(query)) {
+		new error[256];
+
 		SQL_QueryError(query, error, charsmax(error));
 
-		log_to_file("csgo-error.log", "[CS:GO Clans] Init SQL Error: %s", error);
+		log_to_file("csgo-error.log", "%s: %s", context, error);
 
-		hasError = true;
+		SQL_FreeHandle(query);
+
+		return false;
 	}
 
 	SQL_FreeHandle(query);
 
-	if (!hasError) sqlConnected = true;
+	return true;
 }
 
 public ignore_handle(failState, Handle:query, error[], errorNum, data[], dataSize)

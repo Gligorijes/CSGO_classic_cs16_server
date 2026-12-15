@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <fakemeta>
 #include <cstrike>
@@ -33,7 +39,14 @@ new g_pVolume;
 new bool:g_catOn[MAX_PLAYERS + 1][CAT_MAX];
 new Float:g_lastSound[MAX_PLAYERS + 1];
 new g_vault;
-new g_iMenuSounds;
+new g_iMenuSounds[MAX_PLAYERS + 1];
+
+public plugin_precache()
+{
+    precache_sound(SOUND_HIT);
+    precache_sound(SOUND_HS);
+    precache_sound(SOUND_KILL);
+}
 
 public plugin_init()
 {
@@ -56,28 +69,41 @@ public plugin_init()
 
     g_vault = nvault_open("csgo_sounds");
 
-    BuildMenu();
-
     server_print("[CS:GO Sounds] v%s inicijalizovan", VERSION);
 }
 
-BuildMenu()
+public plugin_end()
 {
-    g_iMenuSounds = menu_create("CS:GO Zvukovi", "MenuSoundsHandler");
+    if (g_vault != INVALID_HANDLE)
+        nvault_close(g_vault);
+
+    for (new i = 1; i <= MAX_PLAYERS; i++) {
+        if (g_iMenuSounds[i]) {
+            menu_destroy(g_iMenuSounds[i]);
+            g_iMenuSounds[i] = 0;
+        }
+    }
+}
+
+stock BuildMenu(id)
+{
+    new menu = menu_create("CS:GO Zvukovi", "MenuSoundsHandler");
 
     // Master toggle kao prva stavka, pa kategorije
     new szBuffer[64], num[4];
 
-    menu_additem(g_iMenuSounds, "\wSvi zvukovi \y(MASTER)", "0");
+    menu_additem(menu, "\wSvi zvukovi \y(MASTER)", "0");
 
     for (new i = 0; i < CAT_MAX; i++)
     {
-        formatex(szBuffer, charsmax(szBuffer), "\w%s \y[ON/OFF]", g_szCatNames[i]);
+        formatex(szBuffer, charsmax(szBuffer), "\w%s \y[%s]", g_szCatNames[i], g_catOn[id][i] ? "ON" : "OFF");
         num_to_str(i + 1, num, charsmax(num));
-        menu_additem(g_iMenuSounds, szBuffer, num);
+        menu_additem(menu, szBuffer, num);
     }
 
-    menu_setprop(g_iMenuSounds, MPROP_EXIT, MEXIT_ALL);
+    menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
+
+    return menu;
 }
 
 public client_putinserver(id)
@@ -104,6 +130,11 @@ public client_putinserver(id)
 
 public client_disconnected(id)
 {
+    if (id >= 1 && id <= MAX_PLAYERS && g_iMenuSounds[id]) {
+        menu_destroy(g_iMenuSounds[id]);
+        g_iMenuSounds[id] = 0;
+    }
+
     for (new i = 0; i < CAT_MAX; i++)
         g_catOn[id][i] = true;
 }
@@ -202,7 +233,11 @@ public CmdSoundsMenu(id)
     if (!is_user_connected(id))
         return PLUGIN_HANDLED;
 
-    menu_display(id, g_iMenuSounds);
+    if (g_iMenuSounds[id])
+        menu_destroy(g_iMenuSounds[id]);
+
+    g_iMenuSounds[id] = BuildMenu(id);
+    menu_display(id, g_iMenuSounds[id]);
 
     return PLUGIN_HANDLED;
 }
@@ -212,6 +247,9 @@ public MenuSoundsHandler(id, menu, item)
     if (item == MENU_EXIT)
     {
         menu_destroy(menu);
+
+        if (id >= 1 && id <= MAX_PLAYERS) g_iMenuSounds[id] = 0;
+
         return PLUGIN_HANDLED;
     }
 
@@ -220,11 +258,13 @@ public MenuSoundsHandler(id, menu, item)
 
     menu_destroy(menu);
 
+    if (id >= 1 && id <= MAX_PLAYERS) g_iMenuSounds[id] = 0;
+
     new choice = str_to_num(data);
 
     if (choice == 0)
     {
-        // master — ako je sve on/off
+        // master — ako je sve ON, ugasi sve; inace upali sve
         new allOn = true;
 
         for (new i = 0; i < CAT_MAX; i++)
@@ -232,12 +272,9 @@ public MenuSoundsHandler(id, menu, item)
                 allOn = false;
 
         for (new i = 0; i < CAT_MAX; i++)
-            g_catOn[id][i] = bool:allOn;
+            g_catOn[id][i] = !allOn;
 
-        if (allOn)
-            client_print_color(id, print_chat, "^4[CS:GO]^1 Zvukovi: ^3svi ON");
-        else
-            client_print_color(id, print_chat, "^4[CS:GO]^1 Zvukovi: ^3svi OFF");
+        client_print_color(id, print_chat, "^4[CS:GO]^1 Zvukovi: ^3svi %s", allOn ? "OFF" : "ON");
     }
     else
     {
@@ -250,7 +287,6 @@ public MenuSoundsHandler(id, menu, item)
     }
 
     SaveSounds(id);
-    BuildMenu();
 
     return PLUGIN_HANDLED;
 }

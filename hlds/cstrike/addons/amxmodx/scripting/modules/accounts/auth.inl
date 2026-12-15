@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_accounts — Authentication / Menu Module
 // Connect hooks, account menu, login, registration, password change.
 
@@ -14,9 +20,11 @@ public csgo_reset_data()
 
 	sqlConnected = false;
 
-	new tempData[32];
+	// Custom (Gl): reset = obrisi redove, ne dropuj tabelu. `csgo` DB
+	// korisnik nema DROP privilegiju.
+	new tempData[64];
 
-	formatex(tempData, charsmax(tempData), "DROP TABLE `csgo_accounts`;");
+	formatex(tempData, charsmax(tempData), "DELETE FROM `csgo_accounts`;");
 
 	SQL_ThreadQuery(sql, "ignore_handle", tempData);
 }
@@ -33,6 +41,8 @@ public client_connect(id)
 
 	rem_bit(id, dataLoaded);
 	rem_bit(id, autoLogin);
+
+	g_lastLoginNotice[id] = 0.0;
 
 	if (is_user_bot(id) || is_user_hltv(id) || !accountsEnabled) return;
 
@@ -51,9 +61,42 @@ public client_disconnected(id)
 	remove_task(id);
 }
 
+// Custom (Gl): Steam klijent se autorizuje TEK posle client_connect, pa je
+// tada authid jos "STEAM_ID_PENDING". Bez ovoga auto-login nikad ne radi jer
+// se SQL upit zavrsi pre nego sto Steam potvrdi identitet. Kada autorizacija
+// stigne, ponovo ucitavamo nalog sa pravim SteamID-om.
+public client_authorized(id)
+{
+	if (!accountsEnabled || is_user_bot(id) || is_user_hltv(id)) return;
+
+	get_user_authid(id, playerData[id][STEAM_ID], charsmax(playerData[][STEAM_ID]));
+	get_user_name(id, playerData[id][NAME], charsmax(playerData[][NAME]));
+	mysql_escape_string(playerData[id][NAME], playerData[id][SAFE_NAME], charsmax(playerData[][SAFE_NAME]));
+
+	// Vec ucitan i prijavljen (npr. brza LAN autorizacija) - ne diraj.
+	if (get_bit(id, dataLoaded) && playerData[id][STATUS] >= LOGGED) return;
+
+	// Odbaci eventualni async rezultat upita poslatog sa STEAM_ID_PENDING.
+	playerSession[id]++;
+	rem_bit(id, dataLoaded);
+	remove_task(id + TASK_LOAD);
+	set_task(0.1, "load_account", id + TASK_LOAD);
+}
+
 public player_spawn(id)
 {
 	if (!accountsEnabled || !is_user_alive(id) || playerData[id][STATUS] >= LOGGED) return;
+
+	// Custom (Gl): dok Steam jos nije potvrdio identitet (STEAM_ID_PENDING),
+	// ne otvaraj login meni. client_authorized ce odraditi auto-login sa
+	// pravim SteamID-om, pa nema potrebe da igrac vidi "niste prijavljeni".
+	if (steamAutoLogin) {
+		new auth[35];
+
+		get_user_authid(id, auth, charsmax(auth));
+
+		if (equali(auth, "STEAM_ID_PENDING")) return;
+	}
 
 	account_menu(id);
 }

@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_clans — Logic Module
 // Members, applications, wars and clan economy helpers.
 
@@ -83,6 +89,12 @@ stock accept_war(id, warId, clanId, duration, Float:money, const enemyClanName[]
 
 	ArrayPushArray(csgoWars, csgoWar);
 
+	// Custom (Gl): registruj FM_AddToFullPack kada rat pocinje
+	if (!g_bWarActive) {
+		g_bWarActive = true;
+		g_iForwardFullPack = register_forward(FM_AddToFullPack, "add_to_full_pack", 1);
+	}
+
 	for (new i = 1; i <= MAX_PLAYERS; i++) {
 		if (!is_user_connected(i) || is_user_bot(i) || is_user_hltv(i) || !playerData[i][CLAN] || (playerData[i][CLAN] != playerData[id][CLAN] && playerData[i][CLAN] != clanId)) continue;
 
@@ -107,6 +119,15 @@ stock remove_war(warId, started = 0)
 	}
 
 	SQL_FreeHandle(query);
+
+	// Custom (Gl): unregistruj FM_AddToFullPack ako nema vise aktivnih ratova
+	if (ArraySize(csgoWars) <= 1) { // <=1 jer ovaj jos nije obrisan iz array-a
+		g_bWarActive = false;
+		if (g_iForwardFullPack) {
+			unregister_forward(FM_AddToFullPack, g_iForwardFullPack, 1);
+			g_iForwardFullPack = 0;
+		}
+	}
 
 	return result;
 }

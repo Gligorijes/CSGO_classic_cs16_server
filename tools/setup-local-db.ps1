@@ -1,4 +1,4 @@
-# setup-local-db.ps1 — lokalni MariaDB setup za CS:GO remake server
+# setup-local-db.ps1 - lokalni MariaDB setup za CS:GO remake server
 # Radi bez XAMPP-a i bez admin prava (korisnicki folder).
 #
 #   1. raspakuje mariadb.zip u .\tools\mariadb (ako vec nije)

@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_craft — Trade-Up Module
 // Trade-up contract menu and handlers.
 
@@ -127,6 +133,7 @@ public tradeup_skins_handle(id, menu, item)
     // Mapiraj na core skin index
     new coreSkinId = csgo_find_skin(skin[SC_WEAPON], skin[SC_NAME]);
     if (coreSkinId < 0) {
+        log_to_file("csgo-craft.log", "[NOT FOUND] tradeup: weapon='%s' skin='%s' configId=%d", skin[SC_WEAPON], skin[SC_NAME], configId);
         client_print_color(id, print_chat, "%s Skin nije prepoznat u core-u.", CHAT_PREFIX);
         return PLUGIN_HANDLED;
     }

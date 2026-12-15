@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <sqlx>
 #include <csgo_db>
@@ -91,7 +97,16 @@ public plugin_init()
 }
 
 public plugin_cfg()
+{
+	// Custom (Gl): per-map state mora da se resetuje. `mapChange` se
+	// postavlja na intermission-u; bez ovoga new_round prestane da radi
+	// posle prve mape, a svaki disconnect otvara novu SQL konekciju.
+	mapChange = false;
+	round = 0;
+	block = false;
+
 	set_task(0.1, "sql_init");
+}
 
 public csgo_reset_data()
 {
@@ -99,9 +114,15 @@ public csgo_reset_data()
 
 	sqlConnected = false;
 
+	// Custom (Gl): reset = obrisi redove, ne dropuj tabele. `csgo` DB
+	// korisnik nema DROP privilegiju.
 	new tempData[128];
 
-	formatex(tempData, charsmax(tempData), "DROP TABLE `csgo_ranks`; DROP TABLE `csgo_hud`;");
+	formatex(tempData, charsmax(tempData), "DELETE FROM `csgo_ranks`;");
+
+	SQL_ThreadQuery(sql, "ignore_handle", tempData);
+
+	formatex(tempData, charsmax(tempData), "DELETE FROM `csgo_hud`;");
 
 	SQL_ThreadQuery(sql, "ignore_handle", tempData);
 }

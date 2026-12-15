@@ -37,6 +37,7 @@ hlds/cstrike/addons/yapb/data/logs/
 hlds/cstrike/addons/yapb/data/graph/*.graph
 hlds/cstrike/addons/yapb/data/train/*.vis
 hlds/cstrike/addons/yapb/data/train/*.prc
+hlds/cstrike/addons/yapb/data/train/*.pmx
 
 # AMXX nVault runtime state
 hlds/cstrike/addons/amxmodx/data/vault/
@@ -49,8 +50,10 @@ hlds/cstrike/addons/amxmodx/scripting/min_test.sma
 
 # Engine/sprite runtime caches
 hlds/cstrike/sprites/*.ztmp
+hlds/cstrike/maps/*.ztmp
 hlds/*.mdmp
 hlds/sys_error.log
+hlds/cstrike/sys_error.log
 
 # Local portable database used by setup-local-db.ps1
 tools/mariadb/

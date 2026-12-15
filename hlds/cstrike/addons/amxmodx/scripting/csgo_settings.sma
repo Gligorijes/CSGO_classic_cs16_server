@@ -1,6 +1,15 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <nvault>
 #include <csgomod>
+
+// Native from csgo_crosshair
+native csgo_crosshair_open_menu(id);
 
 #define PLUGIN "CS:GO Settings (QoL)"
 #undef VERSION
@@ -17,7 +26,7 @@ new const g_szSetNames[SET_MAX][] = { "Kill flash (efekat na ubistvu)", "Leva ru
 
 new bool:g_setOn[MAX_PLAYERS + 1][SET_MAX];
 new g_vault;
-new g_iMenuSettings;
+new g_iMenuSettings[MAX_PLAYERS + 1];
 new g_msgScreenFade;
 
 public plugin_init()
@@ -33,30 +42,51 @@ public plugin_init()
     g_vault = nvault_open("csgo_settings");
     g_msgScreenFade = get_user_msgid("ScreenFade");
 
-    BuildMenu();
-
     server_print("[CS:GO Settings] v%s inicijalizovan", VERSION);
 }
 
-BuildMenu()
+public plugin_end()
 {
-    g_iMenuSettings = menu_create("CS:GO Postavke", "MenuSettingsHandler");
+    if (g_vault != INVALID_HANDLE)
+        nvault_close(g_vault);
+
+    for (new i = 1; i <= MAX_PLAYERS; i++) {
+        if (g_iMenuSettings[i]) {
+            menu_destroy(g_iMenuSettings[i]);
+            g_iMenuSettings[i] = 0;
+        }
+    }
+}
+
+stock BuildMenu(id)
+{
+    new menu = menu_create("CS:GO Postavke", "MenuSettingsHandler");
 
     new szBuffer[96], num[4];
 
     for (new i = 0; i < SET_MAX; i++)
     {
-        formatex(szBuffer, charsmax(szBuffer), "\w%s \y[%s]", g_szSetNames[i], "ON/OFF");
+        formatex(szBuffer, charsmax(szBuffer), "\w%s \y[%s]", g_szSetNames[i], g_setOn[id][i] ? "ON" : "OFF");
         num_to_str(i, num, charsmax(num));
-        menu_additem(g_iMenuSettings, szBuffer, num);
+        menu_additem(menu, szBuffer, num);
     }
 
     // Crosshair i zvukovi su u svojim pluginima
-    menu_additem(g_iMenuSettings, "\wCrosshair meni...", "100");
-    menu_additem(g_iMenuSettings, "\wZvukovi meni...", "101");
-    menu_additem(g_iMenuSettings, "\wSpray vodic (/sprayguide)", "102");
+    menu_additem(menu, "\wCrosshair meni...", "100");
+    menu_additem(menu, "\wZvukovi meni...", "101");
+    menu_additem(menu, "\wSpray vodic (/sprayguide)", "102");
 
-    menu_setprop(g_iMenuSettings, MPROP_EXIT, MEXIT_ALL);
+    menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
+
+    return menu;
+}
+
+public client_disconnected(id)
+{
+    if (id >= 1 && id <= MAX_PLAYERS && g_iMenuSettings[id]) {
+        menu_destroy(g_iMenuSettings[id]);
+        g_iMenuSettings[id] = 0;
+    }
 }
 
 public client_putinserver(id)
@@ -131,7 +161,11 @@ public CmdSettingsMenu(id)
     if (!is_user_connected(id))
         return PLUGIN_HANDLED;
 
-    menu_display(id, g_iMenuSettings);
+    if (g_iMenuSettings[id])
+        menu_destroy(g_iMenuSettings[id]);
+
+    g_iMenuSettings[id] = BuildMenu(id);
+    menu_display(id, g_iMenuSettings[id]);
 
     return PLUGIN_HANDLED;
 }
@@ -207,6 +241,9 @@ public MenuSettingsHandler(id, menu, item)
     if (item == MENU_EXIT)
     {
         menu_destroy(menu);
+
+        if (id >= 1 && id <= MAX_PLAYERS) g_iMenuSettings[id] = 0;
+
         return PLUGIN_HANDLED;
     }
 
@@ -215,13 +252,15 @@ public MenuSettingsHandler(id, menu, item)
     menu_item_getinfo(menu, item, access, data, charsmax(data), name, charsmax(name), callback);
     menu_destroy(menu);
 
+    if (id >= 1 && id <= MAX_PLAYERS) g_iMenuSettings[id] = 0;
+
     new choice = str_to_num(data);
 
     if (choice >= 100)
     {
         switch (choice)
         {
-            case 100: client_cmd(id, "say /crosshair");
+            case 100: csgo_crosshair_open_menu(id);
             case 101: client_cmd(id, "say /zvukovi");
             case 102: client_cmd(id, "say /sprayguide");
         }
@@ -235,7 +274,6 @@ public MenuSettingsHandler(id, menu, item)
         g_szSetNames[choice], g_setOn[id][choice] ? "^3ON^1" : "^3OFF");
 
     SaveSettings(id);
-    BuildMenu();
 
     return PLUGIN_HANDLED;
 }

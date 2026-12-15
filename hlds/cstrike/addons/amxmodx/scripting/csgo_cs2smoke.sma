@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <fakemeta>
 #include <engine>
@@ -15,13 +21,15 @@
 
 #define SMOKE_LIFE        18.0    // ukupno vreme zivota
 #define SMOKE_GROW        2.0     // koliko brzo dize pun radijus
-#define SMOKE_MAX_R       144.0   // pun radijus oblaka
-#define SMOKE_SPRITES     22      // spriteva po oblaku
+#define SMOKE_MAX_R       120.0   // pun radijus oblaka
+#define SMOKE_SPRITES     14      // spriteva po oblaku (manje = manje blješti)
 #define SMOKE_MAX_CLOUDS  8       // max istovremenih oblaka
 #define SMOKE_UPDATE      0.08    // interval update-a oblaka
 #define SMOKE_ID          679
+#define SMOKE_ALPHA       150.0   // max alpha (transparentno, bez additive glow-a)
 
 new g_smokeSpr;
+new g_pEnabled;
 
 // Oblaci: sprajt entiteti, centar, vreme starta, pravci po sprajtu
 new g_cloudEnt[SMOKE_MAX_CLOUDS][SMOKE_SPRITES];
@@ -34,10 +42,11 @@ public plugin_init()
 {
     register_plugin(PLUGIN, VERSION, AUTHOR);
 
-    register_cvar("csgo_cs2smoke_enabled", "1");
+    g_pEnabled = register_cvar("csgo_cs2smoke_enabled", "1");
 
     register_forward(FM_SetModel, "fwd_set_model", 0);
-    register_forward(FM_TraceLine, "fwd_traceline", 1);   // bullet-interakcija
+    // Fix: FM_TraceLine had wrong signature; use Ham_TraceAttack for bullet-smoke interaction
+    RegisterHam(Ham_TraceAttack, "worldspawn", "fwd_traceline", 1);
 
     RegisterHam(Ham_Think, "grenade", "fwd_think_grenade", 0);
     register_logevent("ev_round_end", 2, "1=Round_End");
@@ -47,7 +56,7 @@ public plugin_init()
 
 public plugin_precache()
 {
-    g_smokeSpr = precache_model("sprites/smoke_csgo.spr");
+    g_smokeSpr = precache_model("sprites/trinity_cubes/sg_smoke.spr");
 }
 
 public plugin_cfg()
@@ -62,6 +71,8 @@ public plugin_cfg()
 // ---------- Detekcija smoke granate ----------
 public fwd_set_model(ent, model[])
 {
+    if (!get_pcvar_num(g_pEnabled)) return FMRES_IGNORED;
+
     if (!pev_valid(ent)) return FMRES_IGNORED;
 
     static className[9];
@@ -77,6 +88,8 @@ public fwd_set_model(ent, model[])
 // ---------- Eksplozija + zivotni ciklus ----------
 public fwd_think_grenade(ent)
 {
+    if (!get_pcvar_num(g_pEnabled)) return HAM_IGNORED;
+
     if (!pev_valid(ent) || pev(ent, pev_iuser3) != SMOKE_ID)
         return HAM_IGNORED;
 
@@ -169,13 +182,22 @@ spawn_cloud(const Float:origin[3])
         g_cloudEnt[slot][s] = spr;
 
         set_pev(spr, pev_classname, "cs2smoke_spr");
-        engfunc(EngFunc_SetModel, spr, "sprites/smoke_csgo.spr");
+        engfunc(EngFunc_SetModel, spr, "sprites/trinity_cubes/sg_smoke.spr");
 
         set_pev(spr, pev_movetype, MOVETYPE_NONE);
         set_pev(spr, pev_solid, SOLID_NOT);
-        set_pev(spr, pev_rendermode, kRenderTransAdd);
-        set_pev(spr, pev_renderamt, 90.0);
-        set_pev(spr, pev_scale, 1.2);
+
+        // Custom (Gl): kRenderTransAdd + beli sprite = ogroman beli bljesak
+        // na ovoj mapi. Sivi alpha-blend izgleda kao dim, ne kao flashbang.
+        static Float:smokeColor[3];
+        smokeColor[0] = 170.0;
+        smokeColor[1] = 170.0;
+        smokeColor[2] = 170.0;
+
+        set_pev(spr, pev_rendermode, kRenderTransAlpha);
+        set_pev(spr, pev_rendercolor, smokeColor);
+        set_pev(spr, pev_renderamt, SMOKE_ALPHA);
+        set_pev(spr, pev_scale, 0.9);
 
         set_pev(spr, pev_origin, origin);
     }
@@ -206,12 +228,12 @@ public task_update_cloud(slot)
     new Float:radius = (age < SMOKE_GROW) ? (SMOKE_MAX_R * (age / SMOKE_GROW)) : SMOKE_MAX_R;
 
     // alpha: fade-in prvu sekundu, fade-out poslednje 2.5s
-    new Float:alpha = 90.0;
+    new Float:alpha = SMOKE_ALPHA;
 
     if (age < 1.0)
-        alpha = 90.0 * age;
+        alpha = SMOKE_ALPHA * age;
     else if (age > SMOKE_LIFE - 2.5)
-        alpha = 90.0 * ((SMOKE_LIFE - age) / 2.5);
+        alpha = SMOKE_ALPHA * ((SMOKE_LIFE - age) / 2.5);
 
     for (new s = 0; s < SMOKE_SPRITES; s++)
     {
@@ -234,7 +256,7 @@ public task_update_cloud(slot)
         set_pev(spr, pev_origin, pos);
 
         // unutrašnji spritevi su manji (gustina u sredini)
-        scale = 0.9 + drift * 1.8;
+        scale = 0.8 + drift * 1.5;
 
         set_pev(spr, pev_scale, scale);
         set_pev(spr, pev_renderamt, alpha);
@@ -318,8 +340,8 @@ public fwd_traceline(victim, attacker, Float:damage, Float:direction[3], traceha
                 engfunc(EngFunc_WriteCoord, pos[1]);
                 engfunc(EngFunc_WriteCoord, pos[2]);
                 write_short(g_smokeSpr);
-                write_byte(8);
-                write_byte(160);
+                write_byte(5);
+                write_byte(90);
                 message_end();
             }
 

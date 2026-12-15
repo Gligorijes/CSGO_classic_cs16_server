@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <fakemeta>
 #include <hamsandwich>
@@ -219,28 +225,36 @@ public touch_item(entity, touched)
 
 public forward_traceline(Float:start[3], Float:end[3], conditions, id, trace)
 {
-	if (!pev_valid(id) || !is_user_alive(id) || is_user_alive(get_tr2(trace, TR_pHit))) return FMRES_IGNORED;
+	// Custom (Gl): performance optimization - early out for non-players
+	if (!pev_valid(id) || !is_user_alive(id)) return FMRES_IGNORED;
+
+	// Custom (Gl): Only intercept bullet traces (conditions & 1)
+	// 1 = normal bullet trace, 2 = hull trace, etc.
+	if (!(conditions & 1)) return FMRES_IGNORED;
+
+	// Custom (Gl): Don't interfere with traces hitting players
+	new pHit = get_tr2(trace, TR_pHit);
+	if (pev_valid(pHit) && is_user_alive(pHit)) return FMRES_IGNORED;
 
 	static Float:endPoint[3];
-
 	get_tr2(trace, TR_vecEndPos, endPoint);
 
-	// custom (Gl): prefilter — ako nijedan shootable entitet nije blizu
-	// krajnje tacke, preskoci engine FindEntityInSphere/TraceModel ciklus
+	// Custom (Gl): Use cached shootable entities (refreshed at 2.5 Hz)
 	if (!ShootableNear(endPoint)) return FMRES_IGNORED;
 
-	new entity = 0, traceLine = 0;
-
-	while ((entity = engfunc(EngFunc_FindEntityInSphere, entity, endPoint, 20.0))) {
+	// Custom (Gl): Only check entities very close to end point (12 units vs 20)
+	new entity = 0, checked = 0;
+	while ((entity = engfunc(EngFunc_FindEntityInSphere, entity, endPoint, 12.0)) && checked < 8) {
+		checked++;
 		if (is_shootable_entity(entity)) {
+			static traceLine;
 			engfunc(EngFunc_TraceModel, start, end, HULL_POINT, entity, traceLine);
 
 			if (pev_valid(get_tr2(traceLine, TR_pHit))) {
-				get_tr2(traceLine, TR_vecEndPos, endPoint);
-				set_tr2(trace, TR_vecEndPos, endPoint);
-
+				static Float:endPoint2[3];
+				get_tr2(traceLine, TR_vecEndPos, endPoint2);
+				set_tr2(trace, TR_vecEndPos, endPoint2);
 				set_tr2(trace, TR_pHit, entity);
-
 				return FMRES_IGNORED;
 			}
 		}

@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_core — Skins Menu Module
 // Weapon skin picker, buy, random, add menus.
 
@@ -181,9 +187,11 @@ public random_skin_menu(id)
 	return PLUGIN_HANDLED;
 }
 
-public add_skin_menu(id)
+public add_skin_menu(id, level, cid)
 {
-	if (!csgo_check_account(id) || !(get_user_flags(id) & ADMIN_FLAG)) return PLUGIN_HANDLED;
+	if (!cmd_access(id, level, cid, 1)) return PLUGIN_HANDLED;
+
+	if (!id || !csgo_check_account(id)) return PLUGIN_HANDLED;
 
 	if (!playerData[id][SKINS_LOADED]) {
 		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CORE_INFO_LOADING");
@@ -365,7 +373,7 @@ public set_weapon_skin_handle(id, menu, item)
 
 		ArrayGetArray(skins, skinId, skin);
 
-		remove_active_skin(id, skin[SKIN_WEAPON_SHORT]);
+		remove_active_skin(id, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]);
 
 		set_skin(id, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME], skinId, 1);
 

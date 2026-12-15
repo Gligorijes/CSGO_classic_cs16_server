@@ -10,7 +10,7 @@ Svaki modul poseduje sopstvene tabele i izlaže javne native. Ostali moduli **ne
 
 | Sistem | Tabele (vlasnik) | Javni natives (API) |
 |--------|------------------|---------------------|
-| **csgo_core** | `csgo_skins`, `csgo_stattrak_skins`, `csgo_data` | `csgo_get_money`, `csgo_add_money`, `csgo_set_money`, `csgo_get_skin`, `csgo_give_skin`, `csgo_remove_skin`, `csgo_equip_skin`, `csgo_find_skin`, `csgo_get_skin_count`, `csgo_get_skin_rarity`, `csgo_is_skin_stattrak`, `csgo_get_equipped_stattrak`, `csgo_can_reward`, `csgo_get_min_players`, `csgo_mark_skin_stattrak`, `csgo_get_owned_skin_count`, `csgo_get_user_vip`, `csgo_get_user_svip`, `csgo_get_user_clan`, `csgo_get_clan_members`, `csgo_get_user_zeus`, `csgo_get_user_molotov` |
+| **csgo_core** | `csgo_skins`, `csgo_stattrak_skins`, `csgo_data` | `csgo_get_money`, `csgo_add_money`, `csgo_set_money`, `csgo_get_skin`, `csgo_give_skin`, `csgo_remove_skin`, `csgo_equip_skin`, `csgo_find_skin`, `csgo_get_skin_count`, `csgo_get_skin_rarity`, `csgo_is_skin_stattrak`, `csgo_get_equipped_stattrak`, `csgo_can_reward`, `csgo_get_min_players`, `csgo_mark_skin_stattrak`, `csgo_get_owned_skin_count`, `csgo_apply_default_knife`, `csgo_get_user_vip`, `csgo_get_user_svip`, `csgo_get_user_clan`, `csgo_get_clan_members`, `csgo_get_user_zeus`, `csgo_get_user_molotov` |
 | **csgo_levels** | `csgo_levels` | `csgo_get_case_tokens` |
 | **csgo_ranks** | `csgo_ranks`, `csgo_ranks_medals` | (samo čita core novac/kornice) |
 | **csgo_cases** | `csgo_case_inventory` | `csgo_give_case` (jedini izvor istine za kutije; nema nVault queue-a) |
@@ -25,7 +25,7 @@ Svaki modul poseduje sopstvene tabele i izlaže javne native. Ostali moduli **ne
 | **csgo_qol** | (nema tabela) | — |
 | **csgo_hud** | (nema tabela) | — |
 | **csgo_operations** | `csgo_operations` | — |
-| **csgo_clans** | `csgo_clans`, `csgo_clan_members` | `csgo_get_user_clan`, `csgo_get_clan_members` |
+| **csgo_clans** | `csgo_clans`, `csgo_clans_members`, `csgo_clans_applications`, `csgo_clans_wars` | `csgo_get_user_clan`, `csgo_get_clan_members` |
 | **csgo_accounts** | `csgo_accounts` | — |
 | **csgo_vip_svip** | ( koristi core naloge ) | `csgo_get_user_vip`, `csgo_get_user_svip` |
 

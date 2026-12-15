@@ -1,11 +1,22 @@
 @echo off
+setlocal
 cd /d "%~dp0"
 title CS 1.6 ReHLDS (LOCAL)
+
 echo Checking MySQL (XAMPP)...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=Get-Process mysqld -ErrorAction SilentlyContinue; if(-not $p){ Write-Host 'Starting MySQL...'; Start-Process 'C:\xampp\mysql_start.bat' -WorkingDirectory 'C:\xampp' -WindowStyle Hidden; Start-Sleep -Seconds 4 } else { Write-Host 'MySQL already running.' }"
-echo Starting ReHLDS LOCAL server (HIGH priority = hitreg)...
-rem HIGH prioritet: mereni su ~97ms OS scheduling stallovi svakih ~45s
-rem na radnoj masini (Windows + remote/desktop apps) koji uzrokuju
-rem propustene tickove i "lost" hitove. HIGH prioritet znatno smanjuje ovo.
-start "" /HIGH hlds.exe -console -game cstrike -condebug +ip 127.0.0.1 +port 27015 +map de_dust2 +maxplayers 16 -norestart +sys_ticrate 1000
-pause
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='SilentlyContinue'; if(-not (Get-Process mysqld)){ Write-Host 'Starting MySQL...'; Start-Process 'C:\xampp\mysql_start.bat' -WorkingDirectory 'C:\xampp' -WindowStyle Hidden }; $ok=$false; for($i=0;$i -lt 30;$i++){ $c=New-Object Net.Sockets.TcpClient; try{ $c.Connect('127.0.0.1',3306); $c.Close(); $ok=$true; break }catch{ Start-Sleep -Seconds 1 } }; if($ok){ Write-Host 'MySQL ready (127.0.0.1:3306).' } else { Write-Host 'WARNING: MySQL NOT ready on 127.0.0.1:3306 after 30s! CS:GO Mod ce raditi bez baze.' }"
+
+echo Rotating old logs...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\tools\rotate-logs.ps1"
+
+rem HIGH prioritet: umanjuje ~97ms OS scheduling stallove (Windows desktop).
+rem -condebug je uklonjen: qconsole.log je rastao do 725 MB.
+rem Watchdog: ako HLDS padne, loop ga automatski restartuje posle 5s.
+:server_loop
+echo [%date% %time%] Starting ReHLDS LOCAL server (HIGH priority)...
+rem -heapsize 131072 (128 MB): bez ovoga velike CS:GO mape (csgo_dust2_new,
+rem csgo_dust20, csgo_dust3) padaju sa "Cache_TryAlloc ... greater then free hunk".
+start "" /HIGH /WAIT hlds.exe -console -game cstrike +ip 127.0.0.1 +port 27015 +map de_dust2 +maxplayers 16 -norestart +sys_ticrate 1000 -heapsize 131072
+echo [%date% %time%] HLDS exited (code %errorlevel%). Restarting za 5s... (Ctrl+C ili zatvori prozor da zaustavis)
+timeout /t 5 /nobreak >nul
+goto server_loop

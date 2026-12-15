@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_cases — Menus Module
 // Box open/buy menus, rolling, inventory and admin give commands.
 
@@ -169,11 +175,9 @@ open_case(id, caseType)
 {
 	if (!is_user_connected(id) || !csgo_check_account(id)) return;
 
-	// Custom (Gl): kapija za nagrade
-	if (!csgo_can_reward(id)) {
-		client_print_color(id, id, "%s Rewards are disabled in this mode.", CHAT_PREFIX);
-		return;
-	}
+	// Custom (Gl): otvaranje kutije je inventory akcija, ne gameplay nagrada.
+	// Ne sme da zavisi od warmup/knife runde ili broja igraca — ranije je
+	// solo test uvek dobijao "Rewards are disabled in this mode.".
 
 	if (!playerData[id][PCASE_CASE][caseType] || !playerData[id][PCASE_KEY][caseType]) return;
 
@@ -289,24 +293,16 @@ stock roll_case_skin(id, caseType)
 	return candidates[random(count)];
 }
 
-// Checks whether the player already owns a skin (owned skins are cached from csgo_skins at connect)
+// Checks whether the player already owns a skin.
+// Custom (Gl): koristi core native (weapon+skin par) umesto poredjenja samo
+// po imenu skina. U csgo_skins.ini postoji 100+ istih imena na razlicitim
+// oruzjima (npr. "Dragon Lore" AK/AWP), pa je stari name-only cache bio
+// pogresan.
 stock has_skin(id, skinId)
 {
 	if (skinId < 0 || skinId >= ArraySize(skins)) return 0;
 
-	// Custom (Gl) fix: `skins` je ArrayCreate(skinsInfo) (struct), ne string
-	// array. Ranije je ArrayGetString vracao djubre i duplikati su prolazili.
-	static skin[skinsInfo], ownedName[64];
-
-	ArrayGetArray(skins, skinId, skin);
-
-	for (new i = 0; i < ArraySize(playerSkins[id]); i++) {
-		ArrayGetString(playerSkins[id], i, ownedName, charsmax(ownedName));
-
-		if (equal(ownedName, skin[SKIN_NAME])) return 1;
-	}
-
-	return 0;
+	return csgo_get_skin_count(id, skinId) > 0;
 }
 
 // SHOW INVENTORY: case + key counts per type

@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // CS:GO Inventory - GDD inventory module.
 // 
 // Reads the player's owned skins straight from the csgo_core-owned `csgo_skins`
@@ -69,7 +75,8 @@ new Array:playerStattrak[MAX_PLAYERS + 1];
 new playerMenuWeapon[MAX_PLAYERS + 1][32];
 
 new Array:skinConfigs;
-new Handle:sql, bool:sqlConnected;
+new Handle:sql, bool:sqlConnected, bool:sqlErrorLogged;
+new playerSession[MAX_PLAYERS + 1];
 
 public plugin_init()
 {
@@ -93,13 +100,27 @@ public plugin_cfg()
 {
 	clean_stale_files();
 
-	// Custom (Gl): zajednicki DB sloj (csgo_db.amxx) — handleovi su vlasnistvo csgo_db.
-	sql = csgo_db_sql();
+	set_task(0.1, "sql_init");
+}
 
+public sql_init()
+{
+	// Custom (Gl): zajednicki DB sloj (csgo_db.amxx) - handleovi su vlasnistvo csgo_db.
+	sql = csgo_db_sql();
 	sqlConnected = (csgo_db_connection() != Empty_Handle);
 
-	if (!sqlConnected)
-		log_to_file("csgo-error.log", "[CS:GO Mod] Inventory Init SQL Error: shared connection unavailable (pogledaj [CS:GO DB] u logu)");
+	if (!sqlConnected) {
+		if (!sqlErrorLogged) {
+			log_to_file("csgo-error.log", "[CS:GO Mod] Inventory Init SQL Error: shared connection unavailable (pogledaj [CS:GO DB] u logu)");
+			sqlErrorLogged = true;
+		}
+
+		set_task(2.0, "sql_init");
+
+		return;
+	}
+
+	sqlErrorLogged = false;
 }
 
 public plugin_end()
@@ -114,6 +135,8 @@ public plugin_end()
 
 public client_putinserver(id)
 {
+	playerSession[id]++;
+
 	reset_player_state(id);
 }
 
@@ -219,6 +242,9 @@ stock load_skins_config()
 			continue;
 		}
 
+		// SKINS_PATHS= je direktiva, nije skin linija.
+		if (containi(lineData, "SKINS_PATHS") > -1) continue;
+
 		// "Skin Name" "Model Path" "Submodel Index" "Price" "Rarity"
 		parse(lineData, tempValue[0], charsmax(tempValue[]), tempValue[1], charsmax(tempValue[]), tempValue[2], charsmax(tempValue[]),
 			tempValue[3], charsmax(tempValue[]), tempValue[4], charsmax(tempValue[]));
@@ -254,7 +280,7 @@ stock load_inventory(id, loadState)
 {
 	if (!is_user_connected(id)) return;
 
-	new playerName[64], playerSteamId[35], playerSafeName[64], queryData[512], tempId[2];
+	new playerName[64], playerSteamId[35], playerSafeName[64], queryData[512], tempId[3];
 
 	get_user_name(id, playerName, charsmax(playerName));
 	mysql_escape_string(playerName, playerSafeName, charsmax(playerSafeName));
@@ -262,7 +288,8 @@ stock load_inventory(id, loadState)
 	get_user_authid(id, playerSteamId, charsmax(playerSteamId));
 
 	tempId[0] = id;
-	tempId[1] = loadState;
+	tempId[1] = playerSession[id];
+	tempId[2] = loadState;
 
 	switch (get_save_type()) {
 		case SAVE_NAME: formatex(queryData, charsmax(queryData), "SELECT * FROM `csgo_skins` WHERE name = ^"%s^";", playerSafeName);
@@ -274,9 +301,9 @@ stock load_inventory(id, loadState)
 
 public inv_skins_handle(failState, Handle:query, error[], errorNum, data[], dataSize)
 {
-	new id = data[0], loadState = data[1];
+	new id = data[0], loadState = data[2];
 
-	if (!is_user_connected(id)) return;
+	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || data[1] != playerSession[id]) return;
 
 	if (failState) {
 		log_to_file("csgo-error.log", "[CS:GO] Inventory SQL Error: %s (%d)", error, errorNum);
@@ -357,7 +384,7 @@ stock load_stattrak(id, type)
 {
 	if (!is_user_connected(id)) return;
 
-	new playerName[64], playerSteamId[35], playerSafeName[64], queryData[512], tempId[2];
+	new playerName[64], playerSteamId[35], playerSafeName[64], queryData[512], tempId[3];
 
 	get_user_name(id, playerName, charsmax(playerName));
 	mysql_escape_string(playerName, playerSafeName, charsmax(playerSafeName));
@@ -365,7 +392,8 @@ stock load_stattrak(id, type)
 	get_user_authid(id, playerSteamId, charsmax(playerSteamId));
 
 	tempId[0] = id;
-	tempId[1] = type;
+	tempId[1] = playerSession[id];
+	tempId[2] = type;
 
 	if (type == ST_MENU) {
 		switch (get_save_type()) {
@@ -384,9 +412,9 @@ stock load_stattrak(id, type)
 
 public inv_stattrak_handle(failState, Handle:query, error[], errorNum, data[], dataSize)
 {
-	new id = data[0], queryType = data[1];
+	new id = data[0], queryType = data[2];
 
-	if (!is_user_connected(id)) return;
+	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || data[1] != playerSession[id]) return;
 
 	if (failState) {
 		log_to_file("csgo-error.log", "[CS:GO] StatTrak SQL Error: %s (%d)", error, errorNum);

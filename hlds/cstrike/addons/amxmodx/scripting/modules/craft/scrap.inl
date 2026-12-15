@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // csgo_craft — Scrap Module
 // Scrapping menu and crafting list.
 
@@ -262,6 +268,7 @@ public craft_list_handle(id, menu, item)
     // Mapiraj skinConfigs index -> core skins index preko native-a
     new coreSkinId = csgo_find_skin(skin[SC_WEAPON], skin[SC_NAME]);
     if (coreSkinId < 0) {
+        log_to_file("csgo-craft.log", "[NOT FOUND] craft: weapon='%s' skin='%s' configId=%d", skin[SC_WEAPON], skin[SC_NAME], configId);
         client_print_color(id, print_chat, "%s Skin nije prepoznat u core-u.", CHAT_PREFIX);
         return PLUGIN_HANDLED;
     }
@@ -269,7 +276,16 @@ public craft_list_handle(id, menu, item)
     playerData[id][SCRAPS] -= cost;
     save_scraps(id);
 
-    csgo_give_skin(id, coreSkinId);
+    // Custom (Gl): ako core odbije dodelu (npr. multiple skins off ili
+    // skinovi jos nisu ucitani), vrati scrapove. Ranije je igrac gubio scrap.
+    if (!csgo_give_skin(id, coreSkinId)) {
+        playerData[id][SCRAPS] += cost;
+        save_scraps(id);
+
+        client_print_color(id, print_chat, "%s Skin nije mogao biti dodat u inventar - scrapovi su vraceni.", CHAT_PREFIX);
+
+        return PLUGIN_HANDLED;
+    }
 
     // Test: provera indeksa skinova (privremeno)
     new coreSkinName[64];

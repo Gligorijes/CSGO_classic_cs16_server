@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <fakemeta>
 #include <cstrike>
@@ -375,7 +381,35 @@ public TaskKnifeEnforce()
         return;
     }
 
-    // Samo proveravamo da li je neko kupio nesto nedozvoljeno, ali NE oduzimamo oruzje svake sekunde igracima koji zele da igraju
+    // YaPB botovi kupe preko engine-a i zaobilaze clcmd blokadu. Zato ovde
+    // stvarno skidamo sve osim noza. Ako igrac ima samo noz, ne diramo ga
+    // (izbegavamo bespotrebno resetovanje animacije svake sekunde).
+    for (new i = 1; i <= get_maxplayers(); i++) {
+        if (!is_user_alive(i))
+            continue;
+
+        if (cs_get_user_team(i) != CS_TEAM_T && cs_get_user_team(i) != CS_TEAM_CT)
+            continue;
+
+        new weapons[32], weaponsNum, bool:hasOther;
+
+        get_user_weapons(i, weapons, weaponsNum);
+
+        for (new w = 0; w < weaponsNum; w++) {
+            if (weapons[w] != CSW_KNIFE) {
+                hasOther = true;
+                break;
+            }
+        }
+
+        if (!hasOther)
+            continue;
+
+        strip_user_weapons(i);
+
+        if (!user_has_weapon(i, CSW_KNIFE))
+            give_item(i, "weapon_knife");
+    }
 }
 
 public EvRoundEnd()

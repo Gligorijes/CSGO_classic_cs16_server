@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <fakemeta_util>
 #include <cstrike>
@@ -53,7 +59,7 @@ public plugin_init()
 
 	register_event("DeathMsg", "event_deathmsg", "a", "2>0");
 	register_event("HLTV", "event_new_round", "a", "1=0", "2=0");
-	register_logevent("event_round_end", 2, "1=Round_End");
+	register_logevent("event_round_end", 2, "0=World triggered", "1=Round_End");
 	register_event("TextMsg", "event_game_restart", "a", "2=#Game_Commencing", "2=#Game_will_restart_in");
 
 	register_think(molotovClassName, "think_molotov");
@@ -73,7 +79,13 @@ public plugin_precache()
 {
 	fireSprite = precache_model("sprites/flame.spr");
 	smokeSprite[0] = precache_model("sprites/black_smoke3.spr");
-	smokeSprite[1] = precache_model("sprites/steam1.spr");
+
+	// Custom (Gl): steam1.spr ne postoji u ovom buildu; fallback na black
+	// smoke da se ne salje model index 0.
+	if (file_exists("sprites/steam1.spr"))
+		smokeSprite[1] = precache_model("sprites/steam1.spr");
+	else
+		smokeSprite[1] = smokeSprite[0];
 
 	precache_sound("items/9mmclip1.wav");
 

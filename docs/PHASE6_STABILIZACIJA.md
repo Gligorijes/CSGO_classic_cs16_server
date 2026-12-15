@@ -1,7 +1,9 @@
 # Faza 6 — Stabilizacija, bezbednost i integritet podataka
 
 Datum: 2026-12-13
-Status: implementirano, kompajlirano (62/62), migracija primenjena na live uz backup.
+Status: implementirano, kompajlirano (62/62, 0 warning), migracija primenjena
+na live uz backup. Live je 2026-12-13. migriran ALTER-only varijantom
+(`scripts/phase6_alter_only.sql`) jer `csgo` DB korisnik nema `DROP`.
 
 Ovaj dokument opisuje šta je urađeno, kako je verifikovano i kako se vraća
 (rollback) ako zatreba.
@@ -16,9 +18,9 @@ Ovaj dokument opisuje šta je urađeno, kako je verifikovano i kako se vraća
   `PASSWORD_ITERATIONS = 1200`, salt iz `random_num`, bez `get_random_bytes`).
 - Legacy redovi (MD5 ili plaintext) se prihvataju **samo jednom** i automatski
   migriraju na novi format pri prvom uspešnom loginu.
-- Steam auto-login bypass je isključen po defaultu (`csgo_accounts_steam_autologin "0"`);
-  lozinka je obavezna. Cvar ostaje registrovan radi kompatibilnosti starih configa
-  (trenutno se ne koristi u logici).
+- Steam auto-login je sada **uključen** (`csgo_accounts_steam_autologin "1"`):
+  autorizovan Steam korisnik se vezuje za svoj SteamID bez dodatne CS:GO lozinke.
+  Za servere gde se traži posebna lozinka, postavi cvar na `0`.
 - Kolona `csgo_accounts.pass` proširena na `VARCHAR(192)` (idempotentnim
   `ALTER ... MODIFY` pri startu i u migraciji).
 
@@ -132,3 +134,34 @@ Rollback:
   zahtevalo novi native. Ako zatreba, sledeći korak je `csgo_clan_bank_commit`.
 - Backup putanje: dump `%TEMP%\csgo_mod-live-pre-phase6-*.sql`, izvorni
   snapshot `%TEMP%\csgo-pre-stabilization-*`, kolone `%TEMP%\csgo-columns.tsv`.
+
+---
+
+## 11. Dopuna 2026-12-15 — runtime verifikacija i fixevi
+
+- Build: **64/64 `.sma` OK, 0 error, 0 warning** (`scripting/compile_all.bat`).
+- HLDS runtime test (15.12.): boot na `de_dust2`, **58/58 pluginova running**,
+  deljeni DB sloj radi; skin katalog očišćen na **599 zvaničnih CS:GO/CS2 skinova**
+  (ranije 1206; 607 custom skinova uklonjeno).
+- `set_skin(id, weapon, ..., NONE)` fix (`modules/core/skin_ops.inl`): runtime
+  error 10 `Invalid index -1 (count: 1206)` se više ne javlja (meni default,
+  uklanjanje poslednje kopije, trade, nepoznat ACTIVE red iz baze).
+- Team knives: novi native `csgo_apply_default_knife` (session-only, bez DB-a i
+  inventara); stari `csgo_give_skin` faucet je uklonjen. Bug-granted
+  `M9 Bayonet | Doppler Sapphire` red je obrisan iz `csgo_skins`.
+- Map sweep (sve `csgo_*` mape):
+  - `csgo_cobblestone` i dalje ruši HLDS (`precache over 512 limit`) → mapa
+    onemogućena (sklonjena u `backups/disabled-maps/`, izbačena iz `maps.ini`).
+  - `csgo_dust2_new`, `csgo_dust20`, `csgo_dust3` padale sa
+    `Cache_TryAlloc ... greater then free hunk` → rešeno sa `-heapsize 131072`
+    u `start_public.bat` / `start_local.bat` (provereno: sve tri se učitavaju).
+  - Ostale `csgo_*` mape: OK (ukupno 18/22 testirano iz prvog prolaza + 3 fixovane).
+- DB cleanup: obrisano 19 stale redova u `csgo_skins` i 2 u `csgo_stattrak_skins`
+  (uklonjeni custom skinovi) + 1 bug-granted team knife red.
+- `tools/backup-db.ps1`: dump baze + kopija `secret.cfg` (rotacija 14);
+  napravljen dump `backups/db/csgo_mod-20261215-084524.sql`.
+- Start skripte: čekaju MySQL (3306) / Apache (80), HLDS watchdog auto-restart
+  posle 5 s (testirano kill-om HLDS-a); `send-rcon.ps1` ASCII-only (radi u
+  Windows PowerShell 5.1).
+- Nije testirano sa pravim ljudskim klijentom (nema klijenta u okruženju):
+  equip/unequip iz menija, trade, team knives in-game, cases otvaranje.

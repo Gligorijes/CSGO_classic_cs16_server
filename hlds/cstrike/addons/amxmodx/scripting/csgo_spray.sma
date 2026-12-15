@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <fakemeta>
 #include <fakemeta_util>
@@ -15,6 +21,13 @@
 #define SPRAY_WEAPONS 13
 #define DOT_DISTANCE 900.0
 #define DOT_LIFETIME 10.0
+#define SPRAY_RESET_TIME 0.35
+
+// Custom (Gl): m_flAccuracy / m_flLastFire su weapon memberi (OFFSET_ITEM_LINUX).
+// Postavljanjem accuracy na 0 pre hica uklanja se CS 1.6 random spread;
+// metak ide tacno tamo gde crosshair pokazuje, a pattern ostaje deterministicki.
+#define OFFSET_ACCURACY 62
+#define OFFSET_LAST_FIRE 63
 
 // Parametri po oruzju: vertikalna brzina (stepeni po metku, negativno = gore),
 // amplituda i frekvencija horizontalnog "sway"-a.
@@ -63,6 +76,8 @@ new g_pEnabled;
 new g_pStrength;
 new g_pTrainer;
 new g_pNoRecoil;   // Custom (Gl): no-recoil mod za merenje patterna
+new g_pPerfectAccuracy; // Custom (Gl): 0 random spread dok stojis/cučis
+new g_pViewbob;         // Custom (Gl): CS:GO-like viewmodel bob
 
 // Pattern po igracu: trenutno oruzje (index) + broj metaka u seriji
 new g_sprayWeapon[MAX_PLAYERS + 1];
@@ -86,12 +101,15 @@ public plugin_init()
     g_pStrength = register_cvar("csgo_spray_strength", "1.0");
     g_pTrainer = register_cvar("csgo_spray_trainer", "0");
     g_pNoRecoil = register_cvar("csgo_spray_norecoil", "0");   // 1 = view ne kickuje (pogledaj gde metci idu)
+    g_pPerfectAccuracy = register_cvar("csgo_spray_perfect_accuracy", "1");
+    g_pViewbob = register_cvar("csgo_spray_viewbob", "1");
 
     register_clcmd("say /sprayguide", "CmdSprayGuide", 0, "- pattern + tacke trenutnog oruzja");
     register_clcmd("say /spray", "CmdSprayToggleMenu", 0, "- spray podesavanja");
 
     for (new i = 0; i < sizeof(g_sprayClassNames); i++)
     {
+        RegisterHam(Ham_Weapon_PrimaryAttack, g_sprayClassNames[i], "FwdWeaponFirePre", 0);
         RegisterHam(Ham_Weapon_PrimaryAttack, g_sprayClassNames[i], "FwdWeaponFire", 1);
         RegisterHam(Ham_Item_Deploy, g_sprayClassNames[i], "FwdWeaponDeploy", 1);
     }
@@ -217,6 +235,14 @@ public FwdPlayerSpawn(id)
     g_sprayWeapon[id] = -1;
     g_sprayStep[id] = 0;
     RemoveSprayDots(id);
+
+    // Custom (Gl): CS:GO-like viewmodel bob (blago, ne preterano).
+    if (get_pcvar_num(g_pViewbob))
+    {
+        client_cmd(id, "cl_bob 0.015");
+        client_cmd(id, "cl_bobcycle 0.98");
+        client_cmd(id, "cl_bobup 0.5");
+    }
 }
 
 public FwdPlayerKilled(id)
@@ -228,6 +254,37 @@ public FwdPlayerKilled(id)
 public client_disconnected(id)
 {
     RemoveSprayDots(id);
+}
+
+// Pre-hook: ocisti CS 1.6 random spread PRE nego sto engine izracuna metak.
+// Samo kada igrac stoji/cuci na zemlji; u pokretu i skoku ostaje normalna
+// CS:GO/CS 1.6 nepouzdanost.
+public FwdWeaponFirePre(ent)
+{
+    if (!get_pcvar_num(g_pEnabled) || !get_pcvar_num(g_pPerfectAccuracy) || !pev_valid(ent))
+        return HAM_IGNORED;
+
+    new id = pev(ent, pev_owner);
+
+    if (id < 1 || id > MAX_PLAYERS || !is_user_alive(id) || !IsAccurateStance(id))
+        return HAM_IGNORED;
+
+    set_pdata_float(ent, OFFSET_ACCURACY, 0.0, OFFSET_ITEM_LINUX);
+
+    return HAM_IGNORED;
+}
+
+stock bool:IsAccurateStance(id)
+{
+    if (!(pev(id, pev_flags) & FL_ONGROUND))
+        return false;
+
+    static Float:vel[3];
+    pev(id, pev_velocity, vel);
+
+    new Float:speed = floatsqroot(vel[0] * vel[0] + vel[1] * vel[1] + vel[2] * vel[2]);
+
+    return speed <= 80.0;
 }
 
 public FwdWeaponFire(ent)
@@ -256,8 +313,8 @@ public FwdWeaponFire(ent)
         }
     }
 
-    // tap-fire reset: pauza > 0.15s = nova serija (kao Valorant)
-    if (get_gametime() - g_lastFire[id] > 0.15)
+    // tap-fire reset: pauza > 0.35s = nova serija (CS:GO-like)
+    if (get_gametime() - g_lastFire[id] > SPRAY_RESET_TIME)
         g_sprayStep[id] = 0;
 
     g_lastFire[id] = get_gametime();
@@ -302,6 +359,9 @@ public FwdWeaponFire(ent)
 
         set_pev(id, pev_punchangle, punch);
 
+        if (get_pcvar_num(g_pPerfectAccuracy) && IsAccurateStance(id))
+            set_pdata_float(ent, OFFSET_ACCURACY, 0.0, OFFSET_ITEM_LINUX);
+
         return HAM_IGNORED;
     }
 
@@ -313,6 +373,9 @@ public FwdWeaponFire(ent)
     // deterministickim patternom (pitch negativan = gore; ako testom bude
     // suprotno, samo negirati vrednosti u pattern generatoru).
     set_pev(id, pev_punchangle, punch);
+
+    if (get_pcvar_num(g_pPerfectAccuracy) && IsAccurateStance(id))
+        set_pdata_float(ent, OFFSET_ACCURACY, 0.0, OFFSET_ITEM_LINUX);
 
     g_sprayStep[id]++;
 

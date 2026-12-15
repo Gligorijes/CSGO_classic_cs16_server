@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <fakemeta>
 #include <hamsandwich>
@@ -71,10 +77,38 @@ public plugin_natives()
 
 public plugin_cfg()
 {
-    skinConfigs = ArrayCreate(skinConfigInfo);
+    if (!skinConfigs)
+        skinConfigs = ArrayCreate(skinConfigInfo);
+    else
+        ArrayClear(skinConfigs);
 
     set_task(0.1, "sql_init");
     set_task(0.5, "load_skins_config");
+}
+
+public plugin_end()
+{
+    if (skinConfigs)
+        ArrayDestroy(skinConfigs);
+}
+
+public csgo_reset_data()
+{
+    for (new i = 1; i <= MAX_PLAYERS; i++) {
+        playerData[i][LOADED] = false;
+        playerData[i][SCRAPS] = 0;
+        playerData[i][IN_MENU] = false;
+
+        g_tradeCount[i] = 0;
+    }
+
+    if (sql != Empty_Handle) {
+        new queryData[64];
+
+        formatex(queryData, charsmax(queryData), "DELETE FROM `csgo_scraps`;");
+
+        SQL_ThreadQuery(sql, "ignore_handle", queryData);
+    }
 }
 
 #include "modules/craft/config.inl"

@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 // CS:GO DB Layer — zajednicki MySQL sloj za sve CS:GO pluginove (custom, Gl).
 //
 // Pre ovoga je 11 pluginova otvaralo SVOJU konekciju (SQL_MakeDbTuple +
@@ -35,6 +41,7 @@ public plugin_natives()
 {
 	register_native("csgo_db_sql", "_csgo_db_sql");
 	register_native("csgo_db_connection", "_csgo_db_connection");
+	register_native("csgo_db_rebuild_tuple", "native_rebuild_tuple");
 }
 
 ensure_tuple()
@@ -47,6 +54,13 @@ ensure_tuple()
 	get_cvar_string("csgo_sql_user", user, charsmax(user));
 	get_cvar_string("csgo_sql_pass", pass, charsmax(pass));
 	get_cvar_string("csgo_sql_db", db, charsmax(db));
+
+	// Security warning for insecure defaults (root/no password)
+	// In production, secret.cfg MUST override these with proper credentials
+	if (equal(user, "root") && (strlen(pass) == 0 || equal(pass, "password"))) {
+		log_to_file("csgo-error.log", "[CS:GO DB] WARNING: Using insecure default credentials (root/no password). For production, create secret.cfg with dedicated DB user!");
+		// Don't fail here - allow tuple creation, connection will fail later if needed
+	}
 
 	g_Tuple = SQL_MakeDbTuple(host, user, pass, db);
 }
@@ -89,6 +103,32 @@ public _csgo_db_connection(plugin, params)
 	}
 
 	return _:g_Connection;
+}
+
+// Custom (Gl): Force rebuild of DB tuple after config exec (csgo_mod.cfg + secret.cfg)
+// Poziva se iz csgo_core plugin_cfg nakon exec configova.
+public native_rebuild_tuple()
+{
+	// Oslobodi stari tuple ako postoji
+	if (g_Tuple != Empty_Handle) {
+		SQL_FreeHandle(g_Tuple);
+		g_Tuple = Empty_Handle;
+	}
+
+	// Oslobodi staru konekciju
+	if (g_Connection != Empty_Handle) {
+		SQL_FreeHandle(g_Connection);
+		g_Connection = Empty_Handle;
+	}
+
+	g_ErrorLogged = false;
+
+	// Ponovo ucita cvars i napravi novi tuple
+	ensure_tuple();
+
+	log_to_file("csgo-error.log", "[CS:GO DB] Tuple rebuilt after config reload");
+
+	return 1;
 }
 
 stock bool:db_ping()

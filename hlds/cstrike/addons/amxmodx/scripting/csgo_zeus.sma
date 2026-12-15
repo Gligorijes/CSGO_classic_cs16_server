@@ -1,3 +1,9 @@
+// ===========================================================================
+// Project owner: Gligorije (STEAM_0:1:609052070)
+// CS:GO Classic 1.6 custom server build
+// Original upstream authors/credits are preserved below and in register_plugin().
+// ===========================================================================
+
 #include <amxmodx>
 #include <fakemeta_util>
 #include <hamsandwich>
@@ -62,7 +68,12 @@ public plugin_natives()
 
 public plugin_precache()
 {
-	boltSprite = precache_model(beamSprite);
+	// Custom (Gl): laserbeam.spr ne postoji u ovom buildu; fallback da se
+	// ne salje model index 0.
+	if (file_exists(beamSprite))
+		boltSprite = precache_model(beamSprite);
+	else
+		boltSprite = precache_model("sprites/flame.spr");
 
 	precache_sound("items/9mmclip1.wav");
 
