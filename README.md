@@ -133,6 +133,9 @@ runda na pocetku mape (`csgo_round_knife`).
 - **Tick spike ~95 ms** — i dalje prisutan u `bench.log` (~45 s period, i na
   praznom serveru); nije uzrok plugin kod. Treba dedikovana mašina ili dalja
   izolacija OS/Steam sloja.
+- **Clan bank nije transakcion** — klanski bankarski tokovi su i dalje
+  memory-authoritative sa full-row upisom (nema `csgo_clan_bank_commit`);
+  sledeći korak ako zatreba. Trade je atomski (Phase 6).
 - **CRC mismatch warninge** za engine/server — normalno kada se koriste
   ReHLDS/ReGameDLL, ne uticu na igru.
 

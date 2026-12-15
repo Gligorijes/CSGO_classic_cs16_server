@@ -9,7 +9,7 @@ Originalni autori i licence ostaju u `register_plugin()` i zaglavljima fajlova.
 ## Završeno
 
 - [x] Ownership header u svih 128 `.sma` / `.inl` source fajlova.
-- [x] Build: 63/63 plugina, 0 error, 0 warning.
+- [x] Build: 64/64 plugina, 0 error, 0 warning (15.12.2026; 58 aktivnih u plugins.ini).
 - [x] MySQL shared layer + `csgo` DB korisnik, ALTER-only migracija.
 - [x] Steam auto-login preko `client_authorized` (nema vise login spama).
 - [x] Case opening vise ne zavisi od reward gate-a (solo test radi).
