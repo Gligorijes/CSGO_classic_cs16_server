@@ -85,8 +85,8 @@ STYLES = [
 
 CELL = 48
 SHEET_COLS = 5
-SHEET_W = CELL * SHEET_COLS          # 240
-SHEET_H = CELL * 4                   # 192
+SHEET_W = 256                        # power-of-two: GoldSrc HUD sprite loader
+SHEET_H = 256                        # trazi 2^n dimenzije (240x192 nije se ucitavao)
 
 T_BG = 255  # transparent index for ALPHATEST
 T_OUTLINE = 1
@@ -166,13 +166,13 @@ HUD_MANIFEST_TEMPLATE = """\
 weapon\t\t\t320 320hud1\t0\t208\t80\t20
 weapon_s\t\t320 320hud1\t0\t228\t80\t20
 ammo\t\t\t320 640hud7\t120\t72\t24\t24
-crosshair\t\t320 crosshairs\t24\t0\t24\t24
-autoaim\t\t\t320 crosshairs\t0\t72\t24\t24
+crosshair\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
+autoaim\t\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
 weapon\t\t\t640 640hud2\t0\t90  170\t45
 weapon_s\t\t640 640hud5\t0\t90  170\t45
 ammo\t\t\t640 640hud7\t120\t72\t24\t24
-crosshair\t\t640 crosshairs\t24\t0\t24\t24
-autoaim\t\t\t640 crosshairs\t0\t72\t24\t24
+crosshair\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
+autoaim\t\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
 zoom\t\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
 zoom_autoaim\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
 """

@@ -121,13 +121,38 @@ new const g_iWpnHud[MAX_WPN + 1][8] = {
 new g_iStyle[33];
 new g_iColorIdx[33];
 new g_iLastWpn[33];
-new bool:g_bApplied[33];     // custom HUD manifest + FOV 89 trenutno aktivni
+new bool:g_bApplied[33];     // sprite rezim aktivan (blokira engine WeaponList/CurWeapon)
+new bool:g_bSending[33];     // upravo saljemo nasu WeaponList/CurWeapon poruku
+
+// Debug (privremeno, dok ne proradi crosshair)
+new g_iDbgSync[33];
+new g_iDbgHookWl[33];
+new g_iDbgHookCw[33];
+
+#define HUD_HIDE_CROSS ((1<<6) + (1<<1))
+#define HUD_DRAW_CROSS (1<<7)
 
 new g_msgWeaponList;
 new g_msgSetFOV;
+new g_msgCurWeapon;
+new g_msgHideWeapon;
 
 new g_Vault;
 new g_pEnabled;
+new g_szMap[32];
+
+public plugin_cfg()
+{
+    get_mapname(g_szMap, charsmax(g_szMap));
+}
+
+// Na aimbotz trening mapi privremeno koristimo native crosshair (sprite rezim
+// u sebi blokira engine CurWeapon poruke, sto bi pokvarilo infinite ammo iz
+// yapb_aim_botz plugina).
+stock bool:IsAimbotzMap()
+{
+    return equali(g_szMap, "aimbotz") ? true : false;
+}
 
 public plugin_init()
 {
@@ -143,9 +168,11 @@ public plugin_init()
 
     g_msgWeaponList = get_user_msgid("WeaponList");
     g_msgSetFOV = get_user_msgid("SetFOV");
+    g_msgCurWeapon = get_user_msgid("CurWeapon");
+    g_msgHideWeapon = get_user_msgid("HideWeapon");
 
     register_message(g_msgWeaponList, "Hook_WeaponList");
-    register_message(g_msgSetFOV, "Hook_SetFOV");
+    register_message(g_msgCurWeapon, "Hook_CurWeapon");
 
     register_event("CurWeapon", "Event_CurWeapon", "be", "1=1");
     register_event("ResetHUD", "Event_ResetHUD", "be");
@@ -202,9 +229,16 @@ public client_putinserver(id)
 {
     g_iLastWpn[id] = -1;
     g_bApplied[id] = false;
+    g_iDbgSync[id] = 0;
+    g_iDbgHookWl[id] = 0;
+    g_iDbgHookCw[id] = 0;
 
     if (is_user_bot(id) || is_user_hltv(id))
         return;
+
+    new uname[32];
+    get_user_name(id, uname, charsmax(uname));
+    log_to_file("xh-debug.log", "[connect] id=%d name=%s", id, uname);
 
     SetDefaults(id);
     LoadSettings(id);
@@ -245,7 +279,10 @@ public Event_CurWeapon(id)
 
     new w = get_user_weapon(id);
 
-    if (w != g_iLastWpn[id])
+    // Kao u Covert-u: u sprite rezimu re-sinhronizujemo HUD na svaki CurWeapon
+    // event (promena oruzja, pucanj, reload...), jer smo blokirali engine
+    // WeaponList/CurWeapon poruke.
+    if (w != g_iLastWpn[id] || (g_iStyle[id] != STYLE_NATIVE && get_pcvar_num(g_pEnabled) && !IsAimbotzMap()))
     {
         g_iLastWpn[id] = w;
         SyncWeapon(id, false);
@@ -263,12 +300,6 @@ stock bool:IsSniperWeapon(w)
     return (w == CSW_AWP || w == CSW_SCOUT || w == CSW_G3SG1 || w == CSW_SG550);
 }
 
-stock bool:IsSniperName(const name[])
-{
-    return (equal(name, "weapon_awp") || equal(name, "weapon_scout")
-         || equal(name, "weapon_g3sg1") || equal(name, "weapon_sg550"));
-}
-
 stock GetManifestName(id, buf[], len)
 {
     formatex(buf, len, "csgo_xh/m%02d_%s", g_iStyle[id] + 1, g_szSpriteColor[g_iColorIdx[id]]);
@@ -276,8 +307,42 @@ stock GetManifestName(id, buf[], len)
 
 stock Msg_SetFOV(id, fovDeg)
 {
+    if (g_iDbgSync[id] > 0)
+    {
+        g_iDbgSync[id]--;
+        log_to_file("xh-debug.log", "[send FOV] id=%d fov=%d", id, fovDeg);
+    }
+
     message_begin(MSG_ONE, g_msgSetFOV, _, id);
     write_byte(fovDeg);
+    message_end();
+}
+
+stock Msg_CurWeapon(id, active, weaponByte, clip)
+{
+    if (g_iDbgSync[id] > 0)
+    {
+        g_iDbgSync[id]--;
+        log_to_file("xh-debug.log", "[send CW] id=%d active=%d wb=%d clip=%d sending=%d", id, active, weaponByte, clip, g_bSending[id]);
+    }
+
+    new bool:oldSending = g_bSending[id];
+    g_bSending[id] = true;
+
+    message_begin(MSG_ONE, g_msgCurWeapon, _, id);
+    write_byte(active);
+    write_byte(weaponByte);
+    write_byte(clip);
+    message_end();
+
+    g_bSending[id] = oldSending;
+}
+
+// Kao u Covert-u: HideWeapon flagovi za sakrivanje native crosshaira.
+stock HideNormalCrosshair(id, bool:hide)
+{
+    message_begin(MSG_ONE, g_msgHideWeapon, _, id);
+    write_byte(hide ? HUD_HIDE_CROSS : HUD_DRAW_CROSS);
     message_end();
 }
 
@@ -287,6 +352,16 @@ stock SendWeaponList(id, const name[])
 
     if (w < 1 || w > MAX_WPN)
         return;
+
+    if (g_iDbgSync[id] > 0)
+    {
+        g_iDbgSync[id]--;
+        log_to_file("xh-debug.log", "[send WL] id=%d w=%d name=%s a1=%d a2=%d a3=%d a4=%d slot=%d id=%d flags=%d sending=%d",
+            id, w, name, g_iWpnHud[w][0], g_iWpnHud[w][1], g_iWpnHud[w][2], g_iWpnHud[w][3], g_iWpnHud[w][4], 2, g_iWpnHud[w][7], g_bSending[id]);
+    }
+
+    new bool:oldSending = g_bSending[id];
+    g_bSending[id] = true;
 
     message_begin(MSG_ONE, g_msgWeaponList, _, id);
     write_string(name);
@@ -299,6 +374,8 @@ stock SendWeaponList(id, const name[])
     write_byte(2);      // CSW_SHIELD placeholder (kao u Covert-u)
     write_byte(g_iWpnHud[w][7]);
     message_end();
+
+    g_bSending[id] = oldSending;
 }
 
 // Vrati standardni HUD manifest + normalan FOV (za native rezim, disable, snajpere).
@@ -319,23 +396,35 @@ stock SyncWeapon(id, bool:force)
     if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
         return;
 
-    new w = get_user_weapon(id);
+    new clip, ammo;
+    new w = get_user_weapon(id, clip, ammo);
 
     if (w < 1 || w > MAX_WPN)
         return;
+
+    if (force || g_iDbgSync[id] < 12)
+    {
+        if (force)
+            g_iDbgSync[id] = 12;
+
+        log_to_file("xh-debug.log", "[Sync] id=%d force=%d w=%d clip=%d style=%d color=%d applied=%d", id, force, w, clip, g_iStyle[id], g_iColorIdx[id], g_bApplied[id]);
+    }
 
     g_iLastWpn[id] = w;
 
     if (!get_pcvar_num(g_pEnabled))
     {
         RestoreStandardHud(id, w, force);
+        HideNormalCrosshair(id, false);
         client_cmd(id, "crosshair 1");
+        g_bApplied[id] = false;
         return;
     }
 
-    if (g_iStyle[id] == STYLE_NATIVE)
+    if (g_iStyle[id] == STYLE_NATIVE || IsAimbotzMap())
     {
         RestoreStandardHud(id, w, force);
+        HideNormalCrosshair(id, false);
 
         client_cmd(id, "crosshair 1");
         client_cmd(id, "cl_crosshair_color ^"%d %d %d^"",
@@ -345,72 +434,84 @@ stock SyncWeapon(id, bool:force)
         client_cmd(id, "cl_crosshair_size ^"small^"");
         client_cmd(id, "cl_crosshair_translucent 0");
         client_cmd(id, "cl_dynamiccrosshair 0");
-
-        return;
-    }
-
-    // Sprite (HUD manifest) crosshair: ugasi native proceduralni crosshair.
-    client_cmd(id, "crosshair 0");
-
-    if (IsSniperWeapon(w))
-    {
-        // Snajperi: standardni scope; samo skini FOV 89 ako je bio aktivan.
-        if (g_bApplied[id] || force)
-        {
-            SendWeaponList(id, g_szWpnName[w]);
-            Msg_SetFOV(id, 90);
-        }
-
         g_bApplied[id] = false;
         return;
     }
 
-    // Ne-snajper: nas HUD manifest + FOV 89 -> klijent crta "zoom" sprite
-    // (nas crosshair) na centru ekrana.
+    // Sprite (HUD manifest) crosshair: sakrij native proceduralni crosshair
+    // (HideWeapon flag + crosshair 0). Engine WeaponList/CurWeapon poruke su
+    // blokirane u Hook_WeaponList / Hook_CurWeapon dok je g_bApplied aktivan;
+    // mi saljemo sopstvene (kao CSGO Classy Covert).
+    client_cmd(id, "crosshair 0");
+    HideNormalCrosshair(id, true);
+
+    if (IsSniperWeapon(w))
+    {
+        // Snajperi: standardni manifest (scope) pod HUD id-om 2 + sinhronizacija.
+        SendWeaponList(id, g_szWpnName[w]);
+        Msg_CurWeapon(id, 1, 2, clip);
+        g_bApplied[id] = true;
+        return;
+    }
+
+    // Ne-snajper: nas HUD manifest + Covert redosled poruka:
+    // WeaponList(manifest) -> SetFOV(89) -> CurWeapon(1, 2, clip) -> SetFOV(90)
     new manifest[64];
     GetManifestName(id, manifest, charsmax(manifest));
 
     SendWeaponList(id, manifest);
     Msg_SetFOV(id, 89);
+    Msg_CurWeapon(id, 1, 2, clip);
+    Msg_SetFOV(id, 90);
     g_bApplied[id] = true;
 }
 
-// Hvata odlaznu WeaponList poruku i menja ime oruzja u ime naseg HUD manifesta.
+stock bool:ShouldBlockEngineHud(id)
+{
+    if (id < 1 || id > 32 || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+        return false;
+
+    if (!get_pcvar_num(g_pEnabled) || g_iStyle[id] == STYLE_NATIVE || IsAimbotzMap())
+        return false;
+
+    if (g_bSending[id])
+        return false;
+
+    return true;
+}
+
+// Blokira engine WeaponList poruke u sprite rezimu (mi saljemo svoje).
 public Hook_WeaponList(msgid, dest, id)
 {
-    if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
-        return PLUGIN_CONTINUE;
+    new block = ShouldBlockEngineHud(id) ? 1 : 0;
 
-    if (!get_pcvar_num(g_pEnabled) || g_iStyle[id] == STYLE_NATIVE)
-        return PLUGIN_CONTINUE;
+    if (id >= 1 && id <= 32 && g_iDbgHookWl[id] < 25)
+    {
+        g_iDbgHookWl[id]++;
+        new nm[64];
+        get_msg_arg_string(1, nm, charsmax(nm));
+        log_to_file("xh-debug.log", "[hook WL] id=%d dest=%d sending=%d applied=%d block=%d name='%s'", id, dest, g_bSending[id], g_bApplied[id], block, nm);
+    }
 
-    new name[64];
-    get_msg_arg_string(1, name, charsmax(name));
-
-    if (IsSniperName(name) || containi(name, "csgo_xh/") == 0)
-        return PLUGIN_CONTINUE;
-
-    new manifest[64];
-    GetManifestName(id, manifest, charsmax(manifest));
-    set_msg_arg_string(1, manifest);
+    if (block)
+        return PLUGIN_HANDLED;
 
     return PLUGIN_CONTINUE;
 }
 
-// Sprjecava da engine vrati FOV na 90 dok je aktivan HUD crosshair na ne-snajperu
-// (FOV 89 drzi klijent u "zoom" stanju u kom crta nas zoom sprite).
-public Hook_SetFOV(msgid, dest, id)
+// Blokira engine CurWeapon poruke u sprite rezimu (mi saljemo svoje sa HUD id 2).
+public Hook_CurWeapon(msgid, dest, id)
 {
-    if (id < 1 || id > 32 || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
-        return PLUGIN_CONTINUE;
+    new block = ShouldBlockEngineHud(id) ? 1 : 0;
 
-    if (!get_pcvar_num(g_pEnabled) || g_iStyle[id] == STYLE_NATIVE)
-        return PLUGIN_CONTINUE;
+    if (id >= 1 && id <= 32 && g_iDbgHookCw[id] < 25)
+    {
+        g_iDbgHookCw[id]++;
+        log_to_file("xh-debug.log", "[hook CW] id=%d dest=%d sending=%d applied=%d block=%d a1=%d a2=%d a3=%d", id, dest, g_bSending[id], g_bApplied[id], block, get_msg_arg_int(1), get_msg_arg_int(2), get_msg_arg_int(3));
+    }
 
-    new fov = get_msg_arg_int(1);
-
-    if (fov == 90 && !IsSniperWeapon(get_user_weapon(id)))
-        set_msg_arg_int(1, get_msg_argtype(1), 89);
+    if (block)
+        return PLUGIN_HANDLED;
 
     return PLUGIN_CONTINUE;
 }
