@@ -58,29 +58,35 @@ COLOR_RGB = {
 }
 
 # name, default color, thickness(px, even), gap(px), arm length(px), dot diameter (0 = none)
-# Canvas is 128x128; values are in canvas pixels (roughly 1.5x CS2 1080p pixels).
+# HUD zoom-sprite cell is 48x48 px (drawn 1:1 in HUD pixels; Covert-style).
+# Values are in cell pixels (comparable to CS2 1080p pixel sizes).
 STYLES = [
-    ("ZywOo",    "white",  2,  5,  9, 0),
-    ("donk",     "green",  4,  3, 10, 4),
-    ("ropz",     "green",  2,  8, 12, 0),
-    ("m0NESY",   "cyan",   2,  4,  7, 0),
-    ("sh1ro",    "green",  2,  6, 10, 0),
-    ("molodoy",  "white",  2,  4,  7, 0),
-    ("flameZ",   "cyan",   2,  9,  9, 0),
-    ("frozen",   "green",  4,  4,  7, 4),
-    ("KSCERATO", "cyan",   4,  3,  7, 4),
-    ("Spinx",    "green",  2,  9, 12, 0),
-    ("Twistzz",  "green",  4,  4,  8, 0),
-    ("mezii",    "cyan",   4,  4,  7, 4),
-    ("Senzu",    "green",  4,  3,  8, 4),
-    ("XANTARES", "green",  4, 14, 16, 0),
-    ("YEKINDAR", "green",  4,  3,  8, 4),
-    ("xertioN",  "blue",   6,  5, 10, 6),
-    ("torzsi",   "green",  2,  8, 13, 0),
-    ("NiKo",     "green",  4,  4,  8, 0),
-    ("iM",       "cyan",   2, 10, 10, 0),
-    ("b1t",      "green",  4,  3,  8, 4),
+    ("ZywOo",    "white",  2,  3,  6, 0),
+    ("donk",     "green",  4,  2,  5, 4),
+    ("ropz",     "green",  2,  5,  7, 0),
+    ("m0NESY",   "cyan",   2,  3,  4, 0),
+    ("sh1ro",    "green",  2,  4,  6, 0),
+    ("molodoy",  "white",  2,  3,  4, 0),
+    ("flameZ",   "cyan",   2,  6,  5, 0),
+    ("frozen",   "green",  4,  3,  4, 4),
+    ("KSCERATO", "cyan",   4,  2,  4, 4),
+    ("Spinx",    "green",  2,  6,  7, 0),
+    ("Twistzz",  "green",  4,  3,  5, 0),
+    ("mezii",    "cyan",   4,  3,  4, 4),
+    ("Senzu",    "green",  4,  2,  5, 4),
+    ("XANTARES", "green",  4,  9, 11, 0),
+    ("YEKINDAR", "green",  4,  2,  5, 4),
+    ("xertioN",  "blue",   4,  4,  6, 4),
+    ("torzsi",   "green",  2,  5,  8, 0),
+    ("NiKo",     "green",  4,  3,  5, 0),
+    ("iM",       "cyan",   2,  6,  6, 0),
+    ("b1t",      "green",  4,  2,  4, 4),
 ]
+
+CELL = 48
+SHEET_COLS = 5
+SHEET_W = CELL * SHEET_COLS          # 240
+SHEET_H = CELL * 4                   # 192
 
 T_BG = 255  # transparent index for ALPHATEST
 T_OUTLINE = 1
@@ -110,8 +116,8 @@ def write_spr(path, width, height, frames, fmt, palette, spr_type=2):
 # ---------------------------------------------------------------------------
 # Crosshair rasterizer (ALPHATEST: 255 transparent, 1 black outline, 0 color)
 # ---------------------------------------------------------------------------
-def build_crosshair_pixels(thickness, gap, length, dot, size=128):
-    c = size // 2  # 64
+def build_crosshair_pixels(thickness, gap, length, dot, size=CELL):
+    c = size // 2
     px = bytearray([T_BG]) * (size * size)
     half = thickness // 2
 
@@ -155,33 +161,73 @@ def build_crosshair_pixels(thickness, gap, length, dot, size=128):
     return px
 
 
+HUD_MANIFEST_TEMPLATE = """\
+12
+weapon\t\t\t320 320hud1\t0\t208\t80\t20
+weapon_s\t\t320 320hud1\t0\t228\t80\t20
+ammo\t\t\t320 640hud7\t120\t72\t24\t24
+crosshair\t\t320 crosshairs\t24\t0\t24\t24
+autoaim\t\t\t320 crosshairs\t0\t72\t24\t24
+weapon\t\t\t640 640hud2\t0\t90  170\t45
+weapon_s\t\t640 640hud5\t0\t90  170\t45
+ammo\t\t\t640 640hud7\t120\t72\t24\t24
+crosshair\t\t640 crosshairs\t24\t0\t24\t24
+autoaim\t\t\t640 crosshairs\t0\t72\t24\t24
+zoom\t\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
+zoom_autoaim\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
+"""
+
+
 def gen_crosshairs():
     """
-    8 files (one per color), each 128x128 with 20 frames (one frame per pro style).
-
-    The plugin draws ONE env_sprite per player and selects the style via pev_frame
-    (0..19) and the color via the sprite file. This keeps the precache table tiny
-    (8 sprites instead of 160) - 160 sprites overflowed the 512 model precache limit
-    on big CS:GO maps.
+    Covert-style HUD crosshairs (works on vanilla CS 1.6 clients, no client mod):
+      - 8 color sprite sheets sprites/csgo_xh/sheet_<color>.spr (240x192, ALPHATEST):
+        5x4 grid of 48x48 cells, one cell per pro style.
+      - 160 HUD manifests sprites/csgo_xh/m<NN>_<color>.txt (weapon_*.txt layout)
+        whose "zoom"/"zoom_autoaim" element points at the style's cell. The plugin
+        sends WeaponList with the manifest name and keeps client FOV at 89 so the
+        client draws the zoom sprite (our crosshair) at screen center.
     """
     os.makedirs(XH_DIR, exist_ok=True)
-    # remove previous crosshair files (old per-style layout or stale ztmp)
-    for p in glob.glob(os.path.join(XH_DIR, "*.spr")) + glob.glob(os.path.join(XH_DIR, "*.ztmp")):
-        os.remove(p)
-    count = 0
-    # cache style pixels once
-    style_pixels = [build_crosshair_pixels(thick, gap, length, dot)
-                    for (_name, _color, thick, gap, length, dot) in STYLES]
+    # wipe previous crosshair files (c_*.spr env_sprite era, sNN_*.spr, old txt/ztmp)
+    for pat in ("*.spr", "*.txt", "*.ztmp"):
+        for p in glob.glob(os.path.join(XH_DIR, pat)):
+            os.remove(p)
+
+    style_cells = []
+    for si, (name, color, thick, gap, length, dot) in enumerate(STYLES):
+        cell = build_crosshair_pixels(thick, gap, length, dot, CELL)
+        col_i = si % SHEET_COLS
+        row_i = si // SHEET_COLS
+        style_cells.append((col_i * CELL, row_i * CELL, cell))
+
     for col in COLORS:
         pal = [(0, 0, 0)] * 256
         pal[T_COLOR] = COLOR_RGB[col]
         pal[T_OUTLINE] = (0, 0, 0)
         pal[T_BG] = (64, 64, 64)
-        frames = [(-64, 64, 128, 128, bytes(px)) for px in style_pixels]
-        path = os.path.join(XH_DIR, "c_%s.spr" % col)
-        write_spr(path, 128, 128, frames, FMT_ALPHATEST, pal)
-        count += 1
-    return count
+        sheet = bytearray([T_BG]) * (SHEET_W * SHEET_H)
+        for (cx, cy, cell) in style_cells:
+            for y in range(CELL):
+                src = y * CELL
+                dst = (cy + y) * SHEET_W + cx
+                sheet[dst:dst + CELL] = cell[src:src + CELL]
+        path = os.path.join(XH_DIR, "sheet_%s.spr" % col)
+        write_spr(path, SHEET_W, SHEET_H,
+                  [(-SHEET_W // 2, SHEET_H // 2, SHEET_W, SHEET_H, bytes(sheet))],
+                  FMT_ALPHATEST, pal)
+        # manifests for every style in this color
+        for si, (cx, cy, _cell) in enumerate(style_cells):
+            txt = HUD_MANIFEST_TEMPLATE.format(spr="csgo_xh/sheet_%s" % col,
+                                               x=cx, y=cy, w=CELL, h=CELL)
+            mpath = os.path.join(XH_DIR, "m%02d_%s.txt" % (si + 1, col))
+            with open(mpath, "w", encoding="ascii", newline="\r\n") as f:
+                f.write(txt)
+    return len(COLORS) * len(STYLES)
+
+
+def gen_crosshair_manifest_files_count():
+    return len(COLORS) * len(STYLES)
 
 
 # ---------------------------------------------------------------------------
@@ -400,11 +446,10 @@ def write_png(path, w, h, rgba):
 
 def preview_crosshairs(outdir):
     os.makedirs(outdir, exist_ok=True)
-    scale = 2
-    tile_c = 128 * scale + 8
-    cols = 5
+    scale = 4
+    tile_c = CELL * scale + 8
+    cols = SHEET_COLS
     rows = (len(STYLES) + cols - 1) // cols
-    # full contact sheet: style i rendered in its default color
     W = cols * tile_c; H = rows * tile_c
     canvas = bytearray([32, 34, 38, 255] * (W * H))
 
@@ -418,10 +463,10 @@ def preview_crosshairs(outdir):
     for si, (name, color, thick, gap, length, dot) in enumerate(STYLES):
         px = build_crosshair_pixels(thick, gap, length, dot)
         col = COLOR_RGB[color]
-        tile = bytearray(128 * scale * 128 * scale * 4)
-        for y in range(128):
-            for x in range(128):
-                v = px[y * 128 + x]
+        tile = bytearray(CELL * scale * CELL * scale * 4)
+        for y in range(CELL):
+            for x in range(CELL):
+                v = px[y * CELL + x]
                 if v == T_BG:
                     rgb = (58, 62, 70)
                 elif v == T_OUTLINE:
@@ -430,11 +475,11 @@ def preview_crosshairs(outdir):
                     rgb = col
                 for dy in range(scale):
                     for dx in range(scale):
-                        ti = (((y * scale + dy) * 128 * scale) + (x * scale + dx)) * 4
+                        ti = (((y * scale + dy) * CELL * scale) + (x * scale + dx)) * 4
                         tile[ti:ti + 4] = bytes((rgb[0], rgb[1], rgb[2], 255))
         ox = (si % cols) * tile_c + 4
         oy = (si // cols) * tile_c + 4
-        blit(tile, 128 * scale, 128 * scale, ox, oy)
+        blit(tile, CELL * scale, CELL * scale, ox, oy)
     write_png(os.path.join(outdir, "crosshairs_preview.png"), W, H, canvas)
 
     # smoke preview: 4 frames side by side composited on a checker-ish dark background
@@ -489,7 +534,7 @@ def main():
         if os.path.exists(p):
             os.remove(p)
     print("removed legacy files:", removed)
-    print("crosshair color files written:", n, "(x %d frames) ->" % len(STYLES), XH_DIR)
+    print("HUD crosshair manifests written:", n, "(%d colors x %d styles) ->" % (len(COLORS), len(STYLES)), XH_DIR)
     print("smoke sprite:", smoke_path)
     print("hole sprite:", hole_path)
     if args.preview:

@@ -4,43 +4,40 @@
 // Original upstream authors/credits are preserved below and in register_plugin().
 // ===========================================================================
 
-// CS:GO Crosshair v5.0 — 20 pro stilova (HLTV Top 20) x 8 boja + velicina + native fallback.
+// CS:GO Crosshair v6.0 — 20 pro stilova (HLTV Top 20) x 8 boja + native fallback.
 //
-// Sprite mode: jedan env_sprite po igracu (sakriven od ostalih preko FM_AddToFullPack),
-// model = sprites/csgo_xh/c_<boja>.spr (128x128, ALPHATEST, 20 frame-ova = 20 stilova).
-// Stil se bira preko pev_frame (0..19), boja preko fajla, velicina preko pev_scale.
-// Zasto ne TE_SPRITE? TE_SPRITE uvek crta frame 0, pa bi trebalo 160 zasebnih .spr
-// fajlova (20 stilova x 8 boja) = +144 precache modela -> rusilo bi 512 limit na
-// velikim CS:GO mapama. Ovako se precache-uje samo 8 fajlova.
+// Tehnika je ista kao na CSGO Classy Covert serverima (radi na vanilla CS 1.6
+// klijentu, bez ikakvog client moda):
+//   - assets: sprites/csgo_xh/sheet_<boja>.spr (240x192 ALPHATEST, 5x4 grid
+//     48x48 celija = 20 stilova) + 160 HUD manifesta sprites/csgo_xh/mNN_boja.txt
+//     (weapon_*.txt format; "zoom" i "zoom_autoaim" pokazuju na celiju stila).
+//     Manifesti i sheetovi se salju klijentu preko FastDL-a (precache_generic).
+//   - plugin hvata odlaznu WeaponList poruku i menja ime oruzja u ime naseg
+//     manifesta (osim za snajpere: awp/scout/g3sg1/sg550 zadrzavaju standardni
+//     scope). Klijent tada ucita nas HUD layout.
+//   - FOV se drzi na 89 (za ne-snajpere) pa klijent crta "zoom" HUD sprite
+//     (nas crosshair) na centru ekrana; native crosshair je ugasen sa
+//     "crosshair 0". Na snajperima vraca se FOV 90 i standardni scope.
+//   - "Native CS 1.6" stavka vraca standardni HUD + cl_crosshair_* cvari.
 //
-// nVault format: "v5 <style> <color> <size> <dynamic>"
-//   style   0..19 = pro stil, 20 = native CS 1.6 crosshair
-//   color   0..7  (bela, crvena, zelena, plava, zuta, cyan, sky, narandzasta)
-//   size    0..2  (mala 0.8x, srednja 1.0x, velika 1.3x)
-//   dynamic 0/1   (scale raste sa brzinom kretanja)
+// nVault format: "v6 <style> <color>"
+//   style 0..19 = pro stil, 20 = native CS 1.6 crosshair
 
 #include <amxmodx>
-#include <fakemeta>
-#include <engine>
 #include <cstrike>
-#include <hamsandwich>
 #include <nvault>
 
 #define PLUGIN  "CS:GO Crosshair"
-#define VERSION "5.0"
+#define VERSION "6.0"
 #define AUTHOR  "Gligorije (custom)"
 
-#define TASK_DRAW   8400
-#define TASK_APPLY  8410
+#define TASK_SYNC   8400
 
-#define DRAW_RATE   0.03
-
-#define STYLE_MAX   20
+#define STYLE_MAX    20
 #define STYLE_NATIVE STYLE_MAX
-#define COLOR_MAX   8
-#define SIZE_MAX    3
+#define COLOR_MAX    8
 
-#define XH_CLASSNAME "csgo_xh_spr"
+#define MAX_WPN 30
 
 new const g_szStyleName[STYLE_MAX][] = {
     "ZywOo", "donk", "ropz", "m0NESY", "sh1ro",
@@ -76,17 +73,58 @@ new const g_iNativeColor[COLOR_MAX][3] = {
     {255, 155,  50}
 };
 
-new const g_szSizeName[SIZE_MAX][] = { "Mala", "Srednja", "Velika" };
-new const g_szNativeSize[SIZE_MAX][] = { "small", "medium", "large" };
-new const Float:g_fSizeMul[SIZE_MAX] = { 0.8, 1.0, 1.3 };
+// Standardni HUD podaci po CSW weapon id-u (isto kao u CSGO Classy Covert):
+// primAmmoID, primMax, secAmmoID, secMax, slotID, numberInSlot, weaponIDbyte, flags
+new const g_szWpnName[MAX_WPN + 1][] = {
+    "", "weapon_p228", "", "weapon_scout", "weapon_hegrenade", "weapon_xm1014",
+    "weapon_c4", "weapon_mac10", "weapon_aug", "weapon_smokegrenade", "weapon_elite",
+    "weapon_fiveseven", "weapon_ump45", "weapon_sg550", "weapon_galil", "weapon_famas",
+    "weapon_usp", "weapon_glock18", "weapon_awp", "weapon_mp5navy", "weapon_m249",
+    "weapon_m3", "weapon_m4a1", "weapon_tmp", "weapon_g3sg1", "weapon_flashbang",
+    "weapon_deagle", "weapon_sg552", "weapon_ak47", "weapon_knife", "weapon_p90"
+};
+
+new const g_iWpnHud[MAX_WPN + 1][8] = {
+    {  0,   0,   0,   0,  0,  0,  0,  0 },
+    {  9,  52,  -1,  -1,  1,  3,  1,  0 },   // p228
+    {  0,   0,   0,   0,  0,  0,  0,  0 },
+    {  2,  90,  -1,  -1,  0,  9,  3,  0 },   // scout
+    { 12,   1,  -1,  -1,  3,  1,  4, 24 },   // hegrenade
+    {  5,  32,  -1,  -1,  0, 12,  5,  0 },   // xm1014
+    { 14,   1,  -1,  -1,  4,  3,  6, 24 },   // c4
+    {  6, 100,  -1,  -1,  0, 13,  7,  0 },   // mac10
+    {  4,  90,  -1,  -1,  0, 14,  8,  0 },   // aug
+    { 13,   1,  -1,  -1,  3,  3,  9, 24 },   // smokegrenade
+    { 10, 120,  -1,  -1,  1,  5, 10,  0 },   // elite
+    {  7, 100,  -1,  -1,  1,  6, 11,  0 },   // fiveseven
+    {  6, 100,  -1,  -1,  0, 15, 12,  0 },   // ump45
+    {  4,  90,  -1,  -1,  0, 16, 13,  0 },   // sg550
+    {  4,  90,  -1,  -1,  0, 17, 14,  0 },   // galil
+    {  4,  90,  -1,  -1,  0, 18, 15,  0 },   // famas
+    {  6, 100,  -1,  -1,  1,  4, 16,  0 },   // usp
+    { 10, 120,  -1,  -1,  1,  2, 17,  0 },   // glock18
+    {  1,  30,  -1,  -1,  0,  2, 18,  0 },   // awp
+    { 10, 120,  -1,  -1,  0,  7, 19,  0 },   // mp5navy
+    {  3, 200,  -1,  -1,  0,  4, 20,  0 },   // m249
+    {  5,  32,  -1,  -1,  0,  5, 21,  0 },   // m3
+    {  4,  90,  -1,  -1,  0,  6, 22,  0 },   // m4a1
+    { 10, 120,  -1,  -1,  0, 11, 23,  0 },   // tmp
+    {  2,  90,  -1,  -1,  0,  3, 24,  0 },   // g3sg1
+    { 11,   2,  -1,  -1,  3,  2, 25, 24 },   // flashbang
+    {  8,  35,  -1,  -1,  1,  1, 26,  0 },   // deagle
+    {  4,  90,  -1,  -1,  0, 10, 27,  0 },   // sg552
+    {  2,  90,  -1,  -1,  0,  1, 28,  0 },   // ak47
+    { -1,  -1,  -1,  -1,  2,  1, 29,  0 },   // knife
+    {  7, 100,  -1,  -1,  0,  8, 30,  0 }    // p90
+};
 
 new g_iStyle[33];
 new g_iColorIdx[33];
-new g_iSize[33];
-new bool:g_bDynamic[33];
+new g_iLastWpn[33];
+new bool:g_bApplied[33];     // custom HUD manifest + FOV 89 trenutno aktivni
 
-new g_iEnt[33];
-new g_iEntColor[33];
+new g_msgWeaponList;
+new g_msgSetFOV;
 
 new g_Vault;
 new g_pEnabled;
@@ -100,16 +138,26 @@ public plugin_init()
     register_clcmd("say /ch", "CmdMenu");
     register_clcmd("say /cross", "CmdMenu");
 
-    RegisterHam(Ham_Spawn, "player", "Ham_Spawn_Post", 1);
-    register_forward(FM_AddToFullPack, "Fwd_AddToFullPack", 1);
-
     g_Vault = nvault_open("csgo_crosshair_sprite");
     g_pEnabled = register_cvar("csgo_crosshair_enabled", "1");
 
-    for (new i = 1; i <= 32; i++)
-        SetDefaults(i);
+    g_msgWeaponList = get_user_msgid("WeaponList");
+    g_msgSetFOV = get_user_msgid("SetFOV");
 
-    server_print("[Crosshair] v%s loaded (%d pro stilova x %d boja + native fallback)", VERSION, STYLE_MAX, COLOR_MAX);
+    register_message(g_msgWeaponList, "Hook_WeaponList");
+    register_message(g_msgSetFOV, "Hook_SetFOV");
+
+    register_event("CurWeapon", "Event_CurWeapon", "be", "1=1");
+    register_event("ResetHUD", "Event_ResetHUD", "be");
+
+    for (new i = 1; i <= 32; i++)
+    {
+        SetDefaults(i);
+        g_iLastWpn[i] = -1;
+        g_bApplied[i] = false;
+    }
+
+    server_print("[Crosshair] v%s loaded (HUD manifest: %d pro stilova x %d boja + native fallback)", VERSION, STYLE_MAX, COLOR_MAX);
 }
 
 public plugin_precache()
@@ -118,8 +166,14 @@ public plugin_precache()
 
     for (new c = 0; c < COLOR_MAX; c++)
     {
-        formatex(path, charsmax(path), "sprites/csgo_xh/c_%s.spr", g_szSpriteColor[c]);
-        precache_model(path);
+        formatex(path, charsmax(path), "sprites/csgo_xh/sheet_%s.spr", g_szSpriteColor[c]);
+        precache_generic(path);
+
+        for (new s = 0; s < STYLE_MAX; s++)
+        {
+            formatex(path, charsmax(path), "sprites/csgo_xh/m%02d_%s.txt", s + 1, g_szSpriteColor[c]);
+            precache_generic(path);
+        }
     }
 }
 
@@ -146,249 +200,219 @@ public plugin_end()
 
 public client_putinserver(id)
 {
-    g_iEnt[id] = 0;
+    g_iLastWpn[id] = -1;
+    g_bApplied[id] = false;
 
     if (is_user_bot(id) || is_user_hltv(id))
         return;
 
     SetDefaults(id);
     LoadSettings(id);
-    set_task(1.0, "Task_Apply", id + TASK_APPLY);
+    set_task(1.0, "Task_Sync", id + TASK_SYNC);
 }
 
 public client_disconnected(id)
 {
     SaveSettings(id);
-    StopDraw(id);
-    KillCrosshairEnt(id);
-    remove_task(id + TASK_APPLY);
+    remove_task(id + TASK_SYNC);
+    g_iLastWpn[id] = -1;
+    g_bApplied[id] = false;
 }
 
-public Task_Apply(taskid)
+public Task_Sync(taskid)
 {
-    new id = taskid - TASK_APPLY;
+    new id = taskid - TASK_SYNC;
 
     if (is_user_connected(id))
-        ApplySettings(id);
+        SyncWeapon(id, true);
 }
 
-public Ham_Spawn_Post(id)
+public Event_ResetHUD(id)
 {
-    if (!is_user_alive(id) || is_user_bot(id) || is_user_hltv(id))
-        return HAM_IGNORED;
+    if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+        return;
 
-    set_task(0.2, "Task_Apply", id + TASK_APPLY);
+    g_iLastWpn[id] = -1;
+    g_bApplied[id] = false;
+    remove_task(id + TASK_SYNC);
+    set_task(0.3, "Task_Sync", id + TASK_SYNC);
+}
 
-    return HAM_IGNORED;
+public Event_CurWeapon(id)
+{
+    if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+        return;
+
+    new w = get_user_weapon(id);
+
+    if (w != g_iLastWpn[id])
+    {
+        g_iLastWpn[id] = w;
+        SyncWeapon(id, false);
+    }
 }
 
 stock SetDefaults(id)
 {
     g_iStyle[id]    = 0;                        // ZywOo
     g_iColorIdx[id] = g_iStyleColor[0];         // bela
-    g_iSize[id]     = 1;                        // srednja
-    g_bDynamic[id]  = false;                    // pro stilovi su static
 }
 
-stock ApplySettings(id)
+stock bool:IsSniperWeapon(w)
 {
-    if (!is_user_connected(id))
+    return (w == CSW_AWP || w == CSW_SCOUT || w == CSW_G3SG1 || w == CSW_SG550);
+}
+
+stock bool:IsSniperName(const name[])
+{
+    return (equal(name, "weapon_awp") || equal(name, "weapon_scout")
+         || equal(name, "weapon_g3sg1") || equal(name, "weapon_sg550"));
+}
+
+stock GetManifestName(id, buf[], len)
+{
+    formatex(buf, len, "csgo_xh/m%02d_%s", g_iStyle[id] + 1, g_szSpriteColor[g_iColorIdx[id]]);
+}
+
+stock Msg_SetFOV(id, fovDeg)
+{
+    message_begin(MSG_ONE, g_msgSetFOV, _, id);
+    write_byte(fovDeg);
+    message_end();
+}
+
+stock SendWeaponList(id, const name[])
+{
+    new w = get_user_weapon(id);
+
+    if (w < 1 || w > MAX_WPN)
         return;
+
+    message_begin(MSG_ONE, g_msgWeaponList, _, id);
+    write_string(name);
+    write_byte(g_iWpnHud[w][0]);
+    write_byte(g_iWpnHud[w][1]);
+    write_byte(g_iWpnHud[w][2]);
+    write_byte(g_iWpnHud[w][3]);
+    write_byte(g_iWpnHud[w][4]);
+    write_byte(0);
+    write_byte(2);      // CSW_SHIELD placeholder (kao u Covert-u)
+    write_byte(g_iWpnHud[w][7]);
+    message_end();
+}
+
+// Vrati standardni HUD manifest + normalan FOV (za native rezim, disable, snajpere).
+stock RestoreStandardHud(id, w, bool:force)
+{
+    if (!g_bApplied[id] && !force)
+        return;
+
+    if (w >= 1 && w <= MAX_WPN)
+        SendWeaponList(id, g_szWpnName[w]);
+
+    Msg_SetFOV(id, 90);
+    g_bApplied[id] = false;
+}
+
+stock SyncWeapon(id, bool:force)
+{
+    if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+        return;
+
+    new w = get_user_weapon(id);
+
+    if (w < 1 || w > MAX_WPN)
+        return;
+
+    g_iLastWpn[id] = w;
 
     if (!get_pcvar_num(g_pEnabled))
     {
-        StopDraw(id);
+        RestoreStandardHud(id, w, force);
         client_cmd(id, "crosshair 1");
         return;
     }
 
     if (g_iStyle[id] == STYLE_NATIVE)
     {
-        StopDraw(id);
+        RestoreStandardHud(id, w, force);
 
         client_cmd(id, "crosshair 1");
         client_cmd(id, "cl_crosshair_color ^"%d %d %d^"",
             g_iNativeColor[g_iColorIdx[id]][0],
             g_iNativeColor[g_iColorIdx[id]][1],
             g_iNativeColor[g_iColorIdx[id]][2]);
-        client_cmd(id, "cl_crosshair_size ^"%s^"", g_szNativeSize[g_iSize[id]]);
+        client_cmd(id, "cl_crosshair_size ^"small^"");
         client_cmd(id, "cl_crosshair_translucent 0");
-        client_cmd(id, "cl_dynamiccrosshair %d", g_bDynamic[id] ? 1 : 0);
+        client_cmd(id, "cl_dynamiccrosshair 0");
 
         return;
     }
 
+    // Sprite (HUD manifest) crosshair: ugasi native proceduralni crosshair.
     client_cmd(id, "crosshair 0");
 
-    if (is_user_alive(id))
-        StartDraw(id);
-    else
-        KillCrosshairEnt(id);
-}
-
-stock StartDraw(id)
-{
-    remove_task(id + TASK_DRAW);
-    set_task(DRAW_RATE, "Task_Draw", id + TASK_DRAW, _, _, "b");
-}
-
-stock StopDraw(id)
-{
-    remove_task(id + TASK_DRAW);
-    KillCrosshairEnt(id);
-}
-
-public Task_Draw(taskid)
-{
-    new id = taskid - TASK_DRAW;
-
-    if (!is_user_connected(id) || !is_user_alive(id) || !get_pcvar_num(g_pEnabled) || g_iStyle[id] == STYLE_NATIVE)
+    if (IsSniperWeapon(w))
     {
-        KillCrosshairEnt(id);
+        // Snajperi: standardni scope; samo skini FOV 89 ako je bio aktivan.
+        if (g_bApplied[id] || force)
+        {
+            SendWeaponList(id, g_szWpnName[w]);
+            Msg_SetFOV(id, 90);
+        }
+
+        g_bApplied[id] = false;
         return;
     }
 
-    if (cs_get_user_zoom(id) > 1)
-    {
-        KillCrosshairEnt(id);
-        return;
-    }
+    // Ne-snajper: nas HUD manifest + FOV 89 -> klijent crta "zoom" sprite
+    // (nas crosshair) na centru ekrana.
+    new manifest[64];
+    GetManifestName(id, manifest, charsmax(manifest));
 
-    DrawSpriteCrosshair(id);
+    SendWeaponList(id, manifest);
+    Msg_SetFOV(id, 89);
+    g_bApplied[id] = true;
 }
 
-stock EnsureCrosshairEnt(id)
+// Hvata odlaznu WeaponList poruku i menja ime oruzja u ime naseg HUD manifesta.
+public Hook_WeaponList(msgid, dest, id)
 {
-    new color = g_iColorIdx[id];
+    if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+        return PLUGIN_CONTINUE;
 
-    if (pev_valid(g_iEnt[id]) && g_iEntColor[id] == color)
-    {
-        set_pev(g_iEnt[id], pev_frame, float(g_iStyle[id]));
-        return g_iEnt[id];
-    }
+    if (!get_pcvar_num(g_pEnabled) || g_iStyle[id] == STYLE_NATIVE)
+        return PLUGIN_CONTINUE;
 
-    KillCrosshairEnt(id);
+    new name[64];
+    get_msg_arg_string(1, name, charsmax(name));
 
-    new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "env_sprite"));
+    if (IsSniperName(name) || containi(name, "csgo_xh/") == 0)
+        return PLUGIN_CONTINUE;
 
-    if (!pev_valid(ent))
-        return 0;
+    new manifest[64];
+    GetManifestName(id, manifest, charsmax(manifest));
+    set_msg_arg_string(1, manifest);
 
-    new path[128];
-    formatex(path, charsmax(path), "sprites/csgo_xh/c_%s.spr", g_szSpriteColor[color]);
-
-    set_pev(ent, pev_classname, XH_CLASSNAME);
-    set_pev(ent, pev_owner, id);
-    engfunc(EngFunc_SetModel, ent, path);
-    set_pev(ent, pev_movetype, MOVETYPE_NONE);
-    set_pev(ent, pev_solid, SOLID_NOT);
-    set_pev(ent, pev_rendermode, kRenderTransAlpha);
-    set_pev(ent, pev_renderamt, 255.0);
-    // Custom (Gl) fix: bez eksplicitnog rendercolor-a env_sprite je dobijao
-    // pogresan tint (crvenkast); bela boja + none fx = boja iz palete spr-a.
-    static Float:whiteColor[3];
-    whiteColor[0] = 255.0; whiteColor[1] = 255.0; whiteColor[2] = 255.0;
-    set_pev(ent, pev_rendercolor, whiteColor);
-    set_pev(ent, pev_renderfx, kRenderFxNone);
-    set_pev(ent, pev_framerate, 0.0);
-    set_pev(ent, pev_scale, 0.5);
-    set_pev(ent, pev_spawnflags, 1);
-    dllfunc(DLLFunc_Spawn, ent);
-    set_pev(ent, pev_frame, float(g_iStyle[id]));
-
-    g_iEnt[id] = ent;
-    g_iEntColor[id] = color;
-
-    return ent;
+    return PLUGIN_CONTINUE;
 }
 
-stock KillCrosshairEnt(id)
+// Sprjecava da engine vrati FOV na 90 dok je aktivan HUD crosshair na ne-snajperu
+// (FOV 89 drzi klijent u "zoom" stanju u kom crta nas zoom sprite).
+public Hook_SetFOV(msgid, dest, id)
 {
-    new ent = g_iEnt[id];
+    if (id < 1 || id > 32 || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+        return PLUGIN_CONTINUE;
 
-    if (ent && pev_valid(ent))
-        engfunc(EngFunc_RemoveEntity, ent);
+    if (!get_pcvar_num(g_pEnabled) || g_iStyle[id] == STYLE_NATIVE)
+        return PLUGIN_CONTINUE;
 
-    g_iEnt[id] = 0;
-}
+    new fov = get_msg_arg_int(1);
 
-// Sakrij tudji crosshair sprite: svaki igrac vidi samo svoj.
-public Fwd_AddToFullPack(es_handle, e, ent, host, hostflags, player, pSet)
-{
-    if (!player || !pev_valid(ent))
-        return FMRES_IGNORED;
+    if (fov == 90 && !IsSniperWeapon(get_user_weapon(id)))
+        set_msg_arg_int(1, get_msg_argtype(1), 89);
 
-    static classname[16];
-
-    pev(ent, pev_classname, classname, charsmax(classname));
-
-    if (equal(classname, XH_CLASSNAME) && pev(ent, pev_owner) != host)
-    {
-        set_es(es_handle, ES_Effects, get_es(es_handle, ES_Effects) | EF_NODRAW);
-    }
-
-    return FMRES_IGNORED;
-}
-
-stock DrawSpriteCrosshair(id)
-{
-    static eye[3], aim[3];
-
-    get_user_origin(id, eye, 1);   // eyes
-    get_user_origin(id, aim, 3);   // aim end from eyes
-
-    new dist = get_distance(eye, aim);
-
-    if (dist < 32)
-        dist = 512;
-
-    if (dist > 512)
-        dist = 512;
-
-    static Float:angles[3], Float:fwd[3], Float:pos[3];
-
-    pev(id, pev_v_angle, angles);
-    angle_vector(angles, ANGLEVECTOR_FORWARD, fwd);
-
-    // Malo ispred pogodjene tacke da sprite ne z-fightuje sa zidom.
-    new Float:useDist = float(dist) - 1.0;
-
-    if (useDist < 16.0)
-        useDist = 16.0;
-
-    pos[0] = eye[0] + fwd[0] * useDist;
-    pos[1] = eye[1] + fwd[1] * useDist;
-    pos[2] = eye[2] + fwd[2] * useDist;
-
-    new ent = EnsureCrosshairEnt(id);
-
-    if (!ent)
-        return;
-
-    // Konstanta velicina na ekranu: world size raste linearno sa distansom.
-    // Custom (Gl) 2026-12-15: prva kalibracija (dist/800) je bila ~3x premala
-    // u igri (ZywOo ~12px na 1080p); dist/250 daje ~40px za ZywOo (srednja).
-    new Float:fScale = (useDist / 250.0) * g_fSizeMul[g_iSize[id]];
-
-    if (g_bDynamic[id])
-    {
-        static Float:vel[3], Float:speed;
-
-        pev(id, pev_velocity, vel);
-        speed = floatsqroot(vel[0] * vel[0] + vel[1] * vel[1] + vel[2] * vel[2]);
-
-        if (speed > 320.0)
-            speed = 320.0;
-
-        fScale *= (1.0 + speed / 800.0);
-    }
-
-    if (fScale < 0.05)
-        fScale = 0.05;
-
-    set_pev(ent, pev_origin, pos);
-    set_pev(ent, pev_scale, fScale);
-    set_pev(ent, pev_frame, float(g_iStyle[id]));
+    return PLUGIN_CONTINUE;
 }
 
 public CmdMenu(id)
@@ -403,7 +427,7 @@ public CmdMenu(id)
 
 stock ShowMainMenu(id)
 {
-    new menu = menu_create("\yCS:GO Crosshair \r[v5]", "MainHandler");
+    new menu = menu_create("\yCS:GO Crosshair \r[v6]", "MainHandler");
     new text[128], styleName[32];
 
     if (g_iStyle[id] == STYLE_NATIVE)
@@ -417,13 +441,7 @@ stock ShowMainMenu(id)
     formatex(text, charsmax(text), "\wBoja: \y%s", g_szColorName[g_iColorIdx[id]]);
     menu_additem(menu, text, "1");
 
-    formatex(text, charsmax(text), "\wVelicina: \y%s", g_szSizeName[g_iSize[id]]);
-    menu_additem(menu, text, "2");
-
-    formatex(text, charsmax(text), "\wDynamic: %s", g_bDynamic[id] ? "\yON" : "\rOFF");
-    menu_additem(menu, text, "3");
-
-    menu_additem(menu, "\wReset na default \d(ZywOo, bela, srednja)", "4");
+    menu_additem(menu, "\wReset na default \d(ZywOo, bela)", "4");
 
     menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
     menu_setprop(menu, MPROP_EXITNAME, "Izlaz");
@@ -457,22 +475,14 @@ public MainHandler(id, menu, item)
             ShowColorMenu(id);
             return PLUGIN_HANDLED;
         }
-        case 2:
-        {
-            g_iSize[id] = (g_iSize[id] + 1) % SIZE_MAX;
-        }
-        case 3:
-        {
-            g_bDynamic[id] = !g_bDynamic[id];
-        }
         case 4:
         {
             SetDefaults(id);
-            client_print_color(id, print_chat, "^4[Crosshair]^1 Resetovano (ZywOo, bela, srednja).");
+            client_print_color(id, print_chat, "^4[Crosshair]^1 Resetovano (ZywOo, bela).");
         }
     }
 
-    ApplySettings(id);
+    SyncWeapon(id, true);
     SaveSettings(id);
     ShowMainMenu(id);
 
@@ -526,7 +536,7 @@ public StyleHandler(id, menu, item)
     if (style < STYLE_MAX)
         g_iColorIdx[id] = g_iStyleColor[style];   // pro default boja
 
-    ApplySettings(id);
+    SyncWeapon(id, true);
     SaveSettings(id);
     ShowMainMenu(id);
 
@@ -571,7 +581,7 @@ public ColorHandler(id, menu, item)
 
     g_iColorIdx[id] = c;
 
-    ApplySettings(id);
+    SyncWeapon(id, true);
     SaveSettings(id);
     ShowMainMenu(id);
 
@@ -593,31 +603,26 @@ stock LoadSettings(id)
     if (!nvault_get(g_Vault, key, val, charsmax(val)))
         return;
 
-    new t1[8], t2[8], t3[8], t4[8], t5[8], t6[8];
+    new t1[8], t2[8], t3[8], t4[8], t5[8];
 
-    parse(val, t1, charsmax(t1), t2, charsmax(t2), t3, charsmax(t3), t4, charsmax(t4), t5, charsmax(t5), t6, charsmax(t6));
+    parse(val, t1, charsmax(t1), t2, charsmax(t2), t3, charsmax(t3), t4, charsmax(t4), t5, charsmax(t5));
 
-    if (equal(t1, "v5"))
+    if (equal(t1, "v6"))
     {
         g_iStyle[id]    = clamp(str_to_num(t2), 0, STYLE_NATIVE);
         g_iColorIdx[id] = clamp(str_to_num(t3), 0, COLOR_MAX - 1);
-        g_iSize[id]     = clamp(str_to_num(t4), 0, SIZE_MAX - 1);
-        g_bDynamic[id]  = !!str_to_num(t5);
     }
-    else
+    else if (equal(t1, "v5"))
     {
-        // Migracija sa starog v4 formata: "<mode> <color> <size> <dynamic>"
-        // Zadrzavamo boju/velicinu/dynamic, stil ide na default (ZywOo).
-        new oldColor = clamp(str_to_num(t2), 0, COLOR_MAX - 1);
-        new oldSize = clamp(str_to_num(t3), 0, 1);
-
-        if (t1[0])
-        {
-            g_iStyle[id] = 0;
-            g_iColorIdx[id] = oldColor;
-            g_iSize[id] = oldSize;   // 0 -> Mala, 1 -> Srednja
-            g_bDynamic[id] = !!str_to_num(t4);
-        }
+        // v5 format: "v5 <style> <color> <size> <dynamic>"
+        g_iStyle[id]    = clamp(str_to_num(t2), 0, STYLE_NATIVE);
+        g_iColorIdx[id] = clamp(str_to_num(t3), 0, COLOR_MAX - 1);
+    }
+    else if (t1[0])
+    {
+        // stari v4 format: "<mode> <color> <size> <dynamic>" -> zadrzi boju, default stil
+        g_iStyle[id] = 0;
+        g_iColorIdx[id] = clamp(str_to_num(t2), 0, COLOR_MAX - 1);
     }
 }
 
@@ -633,8 +638,7 @@ stock SaveSettings(id)
     if (!key[0])
         get_user_name(id, key, charsmax(key));
 
-    formatex(val, charsmax(val), "v5 %d %d %d %d",
-        g_iStyle[id], g_iColorIdx[id], g_iSize[id], g_bDynamic[id] ? 1 : 0);
+    formatex(val, charsmax(val), "v6 %d %d", g_iStyle[id], g_iColorIdx[id]);
 
     nvault_set(g_Vault, key, val);
 }
