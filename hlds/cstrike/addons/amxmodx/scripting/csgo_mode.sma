@@ -175,6 +175,14 @@ ShowServerInfo(id)
 
 public plugin_cfg()
 {
+    // AimBotz trening mapa: ne primenjuj sacuvani rezim (Klasika/DM) da ne bi
+    // pregazio podesavanja iz yapb_aim_botz (freezetime 0, roundtime 0, itd.).
+    new szMap[32];
+    get_mapname(szMap, charsmax(szMap));
+
+    if (equali(szMap, "aimbotz"))
+        return;
+
     // Original mp_timelimit from server.cfg, da se vrati posle DM-a.
     if (!g_iOrigTimeLimit)
         g_iOrigTimeLimit = get_cvar_num("mp_timelimit");
