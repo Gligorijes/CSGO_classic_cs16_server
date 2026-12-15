@@ -20,10 +20,10 @@ enum { CAT_HIT = 0, CAT_HS, CAT_KILL, CAT_MAX }
 
 new const g_szCatNames[CAT_MAX][] = { "Hitmarker", "Headshot ding", "Kill confirm" };
 
-// ---- Postojeci CS asseti (nije potreban FastDL za v1) ----
-#define SOUND_HIT    "weapons/headshot2.wav"     // tih tick
-#define SOUND_HS     "weapons/headshot2.wav"     // svjezi tick (drugaciji pitch)
-#define SOUND_KILL   "player/headshot2.wav"      // nizi kill ding
+// ---- CS:GO hit zvukovi (covert/hits + CS:GO player pack) ----
+#define SOUND_HIT    "covert/hits/helmet.wav"    // CS:GO hitmarker tick
+#define SOUND_HS     "covert/hits/headshot.wav"  // CS:GO headshot ding
+#define SOUND_KILL   "player/headshot2.wav"      // CS:GO kill confirm
 
 // CS hitgroup (nije u amx include-ima)
 #define HITGROUP_HEAD 1
