@@ -284,6 +284,12 @@ stock EnsureCrosshairEnt(id)
     set_pev(ent, pev_solid, SOLID_NOT);
     set_pev(ent, pev_rendermode, kRenderTransAlpha);
     set_pev(ent, pev_renderamt, 255.0);
+    // Custom (Gl) fix: bez eksplicitnog rendercolor-a env_sprite je dobijao
+    // pogresan tint (crvenkast); bela boja + none fx = boja iz palete spr-a.
+    static Float:whiteColor[3];
+    whiteColor[0] = 255.0; whiteColor[1] = 255.0; whiteColor[2] = 255.0;
+    set_pev(ent, pev_rendercolor, whiteColor);
+    set_pev(ent, pev_renderfx, kRenderFxNone);
     set_pev(ent, pev_framerate, 0.0);
     set_pev(ent, pev_scale, 0.5);
     set_pev(ent, pev_spawnflags, 1);
@@ -360,8 +366,9 @@ stock DrawSpriteCrosshair(id)
         return;
 
     // Konstanta velicina na ekranu: world size raste linearno sa distansom.
-    // Kalibracija: 128px canvas * scale ~ 0.64 na 512u -> ~36px sirine na 1080p.
-    new Float:fScale = (useDist / 800.0) * g_fSizeMul[g_iSize[id]];
+    // Custom (Gl) 2026-12-15: prva kalibracija (dist/800) je bila ~3x premala
+    // u igri (ZywOo ~12px na 1080p); dist/250 daje ~40px za ZywOo (srednja).
+    new Float:fScale = (useDist / 250.0) * g_fSizeMul[g_iSize[id]];
 
     if (g_bDynamic[id])
     {
