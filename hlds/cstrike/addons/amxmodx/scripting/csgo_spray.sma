@@ -130,7 +130,8 @@ public plugin_init()
 
 public plugin_precache()
 {
-    precache_model("sprites/csgo_crosshair_32-white.spr");
+    // Custom (Gl) 2026-12-15: dedicated additive glow dot (stari crosshair sheet je uklonjen).
+    precache_model("sprites/csgo_dot.spr");
 }
 
 public plugin_cfg()
@@ -488,7 +489,7 @@ ShowSprayDots(id, w)
             continue;
 
         set_pev(dot, pev_classname, "spray_guide_dot");
-        engfunc(EngFunc_SetModel, dot, "sprites/csgo_crosshair_32-white.spr");
+        engfunc(EngFunc_SetModel, dot, "sprites/csgo_dot.spr");
 
         set_pev(dot, pev_origin, pos);
         set_pev(dot, pev_movetype, MOVETYPE_NONE);

@@ -11,7 +11,7 @@
 #include <xs>
 
 #define PLUGIN  "CS2 Smoke Volumetric v2"
-#define VERSION "2.0"
+#define VERSION "2.1"
 #define AUTHOR  "Grok / Gligorije"
 
 // ===================== KONFIG =====================
@@ -33,11 +33,13 @@
 #define HOLE_FADE_TIME      1.2
 
 #define INSIDE_FADE_ALPHA   35        // screen fade kad si u dimu (0 = isključeno)
-#define SPRITE_BASE_ALPHA   95.0
+// Custom (Gl) 2026-12-15: IndexAlpha sivi dim (kRenderTransAlpha). renderamt je
+// 0..255, a per-pixel alpha dolazi iz spr-a (csgo_smoke.spr) — zato je bazna
+// vrednost niža nego ranije (aditivni beli puff je bio 95 ali se sabirao u bljesak).
+#define SPRITE_BASE_ALPHA   100.0
 
 // ==================================================
 
-new g_sprSmoke;
 new g_sprHole;
 new g_msgScreenFade;
 
@@ -93,12 +95,11 @@ public plugin_init()
 
 public plugin_precache()
 {
-    g_sprSmoke = precache_model("sprites/smoke_csgo.spr");
-
-    if (file_exists("sprites/smoke_hole.spr"))
-        g_sprHole = precache_model("sprites/smoke_hole.spr");
-    else
-        g_sprHole = g_sprSmoke;
+    // Custom (Gl) 2026-12-15: novi sivi pufnasti dim (INDEXALPHA, 8 frame-ova)
+    // + mali wisp za rupe od metaka. Stari beli aditivni smoke_csgo.spr se vise
+    // ne koristi ovde (bio je 64x64 beli puff zbog kog je dim bio bljesak).
+    precache_model("sprites/csgo_smoke.spr");
+    g_sprHole = precache_model("sprites/smoke_hole.spr");
 
     precache_sound("weapons/sg_explode.wav");
 }
@@ -215,16 +216,27 @@ CreateCloud(const Float:origin[3])
         g_C_ENTS[slot][s] = ent;
 
         set_pev(ent, pev_classname, "cs2smoke_spr");
-        engfunc(EngFunc_SetModel, ent, "sprites/smoke_csgo.spr");
+        engfunc(EngFunc_SetModel, ent, "sprites/csgo_smoke.spr");
         set_pev(ent, pev_movetype, MOVETYPE_NONE);
         set_pev(ent, pev_solid, SOLID_NOT);
-        set_pev(ent, pev_rendermode, kRenderTransAdd);
+
+        // Custom (Gl) 2026-12-15: alpha blend (ne aditivno!) + sivi rendercolor.
+        // Svaki puff dobija blago drugaciju nijansu sive radi dubine oblaka.
+        static Float:smokeColor[3];
+        new shade = random_num(150, 210);
+        smokeColor[0] = float(shade);
+        smokeColor[1] = float(shade);
+        smokeColor[2] = float(min(255, shade + 8));
+
+        set_pev(ent, pev_rendermode, kRenderTransAlpha);
+        set_pev(ent, pev_rendercolor, smokeColor);
         set_pev(ent, pev_renderamt, 0.0);
-        set_pev(ent, pev_scale, 0.6);
+        set_pev(ent, pev_scale, 0.8);
         set_pev(ent, pev_origin, origin);
-        set_pev(ent, pev_framerate, 10.0);
+        set_pev(ent, pev_framerate, random_float(5.0, 9.0));
         set_pev(ent, pev_spawnflags, 1);
         dllfunc(DLLFunc_Spawn, ent);
+        set_pev(ent, pev_frame, float(random_num(0, 7)));
     }
 }
 
