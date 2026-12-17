@@ -5,8 +5,8 @@ Glavni folder: `C:\cs16_server` · Server: `192.168.0.22:27015` · Web panel: `h
 
 ## Stack i build
 - **ReHLDS 3.15 / ReGameDLL 5.30** (`hlds/hlds.exe`, start preko `hlds/start_public.bat` ili `start_local.bat`)
-- **AMX Mod X 1.10.0.5490** — kompajler i include-i usklađeni na istu verziju (`scripting/amxxpc.exe`, `amxxpc32.dll`, `include/`); sve stock base pluginove kompajlira `compile_all.bat` (72/72, 0 warninga)
-- **Custom pluginovi** 66 učitano iz `addons/amxmodx/configs/plugins.ini`; izvori su `scripting/csgo_*.sma` (+ `modules/` include fajlovi za core/ranks/clans/accounts/cases/craft/trade)
+- **AMX Mod X 1.10.0.5490** — kompajler i include-i usklađeni na istu verziju (`scripting/amxxpc.exe`, `amxxpc32.dll`, `include/`); sve stock base pluginove kompajlira `compile_all.bat` (73/73, 0 warninga)
+- **Custom pluginovi** 67 učitano iz `addons/amxmodx/configs/plugins.ini`; izvori su `scripting/csgo_*.sma` (+ `modules/` include fajlovi za core/ranks/clans/accounts/cases/craft/trade)
 - **MySQL** baza `csgo_mod` (XAMPP). Plugin koristi dedicated `csgo` user (u gitignored `hlds/cstrike/secret.cfg`), web panel SELECT-only `csgo_web` user (gitignored `web/config.php` / `C:\xampp\htdocs\csgo\config.php`)
 - **FastDL**: `sv_downloadurl "http://192.168.0.22/cstrike/"`, `C:\xampp\htdocs\cstrike` se sync-uje iz `hlds\cstrike` kroz `tools/deploy-local.ps1`
 - **Botovi**: YaPB 4.4; `mp_maxplayers 16`, public default 10 botova (Mix fill quota 10)
@@ -48,6 +48,17 @@ Menja se u igri: **M → Igraj i režim → Promeni režim igre** (admin), ili `
 - **Hitreg optimizacija — hot path**: `csgo_physics` `FM_TraceLine` izlazi pre native poziva kad nema shootable entiteta / nije bullet trace / nije živ igrač, distanca do keša se poredi bez `sqrt` (28²); `csgo_cs2smoke_v2` `FM_TraceLine` ima brojač aktivnih dimova (`g_C_ActiveCount`) i rane izlaze (`conditions & 1`, `id` opseg, keširan `get_gametime`/`grow`), pa ne radi ništa kad nema dima; `csgo_core` `UpdateClientData` je uklonio dupli `get_pdata_int` po klijentu po snapshot-u.
 - **CS:GO-like spray patterni v3** (`csgo_spray.amxx`): 15 oružja — AK-47, M4A1, AUG, SG 552, FAMAS, Galil, **SG 550, G3SG1** (dodate auto-sniper puške), M249, P90, MP5 Navy, MAC-10, TMP, UMP-45, Glock-18 — svako ima 30-metni kumulativni keyframe pattern (vertikalno penjanje + prepoznatljiva levo-desno zmija, CS:GO-like). Podrazumevano **lakše za početnike**: `csgo_spray_vertical_scale 0.85`, `csgo_spray_horizontal_scale 0.65` (postavi oba na `1.0` za pun recoil), `csgo_spray_strength 1.0`, reset serije `csgo_spray_reset_time 0.40s`; prvi metak nove serije je čist (zaostali recoil se briše na prelazu pauze/deploy-a). `csgo_spray_patterns.ini` podržava override keyframe-a po oružju (`weapon_xxx <metak 1..30> <pitch> <yaw>`, pitch negativno = gore, yaw pozitivno = desno); reload na promeni mape/restartu. `/sprayguide` ispisuje efektivne vrednosti po metku + crta tačke ispred igrača (sada ispravno orijentisane: gore/desno), `/spray` prikazuje status, `csgo_spray_trainer 1` daje beskonačnu municiju + HUD, admin RCON `csgo_spray_status` ispisuje sve pattern-e.
 
+## Anti-Cheat (WH + aimbot)
+Plugin `csgo_anticheat.amxx` (v1.0), log detekcija u `addons/amxmodx/logs/csgo-anticheat.log`; RCON dijagnostika `csgo_ac_status` i `csgo_ac_checkvis <#host> <#target>`.
+- **Wallhack blocker (network-level, vanilla CS 1.6 klijent)**: `FM_AddToFullPack` post hook izbacuje žive protivnike iz snapshot-a klijentu kada nisu vidljivi — LOS se proverava kroz 3 tačke (glava/oci, centar tela, noge) preko `EngFunc_TraceLine` (uključeni su i brush entiteti, ne samo world). Klijent ne dobija entitet/origin igrača iza zida, pa ESP/box/chams WH nema šta da crta; timski drugovi, sopstveni igrač, mrtvi/spectator i HLTV ostaju normalni. LOS se kešira po paru `(host, target)` (`csgo_ac_vis_interval`, default `0.04s`) da TraceLine ne optereti tick; na oštrom izlasku iza ugla protivnik se može pojaviti do ~40ms kasnije (smanji na `0.02` za responsivnije uz malo više CPU). Sniper scope i hitreg ostaju netaknuti (server-side hit detekcija ne zavisi od fullpack-a).
+- **Aimbot detekcija**: `FM_CmdStart` beleži istoriju pogleda po usercmd-u; na svakom pogotku (`Ham_TraceAttack` post, DMG_BULLET, enemy, distanca ≥ `csgo_ac_snap_min_distance`) računa se efektivni pogled (`v_angle + punchangle`, pa recoil/spray ne pravi lažne snapove) i ugaona greška prema glavi/centru mete:
+  - **tick snap**: skok pogleda ≥ `csgo_ac_snap_tick_angle` (18°) u jednom usercmd-u + greška ≤ `csgo_ac_snap_tick_error` (1.2°) → `csgo_ac_snap_tick_points` (45) poena; combo bonus (`csgo_ac_snap_combo_bonus`, 18) ako je prethodni tick snap u `csgo_ac_snap_combo_time` (10s).
+  - **window snap**: skok ≥ 25° u ~100ms prozoru + greška ≤ 1.8° → 12 poena (hvata sporije/postepne aimbot snapove).
+  - **WH+aimbot invisible tracking**: `TaskAcMonitor` (10 Hz) traži najbližeg protivnika u uskom uglom konusu; ako je meta **nevidljiva** (iza zida) i igrač je 0.8s+ prati tako što mu se pogled okreće ≥ 12° sa malom greškom (≤ 4°) → 100 poena (cooldown 6s). Obično pre-aimovanje kroz zid/ugao ne prolazi jer se zahteva praćenje kretanja mete.
+  - **Visible perfect-lock tracking**: smooth/visible aimbot (mali FOV, koji ne pravi veliki snap) se hvata ako igrač 2s+ drži pogled unutar 1.2° od glave/grudi **vidljivog** protivnika dok se meta pomera ≥ 180u i igrač je prati okretanjem pogleda ≥ 15° → 35 poena (`csgo_ac_lock*` cvarovi, cooldown 15s).
+  - Poeni se troše 1 poen na `csgo_ac_decay_interval` (15s); prag `csgo_ac_score_limit` (110) → akcija `csgo_ac_action` (`0` log-only, `1` kick, `2` ban). Ban je podrazumevano trajan (`csgo_ac_ban_minutes 0`), `banid + writeid` (SteamID) i `addip + writeip` (`csgo_ac_ban_ip 1`; IP se automatski banuje i ako klijent nema validan SteamID, npr. `STEAM_ID_LAN`; ako više igrača deli isti javni NAT IP, postavi `csgo_ac_ban_ip 0`). Admini sa `ADMIN_IMMUNITY` flagom su izuzeti (`csgo_ac_immunity 1`), botovi/HLTV se ne detektuju.
+  - Napomena: pošto je CS 1.6 klijent stari vanilla klijent, serverski anti-cheat ne može 100% sprečiti injektovane privatne cheatove kao client-side kernel AC; WH je blokiran na nivou mrežnih podataka (najjače što server može), a aimbot se detektuje statistički i kažnjava kick/ban. Za maksimalnu zaštitu držati pragove na defaultima i pratiti `csgo-anticheat.log`.
+
 ## Ostali aktivni modovi i sistemi
 - **Ekonomija** (`csgo_economy`): escalating loss bonus, kill rewards, plant/defuse bonus, halftime swap, overtime MR3
 - **Warmup / Match flow** (`csgo_match`): `/ready`, match point najava, top-3 summary na kraju mape
@@ -80,7 +91,7 @@ Stranice:
 - `tools/send-rcon.ps1` — RCON komande lokalnom serveru (challenge handshake)
 - `tools/rotate-logs.ps1` — arhivira velike logove pre starta
 - `tools/gen-sprites.py`, `tools/gen-dmg-sprites.py` — generatori crosshair/smoke i damage-digit spriteova (GoldSrc SPR v2, pure Python)
-- `hlds/cstrike/addons/amxmodx/scripting/compile_all.bat` — kompajlira sve `.sma` u `plugins/*.amxx` (72/72, 0 warning; AMXX compiler 1.10.0.5490)
+- `hlds/cstrike/addons/amxmodx/scripting/compile_all.bat` — kompajlira sve `.sma` u `plugins/*.amxx` (73/73, 0 warning; AMXX compiler 1.10.0.5490)
 - `hlds/start_public.bat` / `start_local.bat` — čekaju MySQL (3306) i Apache (80), rotiraju logove, HLDS se vrti u watchdog petlji (`/HIGH`, `-heapsize 131072`, `+sys_ticrate 1000`, default `csgo_mirage`)
 
 ## Tick / performanse — važno
