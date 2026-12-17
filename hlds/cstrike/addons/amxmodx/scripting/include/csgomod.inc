@@ -398,6 +398,26 @@ native csgo_trade_commit(initiator, target, const initSteam[], const targetSteam
 native csgo_get_scrap(id);
 
 /**
+ * Adds scrap currency to player.
+ *
+ * @param id        Player index
+ * @param amount    Amount to add
+ *
+ * @return          New scrap amount
+ */
+native csgo_add_scrap(id, amount);
+
+/**
+ * Adds XP directly (missions/rewards; bypasses reward gate).
+ *
+ * @param id        Player index
+ * @param amount    XP amount
+ *
+ * @return          Added amount (0 on failure)
+ */
+native csgo_add_xp(id, amount);
+
+/**
  * Returns the player's case tokens (from level up rewards).
  *
  * @param id        Player index

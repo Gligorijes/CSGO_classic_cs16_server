@@ -16,9 +16,9 @@
 #define AUTHOR "Gligorije (custom)"
 
 // ---- Kategorije (bitovi u nvault po igracu) ----
-enum { CAT_HIT = 0, CAT_HS, CAT_KILL, CAT_ROUND, CAT_BOMB, CAT_MAX }
+enum { CAT_HIT = 0, CAT_HS, CAT_KILL, CAT_ROUND, CAT_BOMB, CAT_WIN, CAT_MAX }
 
-new const g_szCatNames[CAT_MAX][] = { "Hitmarker", "Headshot ding", "Kill confirm", "Round start zvuk", "Bomb zvuk" };
+new const g_szCatNames[CAT_MAX][] = { "Hitmarker", "Headshot ding", "Kill confirm", "Round start zvuk", "Bomb zvuk", "Round/MVP muzika" };
 
 // ---- CS:GO hit zvukovi (covert/hits + CS:GO player pack) ----
 #define SOUND_HIT    "covert/hits/helmet.wav"    // CS:GO hitmarker tick
@@ -26,7 +26,10 @@ new const g_szCatNames[CAT_MAX][] = { "Hitmarker", "Headshot ding", "Kill confir
 #define SOUND_KILL   "player/headshot2.wav"      // CS:GO kill confirm
 #define SOUND_BOMB   "covert/weapons/c4_initiate.wav"
 #define SOUND_ROUND_COUNT 5
-#define SAVE_VERSION_BIT  (1 << 7)
+#define SOUND_WIN_COUNT 15
+// bit 7 = stari marker (round/bomb), bit 6 = novi marker (round/bomb/win)
+#define SAVE_VERSION_BIT  (1 << 6)
+#define SAVE_OLD_MARKER   (1 << 7)
 
 new const g_szRoundSounds[SOUND_ROUND_COUNT][] = {
     "covert/roundstart/roundstart_1.wav",
@@ -46,6 +49,7 @@ new g_pHs;
 new g_pKill;
 new g_pRound;
 new g_pBomb;
+new g_pWin;
 new g_pVolume;
 
 // ---- Per-igraca stanje ----
@@ -63,6 +67,14 @@ public plugin_precache()
 
     for (new i = 0; i < SOUND_ROUND_COUNT; i++)
         precache_sound(g_szRoundSounds[i]);
+
+    new path[64];
+
+    for (new i = 1; i <= SOUND_WIN_COUNT; i++)
+    {
+        formatex(path, charsmax(path), "covert/mode/kit_%d.wav", i);
+        precache_sound(path);
+    }
 }
 
 public plugin_init()
@@ -75,6 +87,7 @@ public plugin_init()
     g_pKill     = register_cvar("csgo_sounds_kill", "1");
     g_pRound    = register_cvar("csgo_sounds_round", "1");
     g_pBomb     = register_cvar("csgo_sounds_bomb", "1");
+    g_pWin      = register_cvar("csgo_sounds_win", "1");
     g_pVolume   = register_cvar("csgo_sounds_volume", "0.7");
 
     register_clcmd("say /zvukovi", "CmdSoundsMenu", 0, "- ukljuci/iskljuci zvukove");
@@ -86,8 +99,9 @@ public plugin_init()
     // DeathMsg — kill confirm + headshot kill (engine vec svira svoj hs zvuk)
     register_event("DeathMsg", "EvDeathMsg", "ae", "2>0");
 
-    // CS:GO round start cue + bomb planted cue
+    // CS:GO round start cue + bomb planted cue + round end / MVP music
     register_logevent("EvRoundStart", 2, "0=World triggered", "1=Round_Start");
+    register_logevent("EvRoundEndMusic", 2, "0=World triggered", "1=Round_End");
     register_logevent("EvBombPlanted", 3, "2=Planted_The_Bomb");
 
     g_vault = nvault_open("csgo_sounds");
@@ -146,10 +160,13 @@ public client_putinserver(id)
     {
         new flags = str_to_num(value);
 
-        // Stariji nvault zapisi nemaju nove kategorije (round/bomb) - upali ih
-        // po defaultu i oznaci novi format.
+        // Migracija starih zapisa: bez bit6 markera -> upali nove kategorije
         if (!(flags & SAVE_VERSION_BIT))
-            flags |= (1 << CAT_ROUND) | (1 << CAT_BOMB) | SAVE_VERSION_BIT;
+        {
+            if (!(flags & SAVE_OLD_MARKER))
+                flags |= (1 << CAT_ROUND) | (1 << CAT_BOMB);
+            flags |= (1 << CAT_WIN) | SAVE_VERSION_BIT;
+        }
 
         for (new i = 0; i < CAT_MAX; i++)
             g_catOn[id][i] = bool:(flags & (1 << i));
@@ -263,6 +280,24 @@ public EvBombPlanted()
     {
         if (is_user_connected(i) && !is_user_hltv(i) && g_catOn[i][CAT_BOMB])
             PlayCue(i, SOUND_BOMB, 100);
+    }
+}
+
+public EvRoundEndMusic()
+{
+    if (!get_pcvar_num(g_pEnabled) || !get_pcvar_num(g_pWin))
+        return;
+
+    if (get_cvar_num("csgo_match_warmup_active") || get_cvar_num("csgo_round_knife_active"))
+        return;
+
+    new sound[64];
+    formatex(sound, charsmax(sound), "covert/mode/kit_%d.wav", random_num(1, SOUND_WIN_COUNT));
+
+    for (new i = 1; i <= get_maxplayers(); i++)
+    {
+        if (is_user_connected(i) && !is_user_hltv(i) && g_catOn[i][CAT_WIN])
+            PlayCue(i, sound, 100);
     }
 }
 

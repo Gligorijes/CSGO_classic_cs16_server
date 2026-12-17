@@ -14,6 +14,7 @@
 #include <amxmodx>
 #include <amxmisc>
 #include <cstrike>
+#include <hamsandwich>
 #include <csgomod>
 
 #define PLUGIN  "CS:GO Mix 5v5"
@@ -29,6 +30,11 @@
 #define TASK_MIX_RESTART 8542
 #define TASK_MIX_READY_TIMEOUT 8543
 #define TASK_MIX_BALANCE 8544
+#define TASK_MIX_RECONNECT 8650
+#define TASK_MIX_RECONNECT_RESPAWN 8700
+
+#define MAX_RESERVED 8
+#define RECONNECT_WINDOW 120
 
 new g_pEnabled;
 new g_pMixMoney;
@@ -44,6 +50,15 @@ new bool:g_bMixStarting;
 
 new g_iTeamT[5];
 new g_iTeamCT[5];
+
+// Reconnect protection (slot/tim se cuva 120s)
+new bool:g_bMixParticipant[MAX_PLAYERS + 1];
+new g_iMixTeam[MAX_PLAYERS + 1];
+new g_szResSteam[MAX_RESERVED][35];
+new g_szResName[MAX_RESERVED][32];
+new g_iResTeam[MAX_RESERVED];
+new g_iResUntil[MAX_RESERVED];
+new bool:g_bResActive[MAX_RESERVED];
 
 public plugin_init()
 {
@@ -103,6 +118,17 @@ public plugin_cfg()
     {
         g_bInQueue[i] = false;
         g_bMixReady[i] = false;
+        g_bMixParticipant[i] = false;
+        g_iMixTeam[i] = 0;
+    }
+
+    for (new i = 0; i < MAX_RESERVED; i++)
+    {
+        g_bResActive[i] = false;
+        g_szResSteam[i][0] = EOS;
+        g_szResName[i][0] = EOS;
+        g_iResTeam[i] = 0;
+        g_iResUntil[i] = 0;
     }
 
     // Vrati YaPB na default public quota (mix koristi fill 10 dok traje)
@@ -115,6 +141,14 @@ public client_putinserver(id)
 {
     g_bInQueue[id] = false;
     g_bMixReady[id] = false;
+    g_bMixParticipant[id] = false;
+    g_iMixTeam[id] = 0;
+
+    if (g_bMixActive && !is_user_bot(id) && !is_user_hltv(id))
+    {
+        remove_task(id + TASK_MIX_RECONNECT);
+        set_task(2.5, "TaskCheckMixReconnect", id + TASK_MIX_RECONNECT);
+    }
 }
 
 public client_disconnected(id)
@@ -130,6 +164,100 @@ public client_disconnected(id)
 
     if (g_bReadyPhase && g_iQueueCount < MAX_QUEUE)
         CancelReadyPhase(true);
+
+    remove_task(id + TASK_MIX_RECONNECT);
+    remove_task(id + TASK_MIX_RECONNECT_RESPAWN);
+
+    // Reconnect protection: ako je bio u aktivnom mix mecu, sacuvaj mesto 120s
+    if (g_bMixActive && g_bMixParticipant[id] && !is_user_bot(id) && !is_user_hltv(id))
+    {
+        new auth[35], name[32];
+        get_user_authid(id, auth, charsmax(auth));
+        get_user_name(id, name, charsmax(name));
+
+        if (auth[0] && !equal(auth, "STEAM_ID_PENDING"))
+        {
+            for (new i = 0; i < MAX_RESERVED; i++)
+            {
+                if (g_bResActive[i] && get_systime() >= g_iResUntil[i])
+                    g_bResActive[i] = false;
+
+                if (!g_bResActive[i])
+                {
+                    copy(g_szResSteam[i], charsmax(g_szResSteam[]), auth);
+                    copy(g_szResName[i], charsmax(g_szResName[]), name);
+                    g_iResTeam[i] = g_iMixTeam[id];
+                    g_iResUntil[i] = get_systime() + RECONNECT_WINDOW;
+                    g_bResActive[i] = true;
+                    break;
+                }
+            }
+        }
+
+        client_print_color(0, print_chat, "^4[CS:GO]^1 ^3%s^1 je izasao iz mix-a - ima %d s da se vrati u svoj tim.", name, RECONNECT_WINDOW);
+    }
+
+    g_bMixParticipant[id] = false;
+    g_iMixTeam[id] = 0;
+}
+
+public TaskCheckMixReconnect(taskid)
+{
+    new id = taskid - TASK_MIX_RECONNECT;
+
+    if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id) || !g_bMixActive)
+        return;
+
+    new auth[35], name[32];
+    get_user_authid(id, auth, charsmax(auth));
+    get_user_name(id, name, charsmax(name));
+
+    if (!auth[0] || equal(auth, "STEAM_ID_PENDING"))
+    {
+        set_task(1.0, "TaskCheckMixReconnect", taskid);
+        return;
+    }
+
+    for (new i = 0; i < MAX_RESERVED; i++)
+    {
+        if (!g_bResActive[i])
+            continue;
+
+        if (get_systime() >= g_iResUntil[i])
+        {
+            g_bResActive[i] = false;
+            continue;
+        }
+
+        if (equal(g_szResSteam[i], auth))
+        {
+            new team = g_iResTeam[i];
+            g_bResActive[i] = false;
+
+            if (team == 1 || team == 2)
+            {
+                cs_set_user_team(id, team == 1 ? CS_TEAM_T : CS_TEAM_CT, CS_DONTCHANGE);
+                g_bMixParticipant[id] = true;
+                g_iMixTeam[id] = team;
+
+                client_print_color(0, print_chat, "^4[CS:GO]^1 ^3%s^1 se vratio u mix - vracen u tim ^3%s^1!", name, team == 1 ? "T" : "CT");
+
+                set_task(0.6, "TaskMixReconnectRespawn", id + TASK_MIX_RECONNECT_RESPAWN);
+            }
+            return;
+        }
+    }
+}
+
+public TaskMixReconnectRespawn(taskid)
+{
+    new id = taskid - TASK_MIX_RECONNECT_RESPAWN;
+
+    if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id) || !g_bMixActive)
+        return;
+
+    if (!is_user_alive(id))
+        ExecuteHamB(Ham_CS_RoundRespawn, id);
 }
 
 AddToQueue(id)
@@ -618,6 +746,9 @@ AssignTeams()
             cs_set_user_team(id, CS_TEAM_CT, CS_DONTCHANGE);
         else if (!is_user_bot(id))
             cs_set_user_team(id, CS_TEAM_SPECTATOR, CS_DONTCHANGE);
+
+        g_bMixParticipant[id] = (target != 0 && !is_user_bot(id) && !is_user_hltv(id));
+        g_iMixTeam[id] = target;
     }
 
     for (new k = 0; k < 5; k++)

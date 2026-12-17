@@ -9,35 +9,42 @@ body { background: #0b0f14; color: #d5dee5; margin: 8px;
 h1 { color: #f0a500; font-size: 18px; margin: 4px 0; }
 h2 { color: #5fb2ff; font-size: 14px; margin: 8px 0 2px 0; }
 code { color: #9bf58a; }
+a { color: #5fb2ff; }
 hr { border: 0; border-top: 1px solid #2b3640; }
 </style>
 </head>
 <body>
 <h1>CS:GO Remake 1.6 Server</h1>
-ReHLDS / AMXX 1.10 &middot; 100 tick server (sys_ticrate 1000 FPS) &middot; rezimi: Klasika / DeathMatch
+ReHLDS / AMXX 1.10 &middot; 100 tick server (sys_ticrate 1000 FPS) &middot; rezimi: Klasika / DeathMatch / Retakes
+<hr>
+
+<h2>Web panel i statistika</h2>
+<a href="http://192.168.0.22/csgo/">http://192.168.0.22/csgo/</a> &mdash; live status, ELO leaderboard, profili, inventari i istorija meceva
 <hr>
 
 <h2>Za najbolju registraciju metaka (hitreg)</h2>
-Server je na 1000 tika, ali i tvoj klijent mora biti nepokvaren. U konzoli (~) ukucaj:
-<br>
 <code>ex_interp 0.01</code> (ili 0.02)<br>
 <code>cl_updaterate 101</code> &nbsp;|&nbsp; <code>cl_cmdrate 101</code><br>
 <code>rate 100000</code><br>
-<code>fps_max 101</code> (ili 200; bitno: ne max na neodredjeno)<br>
-Proveri sa: <code>net_graph 1</code> — choke/loss treba da bude 0, fps stabilno.
+<code>fps_max 101</code> (ili 200)<br>
+Proveri sa: <code>net_graph 1</code> - choke/loss treba da bude 0.
 <hr>
 
 <h2>Komande</h2>
-<code>say /meni</code> — glavni meni (rezim, profil, oruzje, status)<br>
-<code>say /rezim</code> - Klasika / DeathMatch (admin; Retakes trenutno iskljucen)<br>
-<code>say /dm</code> — izbor oruzja za DeathMatch<br>
-<code>say /sprayguide</code> — Valorant-stil spray pattern za tvoje oruzje<br>
-<code>say /bench</code> — tvoje hitreg statistike (tacnost po distanci)<br>
+<code>say /meni</code> - glavni meni (rezim, profil, oruzje, status)<br>
+<code>say /rezim</code> - Klasika / DeathMatch / Retakes<br>
+<code>say /mix</code> - prijava za 5v5 Mix queue (<code>/mixready</code>, <code>/leave</code>)<br>
+<code>say /retake</code> - izbor oruzja za Retakes<br>
+<code>say /rtv</code> - glasanje za sledecu mapu<br>
+<code>say /misije</code> - dnevne i nedeljne misije<br>
+<code>say /zvukovi</code>, <code>/crosshair</code>, <code>/postavke</code>, <code>/agent</code><br>
+<code>say /lastmatch</code>, <code>/matchhistory</code> - istorija meceva<br>
+<code>say /mute &lt;igrac&gt;</code> - licni chat mute
 <hr>
 
 <h2>Rezimi</h2>
-<b>Klasika</b> — standardni CS 1.6/CS:GO pogodak, prva runda nozeva<br>
-<b>DeathMatch</b> - respawn 0.5s, spawn dalje od neprijatelja, /dm loadout meni<br>
-<b>Retakes</b> - trenutno iskljucen; rezim 2 se mapira na Klasiku<br>
+<b>Klasika</b> - standardni CS:GO pogodak, warmup sa <code>/ready</code>, nozeva runda, halftime i overtime<br>
+<b>DeathMatch</b> - respawn 0.5s, spawn dalje od neprijatelja, <code>/dm</code> loadout meni<br>
+<b>Retakes</b> - auto-postavljena bomba na bombsite, CT retake vs T defend, loadout po izboru (<code>/retake</code>)
 </body>
 </html>

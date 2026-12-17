@@ -259,15 +259,32 @@ FinishWarmup()
     remove_task(TASK_HUD_ID);
 
     set_cvar_num("csgo_match_warmup_active", 0);
-
-    set_cvar_num("mp_freezetime", g_iOrigFreezeTime);
-    set_cvar_num("mp_buytime", g_iOrigBuyTime);
-    set_cvar_float("mp_roundtime", g_fOrigRoundTime);
     set_cvar_num("mp_infinite_ammo", g_iOrigInfiniteAmmo);
+
+    // Ako je admin u toku warmupa promenio rezim, vrati cvareve za taj rezim
+    if (get_cvar_num("csgo_mode") == 2)
+    {
+        set_cvar_num("mp_freezetime", 0);
+        set_cvar_num("mp_buytime", 10);
+        set_cvar_float("mp_roundtime", 1.0);
+        set_cvar_num("mp_c4timer", 40);
+        set_cvar_num("mp_startmoney", 16000);
+        set_cvar_num("mp_timelimit", 20);
+        set_cvar_num("mp_round_infinite", 0);
+    }
+    else
+    {
+        set_cvar_num("mp_freezetime", g_iOrigFreezeTime);
+        set_cvar_num("mp_buytime", g_iOrigBuyTime);
+        set_cvar_float("mp_roundtime", g_fOrigRoundTime);
+    }
 
     server_cmd("sv_restart 1");
 
-    client_print_color(0, print_chat, "^4[CS:GO]^1 Warmup gotov - partija pocinje! Sledi nozeva runda.");
+    if (get_cvar_num("csgo_mode") == 2)
+        client_print_color(0, print_chat, "^4[CS:GO]^1 Warmup gotov - Retakes pocinje!");
+    else
+        client_print_color(0, print_chat, "^4[CS:GO]^1 Warmup gotov - partija pocinje! Sledi nozeva runda.");
 }
 
 public new_round()

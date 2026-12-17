@@ -87,6 +87,7 @@ public plugin_init()
 public plugin_natives()
 {
 	register_native("csgo_get_case_tokens", "_csgo_get_case_tokens", 1);
+	register_native("csgo_add_xp", "_csgo_add_xp", 1);
 }
 
 public plugin_cfg()
@@ -276,6 +277,25 @@ public _csgo_get_case_tokens(id)
 {
 	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !get_bit(id, levelsLoaded)) return 0;
 	return playerData[id][PLAYER_CASES];
+}
+
+// Custom (Gl): direktan XP dodatak za missions/rewards (bez csgo_can_reward gate-a)
+public _csgo_add_xp(id, amount)
+{
+	if (!levelsEnabled || amount <= 0 || id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !get_bit(id, levelsLoaded)) return 0;
+
+	playerData[id][PLAYER_XP] += amount;
+
+	while (playerData[id][PLAYER_LEVEL] < MAX_LEVEL && playerData[id][PLAYER_XP] >= get_level_xp(playerData[id][PLAYER_LEVEL] + 1)) {
+		playerData[id][PLAYER_LEVEL]++;
+		give_level_reward(id);
+	}
+
+	set_bit(id, levelsDirty);
+
+	if (!task_exists(id + TASK_SAVE)) set_task(5.0, "save_delayed", id + TASK_SAVE);
+
+	return amount;
 }
 
 public show_level_info(id)

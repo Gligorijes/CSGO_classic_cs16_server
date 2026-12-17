@@ -90,6 +90,104 @@ stock bool:clan_sql_exec(Handle:conn, const sql[], const context[])
 	return true;
 }
 
+stock bool:clan_sql_affected(Handle:conn, const sql[], const context[], &affected)
+{
+	affected = 0;
+
+	new Handle:query = SQL_PrepareQuery(conn, sql);
+
+	if (query == Empty_Handle) {
+		log_to_file("csgo-error.log", "%s: could not prepare query", context);
+
+		return false;
+	}
+
+	if (!SQL_Execute(query)) {
+		new error[256];
+
+		SQL_QueryError(query, error, charsmax(error));
+
+		log_to_file("csgo-error.log", "%s: %s", context, error);
+
+		SQL_FreeHandle(query);
+
+		return false;
+	}
+
+	affected = SQL_AffectedRows(query);
+
+	SQL_FreeHandle(query);
+
+	return true;
+}
+
+// Custom (Gl): atomski clan bank commit (Phase 6 dug) - jedna MySQL transakcija
+// preko csgo_data, csgo_clans i csgo_clans_members. Memorija se azurira tek
+// ako COMMIT uspe.
+stock bool:clan_bank_commit(id, Float:amount, bool:withdraw)
+{
+	new Handle:conn = csgo_db_connection();
+
+	if (conn == Empty_Handle) {
+		client_print_color(id, id, "%s Banka trenutno nije dostupna (DB).", CHAT_PREFIX);
+
+		return false;
+	}
+
+	new query[512], bool:ok = true;
+	new affected = 0;
+
+	if (!clan_sql_exec(conn, "START TRANSACTION;", "bank begin")) return false;
+
+	if (!withdraw) {
+		// Skini igracu iz csgo_data (samo ako ima dovoljno)
+		formatex(query, charsmax(query), "UPDATE `csgo_data` SET `money` = `money` - %.2f WHERE `steamid` = ^"%s^" AND `money` >= %.2f;", amount, playerData[id][STEAM_ID], amount);
+
+		ok = clan_sql_affected(conn, query, "bank deposit player", affected) && affected > 0;
+
+		// Dodaj u clan banku
+		if (ok) {
+			formatex(query, charsmax(query), "UPDATE `csgo_clans` SET `money` = `money` + %.2f WHERE `id` = '%i';", amount, playerData[id][CLAN]);
+
+			ok = clan_sql_affected(conn, query, "bank deposit clan", affected) && affected > 0;
+		}
+
+		// Evidencija uplate clana
+		if (ok) {
+			formatex(query, charsmax(query), "UPDATE `csgo_clans_members` SET `deposit` = `deposit` + %.2f, `name` = ^"%s^" WHERE `steamid` = ^"%s^";", amount, playerData[id][SAFE_NAME], playerData[id][STEAM_ID]);
+
+			ok = clan_sql_affected(conn, query, "bank deposit member", affected) && affected > 0;
+		}
+	} else {
+		// Skini iz clan banke (samo ako ima dovoljno)
+		formatex(query, charsmax(query), "UPDATE `csgo_clans` SET `money` = `money` - %.2f WHERE `id` = '%i' AND `money` >= %.2f;", amount, playerData[id][CLAN], amount);
+
+		ok = clan_sql_affected(conn, query, "bank withdraw clan", affected) && affected > 0;
+
+		// Evidencija podizanja clana
+		if (ok) {
+			formatex(query, charsmax(query), "UPDATE `csgo_clans_members` SET `withdraw` = `withdraw` + %.2f, `name` = ^"%s^" WHERE `steamid` = ^"%s^";", amount, playerData[id][SAFE_NAME], playerData[id][STEAM_ID]);
+
+			ok = clan_sql_affected(conn, query, "bank withdraw member", affected) && affected > 0;
+		}
+
+		// Dodaj igracu u csgo_data
+		if (ok) {
+			formatex(query, charsmax(query), "UPDATE `csgo_data` SET `money` = `money` + %.2f WHERE `steamid` = ^"%s^";", amount, playerData[id][STEAM_ID]);
+
+			ok = clan_sql_affected(conn, query, "bank withdraw player", affected) && affected > 0;
+		}
+	}
+
+	if (ok) {
+		clan_sql_exec(conn, "COMMIT;", "bank commit");
+	} else {
+		clan_sql_exec(conn, "ROLLBACK;", "bank rollback");
+	}
+
+	return ok;
+}
+
 public ignore_handle(failState, Handle:query, error[], errorNum, data[], dataSize)
 {
 	if (failState) {

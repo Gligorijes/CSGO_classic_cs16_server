@@ -661,11 +661,15 @@ public deposit_money_handle(id)
 		return PLUGIN_HANDLED;
 	}
 
+	if (!clan_bank_commit(id, moneyAmount, false)) {
+		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CLANS_DEPOSIT_NO_MONEY");
+
+		return PLUGIN_HANDLED;
+	}
+
 	set_clan_info(playerData[id][CLAN], CLAN_MONEY, _, moneyAmount);
 
 	csgo_add_money(id, -moneyAmount);
-
-	add_payment(id, moneyAmount);
 
 	client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CLANS_DEPOSIT_SUCCESS", moneyAmount);
 	client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CLANS_DEPOSIT_BANK", get_clan_info(playerData[id][CLAN], CLAN_MONEY));
@@ -696,11 +700,15 @@ public withdraw_money_handle(id)
 		return PLUGIN_HANDLED;
 	}
 
+	if (!clan_bank_commit(id, moneyAmount, true)) {
+		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CLANS_WITHDRAW_NO_MONEY");
+
+		return PLUGIN_HANDLED;
+	}
+
 	set_clan_info(playerData[id][CLAN], CLAN_MONEY, _, -moneyAmount);
 
 	csgo_add_money(id, moneyAmount);
-
-	add_payment(id, moneyAmount, true);
 
 	client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CLANS_WITHDRAW_SUCCESS", moneyAmount);
 	client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CLANS_WITHDRAW_BANK", get_clan_info(playerData[id][CLAN], CLAN_MONEY));
