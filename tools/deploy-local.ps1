@@ -55,11 +55,16 @@ if (-not $NoRestart) {
     Write-Host '[deploy] Restarting server...'
     $cmds = Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -match 'start_public\.bat' }
     foreach ($c in $cmds) { taskkill /F /T /PID $c.ProcessId | Out-Null }
+    Get-Process hlds -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Seconds 2
-    Start-Process -FilePath 'cmd.exe' -ArgumentList '/c',"`"$hlds\start_public.bat`"" -WorkingDirectory $hlds -WindowStyle Hidden
+
+    # WMI Create detachuje proces od ove shell sesije (prezivi izlaz skripte)
+    $cmdLine = 'cmd.exe /c "' + (Join-Path $hlds 'start_public.bat') + '"'
+    $res = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmdLine }
+    if ($res.ReturnValue -ne 0) { throw "Failed to start server process (WMI code $($res.ReturnValue))" }
 
     $ok = $false
-    for ($i = 0; $i -lt 40; $i++) {
+    for ($i = 0; $i -lt 50; $i++) {
         Start-Sleep -Milliseconds 750
         if (Get-NetUDPEndpoint -LocalPort 27015 -ErrorAction SilentlyContinue) { $ok = $true; break }
     }

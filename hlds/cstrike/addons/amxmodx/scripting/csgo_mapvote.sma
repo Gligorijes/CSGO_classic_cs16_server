@@ -434,5 +434,5 @@ public TaskChangeLevel()
     if (!g_szNextMap[0])
         return;
 
-    server_cmd("changelevel %s", g_szNextMap);
+    engine_changelevel(g_szNextMap);
 }

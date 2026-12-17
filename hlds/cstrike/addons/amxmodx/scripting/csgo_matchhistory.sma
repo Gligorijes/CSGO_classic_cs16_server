@@ -23,6 +23,7 @@
 
 #define TASK_SQL_INIT 8610
 #define TASK_CAPTURE_ELO 8611
+#define MAX_DC 32
 
 new g_pEnabled;
 
@@ -31,8 +32,22 @@ new g_iDeaths[MAX_PLAYERS + 1];
 new g_iDamage[MAX_PLAYERS + 1];
 new g_iHS[MAX_PLAYERS + 1];
 new g_iRoundsPresent[MAX_PLAYERS + 1];
+new g_iLastTeam[MAX_PLAYERS + 1];
 new Float:g_fEloBefore[MAX_PLAYERS + 1];
 new bool:g_bEloCaptured[MAX_PLAYERS + 1];
+
+// Snapshot igraca koji su odigrali runde pa se diskonektovali pre kraja mape
+new g_szDcAuth[MAX_DC][35];
+new g_szDcName[MAX_DC][64];
+new g_iDcTeam[MAX_DC];
+new g_iDcKills[MAX_DC];
+new g_iDcDeaths[MAX_DC];
+new g_iDcDamage[MAX_DC];
+new g_iDcHS[MAX_DC];
+new g_iDcRounds[MAX_DC];
+new Float:g_fDcEloBefore[MAX_DC];
+new Float:g_fDcEloAfter[MAX_DC];
+new bool:g_bDcUsed[MAX_DC];
 
 new g_iRoundsCounted;
 new g_iMapStart;
@@ -76,12 +91,53 @@ public plugin_cfg()
     for (new i = 1; i <= MAX_PLAYERS; i++)
         ClearPlayerStats(i);
 
+    for (new i = 0; i < MAX_DC; i++)
+    {
+        g_bDcUsed[i] = false;
+        g_szDcAuth[i][0] = EOS;
+        g_szDcName[i][0] = EOS;
+    }
+
     remove_task(TASK_SQL_INIT);
     set_task(0.6, "SqlInitTables", TASK_SQL_INIT);
 }
 
 public client_putinserver(id)
 {
+    ClearPlayerStats(id);
+}
+
+public client_disconnected(id)
+{
+    if (!g_bMatchSaved && !is_user_bot(id) && !is_user_hltv(id) && g_iRoundsPresent[id] > 0 && IsCountedNow())
+    {
+        new auth[35], name[64];
+        get_user_authid(id, auth, charsmax(auth));
+        get_user_name(id, name, charsmax(name));
+
+        if (auth[0] && !equal(auth, "STEAM_ID_PENDING"))
+        {
+            for (new i = 0; i < MAX_DC; i++)
+            {
+                if (g_bDcUsed[i])
+                    continue;
+
+                copy(g_szDcAuth[i], charsmax(g_szDcAuth[]), auth);
+                copy(g_szDcName[i], charsmax(g_szDcName[]), name);
+                g_iDcTeam[i] = g_iLastTeam[id] ? g_iLastTeam[id] : _:cs_get_user_team(id);
+                g_iDcKills[i] = g_iKills[id];
+                g_iDcDeaths[i] = g_iDeaths[id];
+                g_iDcDamage[i] = g_iDamage[id];
+                g_iDcHS[i] = g_iHS[id];
+                g_iDcRounds[i] = g_iRoundsPresent[id];
+                g_fDcEloAfter[i] = csgo_get_elo(id);
+                g_fDcEloBefore[i] = g_bEloCaptured[id] ? g_fEloBefore[id] : g_fDcEloAfter[i];
+                g_bDcUsed[i] = true;
+                break;
+            }
+        }
+    }
+
     ClearPlayerStats(id);
 }
 
@@ -92,6 +148,7 @@ ClearPlayerStats(id)
     g_iDamage[id] = 0;
     g_iHS[id] = 0;
     g_iRoundsPresent[id] = 0;
+    g_iLastTeam[id] = 0;
     g_fEloBefore[id] = 0.0;
     g_bEloCaptured[id] = false;
 }
@@ -200,7 +257,10 @@ public EvRoundEnd()
     for (new i = 1; i <= get_maxplayers(); i++)
     {
         if (is_user_connected(i) && !is_user_bot(i) && !is_user_hltv(i))
+        {
+            g_iLastTeam[i] = _:cs_get_user_team(i);
             g_iRoundsPresent[i]++;
+        }
     }
 }
 
@@ -251,6 +311,12 @@ public EvMatchEnd()
     SaveMatch();
 }
 
+public server_changelevel(map[])
+{
+    SaveMatch();
+    return PLUGIN_CONTINUE;
+}
+
 public plugin_end()
 {
     SaveMatch();
@@ -273,8 +339,11 @@ SaveMatch()
         return;
 
     // Da li ima bar jedan pravi igrac koji je odigrao/prisustvovao racunatoj rundi?
+    // topKey: 1..32 = connected slot, 100+i = diskonektovani snapshot
     new participants = 0;
-    new topId = 0;
+    new topKey = 0;
+    new topKills = -1;
+    new topDeaths = 0;
 
     for (new i = 1; i <= get_maxplayers(); i++)
     {
@@ -286,8 +355,27 @@ SaveMatch()
 
         participants++;
 
-        if (!topId || g_iKills[i] > g_iKills[topId] || (g_iKills[i] == g_iKills[topId] && g_iDeaths[i] < g_iDeaths[topId]))
-            topId = i;
+        if (g_iKills[i] > topKills || (g_iKills[i] == topKills && g_iDeaths[i] < topDeaths))
+        {
+            topKills = g_iKills[i];
+            topDeaths = g_iDeaths[i];
+            topKey = i;
+        }
+    }
+
+    for (new i = 0; i < MAX_DC; i++)
+    {
+        if (!g_bDcUsed[i] || g_iDcRounds[i] <= 0)
+            continue;
+
+        participants++;
+
+        if (g_iDcKills[i] > topKills || (g_iDcKills[i] == topKills && g_iDcDeaths[i] < topDeaths))
+        {
+            topKills = g_iDcKills[i];
+            topDeaths = g_iDcDeaths[i];
+            topKey = 100 + i;
+        }
     }
 
     if (!participants)
@@ -355,7 +443,7 @@ SaveMatch()
         if ((team == 1 && g_iScoreT > g_iScoreCT) || (team == 2 && g_iScoreCT > g_iScoreT))
             won = 1;
 
-        new mvp = (i == topId) ? 1 : 0;
+        new mvp = (topKey == i) ? 1 : 0;
         new Float:eloAfter = csgo_get_elo(i);
         new Float:eloBefore = g_bEloCaptured[i] ? g_fEloBefore[i] : eloAfter;
 
@@ -363,6 +451,30 @@ SaveMatch()
             matchId, safeAuth, safeName, team, g_iKills[i], g_iDeaths[i], g_iDamage[i], g_iHS[i], g_iRoundsPresent[i], mvp, won, eloBefore, eloAfter);
 
         DbExec(query, "match player insert");
+    }
+
+    // Upisi i igrace koji su odigrali runde pa se diskonektovali pre kraja mape
+    for (new i = 0; i < MAX_DC; i++)
+    {
+        if (!g_bDcUsed[i] || g_iDcRounds[i] <= 0)
+            continue;
+
+        new safeName[128], safeAuth[64];
+        mysql_escape_string(g_szDcName[i], safeName, charsmax(safeName));
+        mysql_escape_string(g_szDcAuth[i], safeAuth, charsmax(safeAuth));
+
+        new team = g_iDcTeam[i];
+        new won = 0;
+
+        if ((team == 1 && g_iScoreT > g_iScoreCT) || (team == 2 && g_iScoreCT > g_iScoreT))
+            won = 1;
+
+        new mvp = (topKey == 100 + i) ? 1 : 0;
+
+        formatex(query, charsmax(query), "INSERT INTO `csgo_match_players` (`match_id`, `steamid`, `name`, `team`, `kills`, `deaths`, `damage`, `hs`, `rounds`, `mvp`, `won`, `elo_before`, `elo_after`) VALUES ('%d', ^"%s^", ^"%s^", '%d', '%d', '%d', '%d', '%d', '%d', '%d', '%d', '%.2f', '%.2f');",
+            matchId, safeAuth, safeName, team, g_iDcKills[i], g_iDcDeaths[i], g_iDcDamage[i], g_iDcHS[i], g_iDcRounds[i], mvp, won, g_fDcEloBefore[i], g_fDcEloAfter[i]);
+
+        DbExec(query, "match dc player insert");
     }
 }
 
