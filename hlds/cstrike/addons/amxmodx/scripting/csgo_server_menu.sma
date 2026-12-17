@@ -592,7 +592,7 @@ PrintHelpChat(id)
     client_print_color(id, print_chat, "^4Inventar:^1 /skins /inv /cases /opencase /buycase /craft /market /trade");
     client_print_color(id, print_chat, "^4Klan i mix:^1 /clan /mix /mixready /mixstatus /leave");
     client_print_color(id, print_chat, "^4Statistika:^1 /lastmatch /mecevi | Web panel: ^3http://192.168.0.22/csgo/");
-    client_print_color(id, print_chat, "^4Podesavanja:^1 /postavke /crosshair /zvukovi /hud /sprayguide /spray");
+    client_print_color(id, print_chat, "^4Podesavanja:^1 /postavke /crosshair /zvukovi /hud /sprayguide /spray /hitreg");
     client_print_color(id, print_chat, "^4Fair-play:^1 /mute <igrac> (licno) | /kazni <igrac> (admin)");
 }
 

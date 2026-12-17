@@ -66,3 +66,11 @@ Naknadno merenje stvarnog frame delta preko AMXX `engine` forward-a `server_fram
 - jedini veliki frame delta je ocekivan map load (~0.8 s + 0.25 s)
 
 Zakljucak: raniji `bench.log` ~90 ms spike je bio posledica AMXX repeating-task scheduler jitter-a (callback kasni ~90 ms iako engine frame-ovi teku glatko), a ne OS/Windows scheduler-a ni plugin koda. Hipoteza o "OS-level ~97 ms stallovima" je oborena; nema potrebe za dedikovanom masinom radi tick-a. `sys_ticrate 1000` ostaje.
+
+## Dodatna hitreg optimizacija (2026-12-17)
+
+- **ReHLDS unlag**: `sv_unlag 1`, `sv_maxunlag 0.5`, `sv_unlagpush 0.0`, `sv_unlagsamples 2` (prosek zadnja 2 paketa za stabilniji ping kod jittera), `sv_rehlds_movecmd_clamp_interp 1`; `sv_maxcmdrate/sv_mincmdrate` uklonjeni iz `server.cfg` jer nisu GoldSrc 1.6 cvari (bili su mrtve linije).
+- **Klijentski net sync** (`csgo_hitreg.amxx`, novo): na join-u i svakom spawn-u salje `rate 100000`, `cl_updaterate 102`, `cl_cmdrate 101`, `ex_interp 0.01`, `cl_lc 1`, `cl_lw 1`; u userinfo-u forsira `cl_lc/cl_lw = 1` da unlag uvek bude aktivan. `say /hitreg` ispisuje server + klijentska podesavanja. Time je A5 (klijentski `ex_interp`/`rate`) resen automatski, ne samo vodicem.
+- **TraceLine hot path**: `csgo_physics` sada pre svakog native poziva izlazi ako nema shootable entiteta u kesu, nije bullet trace (`conditions & 1`) ili `id` nije ziv igrac; `ShootableNear` poredi kvadrate distanci (bez `sqrt`). `csgo_cs2smoke_v2` `FM_TraceLine` ima `g_C_ActiveCount` (broj aktivnih dimova) i rane izlaze za `conditions`, `id` i `IN_ATTACK`, uz kesirane `get_gametime()`/`grow` van petlje; kada nema dima hook ne radi nijedan native poziv.
+- **UpdateClientData**: `csgo_core` je uklonio dupli `get_pdata_int(OFFSET_ID)` po klijentu po snapshot-u (`weapon_entity()` vec cita isti offset).
+- **Spray v3** (`csgo_spray.amxx`): CS:GO-like keyframe patterni za 15 oruzja (ukljucujuci SG 550 i G3SG1), 30 metaka, default easy skaliranje `csgo_spray_vertical_scale 0.85` / `csgo_spray_horizontal_scale 0.65`, reset `0.40 s`, cist prvi metak nove serije; ispravljena orijentacija vizualizacije (pitch negativno = gore, yaw pozitivno = desno). Detalji u `README.md` i `csgo_spray_patterns.ini`.

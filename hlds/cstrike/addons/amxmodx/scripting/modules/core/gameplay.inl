@@ -472,11 +472,10 @@ public update_client_data_post(id, sendWeapons, handleCD)
 
 	new weapon = weapon_entity(ent);
 
-	if (weapon == CSW_HEGRENADE || weapon == CSW_SMOKEGRENADE || weapon == CSW_FLASHBANG || weapon == CSW_C4) return FMRES_IGNORED;
-
-	new owner = get_pdata_int(ent, OFFSET_ID, OFFSET_ITEM_LINUX);
-
-	if (!owner) return FMRES_IGNORED;
+	// Custom (Gl): weapon_entity() vec cita OFFSET_ID (isto sto je stari `owner`);
+	// !weapon pokriva prazan slot, pa se izbegava dupli get_pdata_int po klijentu
+	// po snapshot-u (UpdateClientData je vruc forward).
+	if (!weapon || weapon == CSW_HEGRENADE || weapon == CSW_SMOKEGRENADE || weapon == CSW_FLASHBANG || weapon == CSW_C4) return FMRES_IGNORED;
 
 	gameTime = get_gametime();
 	lastEventCheck = get_pdata_float(ent, OFFSET_LAST_EVENT_CHECK, OFFSET_ITEM_LINUX);

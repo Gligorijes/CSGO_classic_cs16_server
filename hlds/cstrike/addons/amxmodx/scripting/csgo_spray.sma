@@ -12,79 +12,145 @@
 #include <hamsandwich>
 #include <csgomod>   // OFFSET_CLIP / OFFSET_ITEM_LINUX konstante (trainer ammo)
 
-#define PLUGIN "CS:GO Spray (Valorant)"
+#define PLUGIN "CS:GO Spray (CS:GO patterni)"
 #undef VERSION
-#define VERSION "2.0"
+#define VERSION "3.0"
 #define AUTHOR "Gligorije (custom)"
 
 #define SPRAY_STEPS 30
-#define SPRAY_WEAPONS 13
+#define SPRAY_WEAPONS 15
+#define SPRAY_DEFAULT_KEYS 12
 #define DOT_DISTANCE 900.0
 #define DOT_LIFETIME 10.0
-#define SPRAY_RESET_TIME 0.35
 
-// Custom (Gl): m_flAccuracy / m_flLastFire su weapon memberi (OFFSET_ITEM_LINUX).
-// Postavljanjem accuracy na 0 pre hica uklanja se CS 1.6 random spread;
-// metak ide tacno tamo gde crosshair pokazuje, a pattern ostaje deterministicki.
+// Custom (Gl): m_flAccuracy je weapon member (OFFSET_ITEM_LINUX).
+// Postavljanjem accuracy na 0 pre hica uklanja se CS 1.6 random spread dok
+// igrac stoji/cuci; metak ide tacno tamo gde crosshair pokazuje, a pattern
+// ostaje deterministicki (u pokretu/skoku i dalje vazi normalna nepouzdanost).
 #define OFFSET_ACCURACY 62
-#define OFFSET_LAST_FIRE 63
 
-// Parametri po oruzju: vertikalna brzina (stepeni po metku, negativno = gore),
-// amplituda i frekvencija horizontalnog "sway"-a.
-enum SprayParams
-{
-    Float:SP_VERTICAL,
-    Float:SP_HAMP,
-    Float:SP_HFREQ,
-    Float:SP_HPHASE
-}
-
+// Redosled mora da odgovara g_sprayClassNames, g_defaultKfPitch/Yaw i g_maxClip.
+// 0..5 = automatske puske, 6..7 = auto-sniper puske, 8 = M249,
+// 9..13 = SMG-ovi, 14 = Glock-18 (burst/auto pistolj).
 new const g_sprayClassNames[SPRAY_WEAPONS][] =
 {
     "weapon_ak47", "weapon_m4a1", "weapon_aug", "weapon_sg552",
-    "weapon_famas", "weapon_galil", "weapon_m249", "weapon_p90",
-    "weapon_mp5navy", "weapon_mac10", "weapon_tmp", "weapon_ump45",
-    "weapon_glock18"
+    "weapon_famas", "weapon_galil", "weapon_sg550", "weapon_g3sg1",
+    "weapon_m249", "weapon_p90", "weapon_mp5navy", "weapon_mac10",
+    "weapon_tmp", "weapon_ump45", "weapon_glock18"
 };
 
-// Default parametri (zamenjeni config-om ako postoji)
-new const g_defaultParams[SPRAY_WEAPONS][SprayParams] =
+new const g_sprayDisplayNames[SPRAY_WEAPONS][] =
 {
-    // vertical  hamp   hfreq  hphase
-    { -0.75,   0.55,  0.32,  0.0 },  // ak47
-    { -0.55,   0.40,  0.30,  1.2 },  // m4a1
-    { -0.60,   0.35,  0.28,  0.6 },  // aug
-    { -0.55,   0.35,  0.28,  0.9 },  // sg552
-    { -0.58,   0.35,  0.30,  0.3 },  // famas
-    { -0.58,   0.35,  0.30,  0.9 },  // galil
-    { -0.65,   0.45,  0.26,  0.4 },  // m249
-    { -0.42,   0.30,  0.38,  0.5 },  // p90
-    { -0.40,   0.28,  0.36,  0.8 },  // mp5navy
-    { -0.38,   0.28,  0.40,  0.2 },  // mac10
-    { -0.36,   0.26,  0.38,  0.7 },  // tmp
-    { -0.44,   0.30,  0.34,  0.9 },  // ump45
-    { -0.30,   0.22,  0.45,  0.0 }   // glock18
+    "AK-47", "M4A1", "AUG", "SG 552", "FAMAS", "Galil",
+    "SG 550", "G3SG1", "M249", "P90", "MP5 Navy", "MAC-10",
+    "TMP", "UMP-45", "Glock-18"
 };
 
-// Clip capciti za trainer infinite ammo (redosled = g_sprayClassNames)
-new const g_maxClip[SPRAY_WEAPONS] =
-{ 30, 30, 30, 30, 25, 35, 100, 50, 30, 30, 30, 25, 20 };
+// Zajednicki keyframe koraci (metak 1..30) za ugradjene CS:GO-like patterne.
+new const g_kfGrid[SPRAY_DEFAULT_KEYS] = { 1, 3, 5, 7, 9, 11, 13, 16, 19, 22, 26, 30 };
 
-new g_sprayParams[SPRAY_WEAPONS][SprayParams];
+// CS:GO-like kumulativni recoil keyframe-i:
+//   pitch: NEGATIVNO = gore (recoil dize pogled)
+//   yaw:   POZITIVNO = desno (recoil vuce pogled u desno)
+// Vrednosti su "raw" CS:GO-like; efekat za pocetnike se dodatno skalira preko
+// csgo_spray_vertical_scale (default 0.85) i csgo_spray_horizontal_scale (0.65).
+new const Float:g_defaultKfPitch[SPRAY_WEAPONS][SPRAY_DEFAULT_KEYS] =
+{
+    // AK-47: jako vertikalno penjanje, pa desno -> levo -> desno -> levo
+    { -1.00, -2.60, -4.00, -5.20, -6.10, -6.80, -7.20, -7.55, -7.75, -7.90, -8.00, -8.00 },
+    // M4A1: mekse penjanje, uza i pitomija zmija (lakse za kontrolu od AK)
+    { -0.85, -2.20, -3.40, -4.40, -5.10, -5.60, -5.90, -6.15, -6.30, -6.40, -6.45, -6.45 },
+    // AUG
+    { -0.90, -2.30, -3.50, -4.40, -5.00, -5.35, -5.50, -5.60, -5.70, -5.75, -5.80, -5.80 },
+    // SG 552
+    { -0.95, -2.40, -3.60, -4.60, -5.20, -5.60, -5.80, -5.90, -6.00, -6.10, -6.15, -6.15 },
+    // FAMAS
+    { -0.80, -2.00, -3.10, -3.90, -4.45, -4.75, -4.90, -5.00, -5.05, -5.10, -5.10, -5.10 },
+    // Galil
+    { -0.95, -2.40, -3.60, -4.60, -5.20, -5.60, -5.80, -5.95, -6.05, -6.10, -6.15, -6.15 },
+    // SG 550 (auto-sniper)
+    { -1.20, -3.00, -4.50, -5.70, -6.60, -7.20, -7.60, -7.90, -8.10, -8.20, -8.30, -8.30 },
+    // G3SG1 (auto-sniper)
+    { -1.20, -3.10, -4.60, -5.80, -6.70, -7.30, -7.70, -8.00, -8.20, -8.30, -8.40, -8.40 },
+    // M249
+    { -1.00, -2.60, -3.90, -5.00, -5.80, -6.30, -6.60, -6.80, -6.95, -7.05, -7.10, -7.10 },
+    // P90
+    { -0.65, -1.70, -2.50, -3.10, -3.45, -3.65, -3.75, -3.80, -3.85, -3.90, -3.90, -3.90 },
+    // MP5 Navy
+    { -0.60, -1.60, -2.35, -2.90, -3.25, -3.45, -3.55, -3.60, -3.65, -3.70, -3.70, -3.70 },
+    // MAC-10
+    { -0.60, -1.55, -2.25, -2.80, -3.10, -3.25, -3.35, -3.40, -3.45, -3.50, -3.50, -3.50 },
+    // TMP
+    { -0.55, -1.45, -2.10, -2.60, -2.90, -3.05, -3.15, -3.20, -3.25, -3.30, -3.30, -3.30 },
+    // UMP-45
+    { -0.70, -1.75, -2.55, -3.15, -3.55, -3.80, -3.90, -4.00, -4.05, -4.10, -4.10, -4.10 },
+    // Glock-18
+    { -0.50, -1.25, -1.75, -2.05, -2.25, -2.40, -2.45, -2.50, -2.55, -2.60, -2.60, -2.60 }
+};
+
+new const Float:g_defaultKfYaw[SPRAY_WEAPONS][SPRAY_DEFAULT_KEYS] =
+{
+    // AK-47: desni pik oko 13. metka, levo oko 19., desno oko 22., levo oko 26.
+    { 0.00, 0.04, 0.08, 0.14, 0.35, 0.95, 1.65, 0.45, -1.05, 0.55, -1.15, -0.35 },
+    // M4A1: blagi levi uvod, desno oko 13., levo oko 19., blago desno oko 22.
+    { 0.00, -0.03, -0.06, -0.04, 0.15, 0.65, 1.15, 0.35, -0.75, 0.45, -0.80, -0.20 },
+    // AUG
+    { 0.00, 0.04, 0.10, 0.22, 0.50, 0.90, 1.20, 0.40, -0.70, -0.10, -0.65, -0.30 },
+    // SG 552
+    { 0.00, -0.04, -0.08, -0.04, 0.30, 0.80, 1.30, 0.25, -1.00, -0.20, -0.90, -0.45 },
+    // FAMAS
+    { 0.00, 0.03, 0.08, 0.15, 0.35, 0.65, 0.90, 0.20, -0.60, 0.10, -0.50, -0.25 },
+    // Galil
+    { 0.00, 0.04, 0.10, 0.18, 0.42, 0.95, 1.45, 0.38, -0.85, 0.35, -0.95, -0.40 },
+    // SG 550
+    { 0.00, 0.04, 0.08, 0.18, 0.45, 0.90, 1.25, 0.30, -0.75, 0.25, -0.75, -0.30 },
+    // G3SG1 (ogledalo SG 550 da se oruzja razlikuju)
+    { 0.00, -0.04, -0.08, -0.15, -0.40, -0.85, -1.20, -0.30, 0.75, -0.20, 0.70, 0.30 },
+    // M249
+    { 0.00, 0.06, 0.15, 0.30, 0.65, 1.15, 1.60, 0.50, -0.85, 0.45, -0.90, -0.35 },
+    // P90
+    { 0.00, 0.03, 0.08, 0.15, 0.35, 0.60, 0.80, 0.20, -0.45, 0.15, -0.45, -0.20 },
+    // MP5 Navy
+    { 0.00, 0.04, 0.10, 0.18, 0.42, 0.72, 0.95, 0.25, -0.55, 0.20, -0.55, -0.25 },
+    // MAC-10
+    { 0.00, 0.04, 0.09, 0.16, 0.38, 0.72, 1.00, 0.30, -0.55, 0.25, -0.55, -0.20 },
+    // TMP
+    { 0.00, 0.03, 0.07, 0.12, 0.30, 0.55, 0.75, 0.20, -0.40, 0.15, -0.35, -0.15 },
+    // UMP-45
+    { 0.00, 0.04, 0.10, 0.20, 0.45, 0.80, 1.05, 0.30, -0.60, 0.25, -0.60, -0.25 },
+    // Glock-18
+    { 0.00, 0.03, 0.07, 0.12, 0.25, 0.45, 0.60, 0.15, -0.35, 0.10, -0.30, -0.10 }
+};
+
+// Clip kapaciteti za trainer infinite ammo (redosled = g_sprayClassNames)
+new const g_maxClip[SPRAY_WEAPONS] =
+{
+    30, 30, 30, 30, 25, 35, 30, 20, 100, 50, 30, 30, 30, 25, 20
+};
+
+new bool:g_keySet[SPRAY_WEAPONS][SPRAY_STEPS + 1];
+new Float:g_keyPitch[SPRAY_WEAPONS][SPRAY_STEPS + 1];
+new Float:g_keyYaw[SPRAY_WEAPONS][SPRAY_STEPS + 1];
+new bool:g_configOverride[SPRAY_WEAPONS];
+new g_configOverrideWeapons; // koliko oruzja je uzelo pattern iz csgo_spray_patterns.ini
 
 new g_pEnabled;
 new g_pStrength;
+new g_pVertScale;
+new g_pHorizScale;
+new g_pResetTime;
 new g_pTrainer;
-new g_pNoRecoil;   // Custom (Gl): no-recoil mod za merenje patterna
-new g_pPerfectAccuracy; // Custom (Gl): 0 random spread dok stojis/cučis
-new g_pViewbob;         // Custom (Gl): CS:GO-like viewmodel bob
+new g_pNoRecoil;         // no-recoil mod za merenje patterna / trening
+new g_pPerfectAccuracy;   // 0 random spread dok stojis/cucis
+new g_pViewbob;           // CS:GO-like viewmodel bob
 
-// Pattern po igracu: trenutno oruzje (index) + broj metaka u seriji
-new g_sprayWeapon[MAX_PLAYERS + 1];
+// Pattern po igracu: broj metaka u trenutnoj seriji + vreme zadnjeg hica
 new g_sprayStep[MAX_PLAYERS + 1];
 new Float:g_lastFire[MAX_PLAYERS + 1];
 
-// Generisani patterni (kumulativni uglovi): [oruzje][metak][0=pitch,1=yaw]
+// Generisani kumulativni patterni (raw, pre easy scale-a):
+// [oruzje][metak 0..29][0=pitch (neg=up), 1=yaw (pos=desno)]
 new Float:g_pattern[SPRAY_WEAPONS][SPRAY_STEPS][2];
 
 // Vizualizacija pattern-a (env_sprite tacke ispred igraca)
@@ -99,13 +165,20 @@ public plugin_init()
 
     g_pEnabled = register_cvar("csgo_spray_enabled", "1");
     g_pStrength = register_cvar("csgo_spray_strength", "1.0");
+    g_pVertScale = register_cvar("csgo_spray_vertical_scale", "0.85");
+    g_pHorizScale = register_cvar("csgo_spray_horizontal_scale", "0.65");
+    g_pResetTime = register_cvar("csgo_spray_reset_time", "0.40");
     g_pTrainer = register_cvar("csgo_spray_trainer", "0");
     g_pNoRecoil = register_cvar("csgo_spray_norecoil", "0");   // 1 = view ne kickuje (pogledaj gde metci idu)
     g_pPerfectAccuracy = register_cvar("csgo_spray_perfect_accuracy", "1");
     g_pViewbob = register_cvar("csgo_spray_viewbob", "1");
 
     register_clcmd("say /sprayguide", "CmdSprayGuide", 0, "- pattern + tacke trenutnog oruzja");
+    register_clcmd("say_team /sprayguide", "CmdSprayGuide", 0, "- pattern + tacke trenutnog oruzja");
     register_clcmd("say /spray", "CmdSprayToggleMenu", 0, "- spray podesavanja");
+    register_clcmd("say_team /spray", "CmdSprayToggleMenu", 0, "- spray podesavanja");
+    register_concmd("csgo_spray_status", "CmdSprayStatus", ADMIN_ALL, "- ispis ucitanih spray patterna");
+    register_concmd("csgo_spray_reload", "CmdSprayReload", ADMIN_ALL, "- reload csgo_spray_patterns.ini");
 
     for (new i = 0; i < sizeof(g_sprayClassNames); i++)
     {
@@ -119,18 +192,16 @@ public plugin_init()
 
     g_syncHud = CreateHudSyncObj();
 
-    // Default params pa config override
-    for (new i = 0; i < SPRAY_WEAPONS; i++)
-        g_sprayParams[i] = g_defaultParams[i];
-
+    InitDefaultKeyframes();
     GeneratePatterns();
 
-    server_print("[CS:GO Spray] v%s inicijalizovan (%d oruzja)", VERSION, SPRAY_WEAPONS);
+    server_print("[CS:GO Spray] v%s inicijalizovan (%d oruzja, %d metaka, CS:GO-like keyframe patterni)",
+        VERSION, SPRAY_WEAPONS, SPRAY_STEPS);
 }
 
 public plugin_precache()
 {
-    // Custom (Gl) 2026-12-15: dedicated additive glow dot (stari crosshair sheet je uklonjen).
+    // Dedicated additive glow dot za /sprayguide vizualizaciju.
     precache_model("sprites/csgo_dot.spr");
 }
 
@@ -145,23 +216,60 @@ public plugin_cfg()
         remove_entity(ent);
 }
 
+ResetWeaponDefaults(w)
+{
+    g_configOverride[w] = false;
+
+    for (new s = 1; s <= SPRAY_STEPS; s++)
+    {
+        g_keySet[w][s] = false;
+        g_keyPitch[w][s] = 0.0;
+        g_keyYaw[w][s] = 0.0;
+    }
+
+    for (new k = 0; k < SPRAY_DEFAULT_KEYS; k++)
+    {
+        new step = g_kfGrid[k];
+        g_keySet[w][step] = true;
+        g_keyPitch[w][step] = g_defaultKfPitch[w][k];
+        g_keyYaw[w][step] = g_defaultKfYaw[w][k];
+    }
+}
+
+InitDefaultKeyframes()
+{
+    for (new w = 0; w < SPRAY_WEAPONS; w++)
+        ResetWeaponDefaults(w);
+}
+
 LoadPatternsConfig()
 {
-    new filePath[128], configsDir[64];
+    InitDefaultKeyframes();
+    g_configOverrideWeapons = 0;
+
+    new filePath[160], configsDir[80];
 
     get_localinfo("amxx_configsdir", configsDir, charsmax(configsDir));
     formatex(filePath, charsmax(filePath), "%s/csgo_spray_patterns.ini", configsDir);
 
     if (!file_exists(filePath))
     {
-        server_print("[CS:GO Spray] Nema config fajla (%s) — koriste se default patterni.", filePath);
+        GeneratePatterns();
+        server_print("[CS:GO Spray] Nema config fajla (%s) - koriste se default patterni.", filePath);
         return;
     }
 
-    new line[128], className[32];
-    new Float:vertical, Float:hAmp, Float:hFreq, Float:hPhase;
-
     new file = fopen(filePath, "r");
+
+    if (!file)
+    {
+        GeneratePatterns();
+        return;
+    }
+
+    new line[128], className[32], strStep[16], strPitch[16], strYaw[16];
+    new step, Float:pitch, Float:yaw, pos;
+    new overrideCount = 0;
 
     while (!feof(file))
     {
@@ -171,50 +279,158 @@ LoadPatternsConfig()
         if (!line[0] || line[0] == ';' || line[0] == '/' || line[0] == '#')
             continue;
 
-        if (parse(line, className, charsmax(className), any:vertical, any:hAmp, any:hFreq, any:hPhase) != 5)
+        // Format: weapon_xxx <metak 1..30> <pitch> <yaw>
+        // Napomena: AMXX parse() sluzi za string tokene (buffer, len parove),
+        // zato koristimo argparse() za citanje 4 odvojena tokena.
+        if ((pos = argparse(line, 0, className, charsmax(className))) == -1)
             continue;
 
-        for (new i = 0; i < SPRAY_WEAPONS; i++)
+        if ((pos = argparse(line, pos, strStep, charsmax(strStep))) == -1)
+            continue;
+
+        if ((pos = argparse(line, pos, strPitch, charsmax(strPitch))) == -1)
+            continue;
+
+        if ((pos = argparse(line, pos, strYaw, charsmax(strYaw))) == -1)
+            continue;
+
+        step = str_to_num(strStep);
+
+        if (step < 1 || step > SPRAY_STEPS)
+            continue;
+
+        pitch = str_to_float(strPitch);
+        yaw = str_to_float(strYaw);
+
+        for (new w = 0; w < SPRAY_WEAPONS; w++)
         {
-            if (equal(className, g_sprayClassNames[i]))
+            if (!equal(className, g_sprayClassNames[w]))
+                continue;
+
+            if (!g_configOverride[w])
             {
-                g_sprayParams[i][SP_VERTICAL] = vertical;
-                g_sprayParams[i][SP_HAMP] = hAmp;
-                g_sprayParams[i][SP_HFREQ] = hFreq;
-                g_sprayParams[i][SP_HPHASE] = hPhase;
-                break;
+                g_configOverride[w] = true;
+                overrideCount++;
+
+                for (new s = 1; s <= SPRAY_STEPS; s++)
+                    g_keySet[w][s] = false;
             }
+
+            g_keySet[w][step] = true;
+            g_keyPitch[w][step] = pitch;
+            g_keyYaw[w][step] = yaw;
+            break;
         }
     }
 
     fclose(file);
 
+    // Ako je override nepotpun (manje od 2 tacke), vrati ugradjeni pattern.
+    for (new w = 0; w < SPRAY_WEAPONS; w++)
+    {
+        if (!g_configOverride[w])
+            continue;
+
+        new count = 0;
+
+        for (new s = 1; s <= SPRAY_STEPS; s++)
+        {
+            if (g_keySet[w][s])
+                count++;
+        }
+
+        if (count < 2)
+            ResetWeaponDefaults(w);
+    }
+
+    g_configOverrideWeapons = overrideCount;
     GeneratePatterns();
-    server_print("[CS:GO Spray] Patterni ucitani iz config-a.");
+    server_print("[CS:GO Spray] Patterni ucitani iz config-a (%d oruzja override).", overrideCount);
 }
 
-// ---------- Generisanje Valorant-stil pattern-a ----------
-// Vertikala: zasićujuća kriva (brzi rast na pocetku, kasnije stabilno).
-// Horizontalno: blagi sinus sway — ucitljivo, bez naglih skokova.
+public CmdSprayReload(id, level, cid)
+{
+    LoadPatternsConfig();
+    console_print(id, "[CS:GO Spray] Reload zavrsen (%d oruzja override).", g_configOverrideWeapons);
+    return PLUGIN_HANDLED;
+}
+
+// ---------- Interpolacija keyframe-a u 30-metni pattern ----------
 GeneratePatterns()
 {
     for (new w = 0; w < SPRAY_WEAPONS; w++)
     {
-        new Float:vertical = g_sprayParams[w][SP_VERTICAL];
-        new Float:hAmp = g_sprayParams[w][SP_HAMP];
-        new Float:hFreq = g_sprayParams[w][SP_HFREQ];
-        new Float:hPhase = g_sprayParams[w][SP_HPHASE];
-
-        for (new s = 0; s < SPRAY_STEPS; s++)
+        for (new s = 1; s <= SPRAY_STEPS; s++)
         {
-            new Float:x = float(s);
-            new Float:pitch = -vertical * (1.0 - floatpower(0.62, x));
-            new Float:yaw = hAmp * floatsin(x * hFreq + hPhase) * (x / 4.0 < 1.0 ? x / 4.0 : 1.0);
+            if (g_keySet[w][s])
+            {
+                g_pattern[w][s - 1][0] = g_keyPitch[w][s];
+                g_pattern[w][s - 1][1] = g_keyYaw[w][s];
+                continue;
+            }
 
-            g_pattern[w][s][0] = pitch;
-            g_pattern[w][s][1] = yaw;
+            new prev = s - 1;
+            while (prev >= 1 && !g_keySet[w][prev]) prev--;
+
+            new next = s + 1;
+            while (next <= SPRAY_STEPS && !g_keySet[w][next]) next++;
+
+            if (prev < 1)
+                prev = (next <= SPRAY_STEPS) ? next : 1;
+
+            if (next > SPRAY_STEPS)
+                next = prev;
+
+            if (prev < 1 || next < 1)
+            {
+                g_pattern[w][s - 1][0] = 0.0;
+                g_pattern[w][s - 1][1] = 0.0;
+            }
+            else if (prev == next)
+            {
+                g_pattern[w][s - 1][0] = g_keyPitch[w][prev];
+                g_pattern[w][s - 1][1] = g_keyYaw[w][prev];
+            }
+            else
+            {
+                new Float:t = float(s - prev) / float(next - prev);
+                g_pattern[w][s - 1][0] = g_keyPitch[w][prev] + (g_keyPitch[w][next] - g_keyPitch[w][prev]) * t;
+                g_pattern[w][s - 1][1] = g_keyYaw[w][prev] + (g_keyYaw[w][next] - g_keyYaw[w][prev]) * t;
+            }
         }
     }
+}
+
+stock WeaponIdToSprayIndex(weapon)
+{
+    switch (weapon)
+    {
+        case CSW_AK47: return 0;
+        case CSW_M4A1: return 1;
+        case CSW_AUG: return 2;
+        case CSW_SG552: return 3;
+        case CSW_FAMAS: return 4;
+        case CSW_GALIL: return 5;
+        case CSW_SG550: return 6;
+        case CSW_G3SG1: return 7;
+        case CSW_M249: return 8;
+        case CSW_P90: return 9;
+        case CSW_MP5NAVY: return 10;
+        case CSW_MAC10: return 11;
+        case CSW_TMP: return 12;
+        case CSW_UMP45: return 13;
+        case CSW_GLOCK18: return 14;
+    }
+
+    return -1;
+}
+
+stock GetSprayWeaponIndex(ent)
+{
+    if (!pev_valid(ent))
+        return -1;
+
+    return WeaponIdToSprayIndex(weapon_entity(ent));
 }
 
 // ---------- Hookovi ----------
@@ -225,7 +441,13 @@ public FwdWeaponDeploy(ent)
     if (id < 1 || id > MAX_PLAYERS)
         return HAM_IGNORED;
 
-    ResetSpray(id, ent);
+    g_sprayStep[id] = 0;
+    g_lastFire[id] = 0.0;
+
+    // Cist pocetak posle promene oruzja (nema zaostalog recoil-a).
+    new Float:zero[3];
+    set_pev(id, pev_punchangle, zero);
+
     RemoveSprayDots(id);
 
     return HAM_IGNORED;
@@ -233,12 +455,12 @@ public FwdWeaponDeploy(ent)
 
 public FwdPlayerSpawn(id)
 {
-    g_sprayWeapon[id] = -1;
     g_sprayStep[id] = 0;
+    g_lastFire[id] = 0.0;
+
     RemoveSprayDots(id);
 
-    // Custom (Gl): CS:GO-like viewmodel bob (blago, ne preterano).
-    if (get_pcvar_num(g_pViewbob))
+    if (get_pcvar_num(g_pViewbob) && !is_user_bot(id) && !is_user_hltv(id))
     {
         client_cmd(id, "cl_bob 0.015");
         client_cmd(id, "cl_bobcycle 0.98");
@@ -254,23 +476,43 @@ public FwdPlayerKilled(id)
 
 public client_disconnected(id)
 {
+    g_sprayStep[id] = 0;
+    g_lastFire[id] = 0.0;
     RemoveSprayDots(id);
 }
 
 // Pre-hook: ocisti CS 1.6 random spread PRE nego sto engine izracuna metak.
 // Samo kada igrac stoji/cuci na zemlji; u pokretu i skoku ostaje normalna
-// CS:GO/CS 1.6 nepouzdanost.
+// CS:GO/CS 1.6 nepouzdanost. Takodje detektuje novi burst posle pauze i
+// cisti zaostali recoil da prvi metak ide tacno u centar.
 public FwdWeaponFirePre(ent)
 {
-    if (!get_pcvar_num(g_pEnabled) || !get_pcvar_num(g_pPerfectAccuracy) || !pev_valid(ent))
+    if (!get_pcvar_num(g_pEnabled) || !pev_valid(ent))
         return HAM_IGNORED;
 
     new id = pev(ent, pev_owner);
 
-    if (id < 1 || id > MAX_PLAYERS || !is_user_alive(id) || !IsAccurateStance(id))
+    if (id < 1 || id > MAX_PLAYERS || !is_user_alive(id))
         return HAM_IGNORED;
 
-    set_pdata_float(ent, OFFSET_ACCURACY, 0.0, OFFSET_ITEM_LINUX);
+    static Float:now;
+    now = get_gametime();
+
+    new Float:resetTime = get_pcvar_float(g_pResetTime);
+
+    if (resetTime < 0.1)
+        resetTime = 0.1;
+
+    if (g_sprayStep[id] > 0 && now - g_lastFire[id] > resetTime)
+    {
+        g_sprayStep[id] = 0;
+
+        static Float:zero[3];
+        set_pev(id, pev_punchangle, zero);
+    }
+
+    if (get_pcvar_num(g_pPerfectAccuracy) && IsAccurateStance(id))
+        set_pdata_float(ent, OFFSET_ACCURACY, 0.0, OFFSET_ITEM_LINUX);
 
     return HAM_IGNORED;
 }
@@ -298,60 +540,42 @@ public FwdWeaponFire(ent)
     if (id < 1 || id > MAX_PLAYERS || !is_user_alive(id))
         return HAM_IGNORED;
 
-    // Trainer: infinite ammo + HUD sa trenutnim step-om pattern-a
-    if (get_pcvar_num(g_pTrainer))
-    {
-        new className[32];
-        pev(ent, pev_classname, className, charsmax(className));
-
-        for (new i = 0; i < SPRAY_WEAPONS; i++)
-        {
-            if (equal(className, g_sprayClassNames[i]))
-            {
-                set_pdata_int(ent, OFFSET_CLIP, g_maxClip[i], OFFSET_ITEM_LINUX);
-                break;
-            }
-        }
-    }
-
-    // tap-fire reset: pauza > 0.35s = nova serija (CS:GO-like)
-    if (get_gametime() - g_lastFire[id] > SPRAY_RESET_TIME)
-        g_sprayStep[id] = 0;
-
-    g_lastFire[id] = get_gametime();
-
-    // index oruzja po classname (bez pdata offset rizika)
-    new className[32];
-    pev(ent, pev_classname, className, charsmax(className));
-
-    new w = -1;
-
-    for (new i = 0; i < SPRAY_WEAPONS; i++)
-    {
-        if (equal(className, g_sprayClassNames[i]))
-        {
-            w = i;
-            break;
-        }
-    }
+    new w = GetSprayWeaponIndex(ent);
 
     if (w < 0)
         return HAM_IGNORED;
 
-    g_sprayWeapon[id] = w;
+    static Float:now;
+    now = get_gametime();
+
+    new Float:resetTime = get_pcvar_float(g_pResetTime);
+
+    if (resetTime < 0.1)
+        resetTime = 0.1;
+
+    // tap-fire reset: pauza > reset_time = nova serija (CS:GO-like)
+    if (g_lastFire[id] > 0.0 && now - g_lastFire[id] > resetTime)
+        g_sprayStep[id] = 0;
+
+    g_lastFire[id] = now;
+
+    if (get_pcvar_num(g_pTrainer))
+        set_pdata_int(ent, OFFSET_CLIP, g_maxClip[w], OFFSET_ITEM_LINUX);
 
     new step = g_sprayStep[id];
+
+    if (step < 0)
+        step = 0;
 
     if (step >= SPRAY_STEPS)
         step = SPRAY_STEPS - 1;
 
     new Float:strength = get_pcvar_float(g_pStrength);
+    new Float:vScale = get_pcvar_float(g_pVertScale);
+    new Float:hScale = get_pcvar_float(g_pHorizScale);
 
     new Float:punch[3];
 
-    // Custom (Gl): no-recoil mod — engine kick se u potpunosti gusi svakim
-    // hicem (pogled ostaje ravan, vidi se samo gde metci zaista idu).
-    // Za merenje/tuning patterna: ukucaj csgo_spray_norecoil 1 u konzoli.
     if (get_pcvar_num(g_pNoRecoil))
     {
         punch[0] = 0.0;
@@ -359,56 +583,44 @@ public FwdWeaponFire(ent)
         punch[2] = 0.0;
 
         set_pev(id, pev_punchangle, punch);
-
-        if (get_pcvar_num(g_pPerfectAccuracy) && IsAccurateStance(id))
-            set_pdata_float(ent, OFFSET_ACCURACY, 0.0, OFFSET_ITEM_LINUX);
-
-        return HAM_IGNORED;
     }
+    else
+    {
+        // Engine vec je dodao svoj random recoil (KickBack) - mi ga POTPUNO
+        // zamenjujemo deterministickim CS:GO-like patternom.
+        // pitch: negativno = gore; yaw: pattern + = desno, engine yaw - = desno.
+        punch[0] = g_pattern[w][step][0] * vScale * strength;
+        punch[1] = -g_pattern[w][step][1] * hScale * strength;
+        punch[2] = 0.0;
 
-    punch[0] = g_pattern[w][step][0] * strength;
-    punch[1] = g_pattern[w][step][1] * strength;
-    punch[2] = 0.0;
-
-    // Engine vec je dodao svoj random recoil — mi ga POTPUNO zamenjujemo
-    // deterministickim patternom (pitch negativan = gore; ako testom bude
-    // suprotno, samo negirati vrednosti u pattern generatoru).
-    set_pev(id, pev_punchangle, punch);
+        set_pev(id, pev_punchangle, punch);
+    }
 
     if (get_pcvar_num(g_pPerfectAccuracy) && IsAccurateStance(id))
         set_pdata_float(ent, OFFSET_ACCURACY, 0.0, OFFSET_ITEM_LINUX);
 
-    g_sprayStep[id]++;
+    if (g_sprayStep[id] < SPRAY_STEPS)
+        g_sprayStep[id]++;
 
     // HUD u trainer modu
     if (get_pcvar_num(g_pTrainer))
     {
+        new shown = g_sprayStep[id];
+
+        if (shown < 1)
+            shown = 1;
+        else if (shown > SPRAY_STEPS)
+            shown = SPRAY_STEPS;
+
+        new Float:effPitch = g_pattern[w][step][0] * vScale * strength;
+        new Float:effYaw = g_pattern[w][step][1] * hScale * strength;
+
         set_hudmessage(255, 255, 255, -1.0, 0.85, 0, 0.0, 0.25, 0.0, 0.0, -1);
-        ShowSyncHudMsg(id, g_syncHud, "SPRAY TRAINER — %s | metak %d/%d^nvert %+.2f | horiz %+.2f (x csgo_spray_strength %.2f)",
-            g_sprayClassNames[w], g_sprayStep[id], SPRAY_STEPS,
-            g_pattern[w][step][0], g_pattern[w][step][1], strength);
+        ShowSyncHudMsg(id, g_syncHud, "SPRAY TRAINER - %s | metak %d/%d^nvert %+.2f | horiz %+.2f (V %.2f H %.2f x %.2f)",
+            g_sprayDisplayNames[w], shown, SPRAY_STEPS, effPitch, effYaw, vScale, hScale, strength);
     }
 
     return HAM_IGNORED;
-}
-
-ResetSpray(id, ent)
-{
-    g_sprayStep[id] = 0;
-
-    new className[32];
-    pev(ent, pev_classname, className, charsmax(className));
-
-    for (new i = 0; i < SPRAY_WEAPONS; i++)
-    {
-        if (equal(className, g_sprayClassNames[i]))
-        {
-            g_sprayWeapon[id] = i;
-            return;
-        }
-    }
-
-    g_sprayWeapon[id] = -1;
 }
 
 // ---------- Komande ----------
@@ -420,25 +632,32 @@ public CmdSprayGuide(id)
         return PLUGIN_HANDLED;
     }
 
-    new w = g_sprayWeapon[id];
+    new w = WeaponIdToSprayIndex(get_user_weapon(id));
 
     if (w < 0)
     {
-        client_print_color(id, print_chat, "^4[Spray]^1 Trenutno oruzje nema definisan pattern (nije auto).");
+        client_print_color(id, print_chat, "^4[Spray]^1 Trenutno oruzje nema definisan pattern (uzmi automatsku pusku, SMG ili Glock-18).");
         return PLUGIN_HANDLED;
     }
 
-    client_print_color(id, print_chat, "^4[Spray]^1 Pattern za^3 %s^1 (svi stepeni, tacke ispred tebe):", g_sprayClassNames[w]);
+    new Float:strength = get_pcvar_float(g_pStrength);
+    new Float:vScale = get_pcvar_float(g_pVertScale);
+    new Float:hScale = get_pcvar_float(g_pHorizScale);
+
+    client_print_color(id, print_chat, "^4[Spray]^1 Pattern za^3 %s^1 (CS:GO-like; easy V %.2f H %.2f):", g_sprayDisplayNames[w], vScale, hScale);
 
     for (new s = 0; s < SPRAY_STEPS; s++)
     {
-        client_print(id, print_console, "  metak %2d: vert %.2f, horiz %+.2f", s + 1, g_pattern[w][s][0], g_pattern[w][s][1]);
+        new Float:effPitch = g_pattern[w][s][0] * vScale * strength;
+        new Float:effYaw = g_pattern[w][s][1] * hScale * strength;
+
+        client_print(id, print_console, "  metak %2d: vert %+.2f, horiz %+.2f", s + 1, effPitch, effYaw);
     }
 
     // Crta se projekcija pattern-a kao sprite tacke ispred igraca
     ShowSprayDots(id, w);
 
-    client_print_color(id, print_chat, "^4[Spray]^1 Detalji u konzoli (~).^3 Zelene tacke^1 = putanja sprejа — cilj/hvataj ih; povlaci prema centru.");
+    client_print_color(id, print_chat, "^4[Spray]^1 Tacke ispred tebe = putanja spreja (metak 1..30); ^3povlaci mis suprotno^1 od tacki. Detalji u konzoli (~).");
 
     return PLUGIN_HANDLED;
 }
@@ -451,10 +670,54 @@ public CmdSprayToggleMenu(id)
         return PLUGIN_HANDLED;
     }
 
-    client_print_color(id, print_chat, "^4[Spray]^1 Pattern sistem aktivan za %d oruzja. Vodic: ^3say /sprayguide", SPRAY_WEAPONS);
+    new Float:strength = get_pcvar_float(g_pStrength);
+    new Float:vScale = get_pcvar_float(g_pVertScale);
+    new Float:hScale = get_pcvar_float(g_pHorizScale);
+
+    client_print_color(id, print_chat, "^4[Spray]^1 CS:GO-like patterni aktivni za %d oruzja (easy V %.2f H %.2f, jacina %.2f). Vodic: ^3say /sprayguide",
+        SPRAY_WEAPONS, vScale, hScale, strength);
 
     if (get_pcvar_num(g_pTrainer))
         client_print_color(id, print_chat, "^4[Spray]^1 Trainer mod AKTIVAN (beskonacna municija + HUD).");
+
+    return PLUGIN_HANDLED;
+}
+
+public CmdSprayStatus(id, level, cid)
+{
+    new Float:strength = get_pcvar_float(g_pStrength);
+    new Float:vScale = get_pcvar_float(g_pVertScale);
+    new Float:hScale = get_pcvar_float(g_pHorizScale);
+    new Float:resetTime = get_pcvar_float(g_pResetTime);
+
+    console_print(id, "[CS:GO Spray] v%s | oruzja=%d | step=%d | V=%.2f H=%.2f x %.2f | reset=%.2fs | config_override=%d | enabled=%d trainer=%d",
+        VERSION, SPRAY_WEAPONS, SPRAY_STEPS, vScale, hScale, strength, resetTime, g_configOverrideWeapons,
+        get_pcvar_num(g_pEnabled), get_pcvar_num(g_pTrainer));
+
+    for (new w = 0; w < SPRAY_WEAPONS; w++)
+    {
+        new Float:maxClimb = 0.0;
+        new Float:maxRight = 0.0;
+        new Float:maxLeft = 0.0;
+
+        for (new s = 0; s < SPRAY_STEPS; s++)
+        {
+            new Float:effPitch = g_pattern[w][s][0] * vScale * strength;
+            new Float:effYaw = g_pattern[w][s][1] * hScale * strength;
+
+            if (effPitch < maxClimb)
+                maxClimb = effPitch;
+
+            if (effYaw > maxRight)
+                maxRight = effYaw;
+
+            if (effYaw < maxLeft)
+                maxLeft = effYaw;
+        }
+
+        console_print(id, "  %s (%s): climb %.2f deg, right +%.2f, left %.2f",
+            g_sprayDisplayNames[w], g_sprayClassNames[w], -maxClimb, maxRight, maxLeft);
+    }
 
     return PLUGIN_HANDLED;
 }
@@ -472,11 +735,16 @@ ShowSprayDots(id, w)
     angle_vector(angles, ANGLEVECTOR_RIGHT, right);
     angle_vector(angles, ANGLEVECTOR_UP, up);
 
+    new Float:strength = get_pcvar_float(g_pStrength);
+    new Float:vScale = get_pcvar_float(g_pVertScale);
+    new Float:hScale = get_pcvar_float(g_pHorizScale);
+
     for (new s = 0; s < SPRAY_STEPS; s++)
     {
-        // Projekcija: 1 stepen na 900u udaljenosti ≈ 900 * tan(1°) ≈ 15.7u
-        new Float:horiz = g_pattern[w][s][1] * 15.7;
-        new Float:vert = -g_pattern[w][s][0] * 15.7;  // pitch negativan = gore
+        // 1 stepen na 900u udaljenosti ~= 900 * tan(1 deg) ~= 15.7u
+        // Pattern: pitch negativan = gore; yaw pozitivan = desno.
+        new Float:horiz = g_pattern[w][s][1] * hScale * strength * 15.7;
+        new Float:vert = -g_pattern[w][s][0] * vScale * strength * 15.7;
 
         new Float:pos[3];
         pos[0] = origin[0] + fwd[0] * DOT_DISTANCE + right[0] * horiz + up[0] * vert;
@@ -498,7 +766,7 @@ ShowSprayDots(id, w)
         set_pev(dot, pev_renderamt, 220.0);
         set_pev(dot, pev_scale, 0.08);
 
-        // Prve tacke svetlije (početak patterna)
+        // Prve tacke svetlije (pocetak patterna)
         if (s < 6)
             set_pev(dot, pev_renderamt, 255.0);
 

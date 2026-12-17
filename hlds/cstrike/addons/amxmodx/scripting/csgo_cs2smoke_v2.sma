@@ -45,6 +45,7 @@ new g_msgScreenFade;
 
 // Flat arrays instead of nested structs (Pawn limitation)
 new g_C_ACTIVE[MAX_CLOUDS];
+new g_C_ActiveCount; // broj aktivnih dimova — brzi early-out u Fwd_TraceLine
 new Float:g_C_CENTER[MAX_CLOUDS][3];
 new Float:g_C_START[MAX_CLOUDS];
 new Float:g_C_RADIUS[MAX_CLOUDS];
@@ -180,6 +181,7 @@ CreateCloud(const Float:origin[3])
         return;
 
     g_C_ACTIVE[slot] = 1;
+    g_C_ActiveCount++;
     g_C_START[slot]  = get_gametime();
     g_C_CENTER[slot][0] = origin[0];
     g_C_CENTER[slot][1] = origin[1];
@@ -390,7 +392,14 @@ KillCloud(slot)
     for (new h = 0; h < HOLES_PER_CLOUD; h++)
         g_C_HOLES_ACTIVE[slot][h] = 0;
 
-    g_C_ACTIVE[slot] = 0;
+    if (g_C_ACTIVE[slot])
+    {
+        g_C_ACTIVE[slot] = 0;
+
+        if (g_C_ActiveCount > 0)
+            g_C_ActiveCount--;
+    }
+
     g_C_START[slot] = 0.0;
 }
 
@@ -399,6 +408,8 @@ CleanupAllClouds()
     for (new i = 0; i < MAX_CLOUDS; i++)
         if (g_C_ACTIVE[i])
             KillCloud(i);
+
+    g_C_ActiveCount = 0;
 
     new ent = -1;
     while ((ent = find_ent_by_class(ent, "cs2smoke_spr")))
@@ -409,7 +420,18 @@ CleanupAllClouds()
 
 public Fwd_TraceLine(Float:start[3], Float:end[3], conditions, id, trace)
 {
+    // Najcesci slucaj: nema aktivnog dima -> izadji bez ijednog native poziva.
+    if (!g_C_ActiveCount)
+        return FMRES_IGNORED;
+
+    // Samo bullet trace-ovi (ne svaki trace u igri).
+    if (!(conditions & 1))
+        return FMRES_IGNORED;
+
     if (!get_pcvar_num(g_pEnabled) || !get_pcvar_num(g_pHoleEnabled))
+        return FMRES_IGNORED;
+
+    if (id < 1 || id > MAX_PLAYERS)
         return FMRES_IGNORED;
 
     if (!is_user_connected(id) || is_user_bot(id))
@@ -421,13 +443,15 @@ public Fwd_TraceLine(Float:start[3], Float:end[3], conditions, id, trace)
     static Float:endPos[3];
     get_tr2(trace, TR_vecEndPos, endPos);
 
+    new Float:now = get_gametime();
+    new Float:grow = get_pcvar_float(g_pGrow);
+
     for (new i = 0; i < MAX_CLOUDS; i++)
     {
         if (!g_C_ACTIVE[i])
             continue;
 
-        new Float:age = get_gametime() - g_C_START[i];
-        new Float:grow = get_pcvar_float(g_pGrow);
+        new Float:age = now - g_C_START[i];
 
         if (age < grow * 0.4)
             continue;

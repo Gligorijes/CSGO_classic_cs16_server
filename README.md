@@ -5,8 +5,8 @@ Glavni folder: `C:\cs16_server` · Server: `192.168.0.22:27015` · Web panel: `h
 
 ## Stack i build
 - **ReHLDS 3.15 / ReGameDLL 5.30** (`hlds/hlds.exe`, start preko `hlds/start_public.bat` ili `start_local.bat`)
-- **AMX Mod X 1.10.0.5490** — kompajler i include-i usklađeni na istu verziju (`scripting/amxxpc.exe`, `amxxpc32.dll`, `include/`); sve stock base pluginove kompajlira `compile_all.bat` (71/71, 0 warninga)
-- **Custom pluginovi** 65 učitano iz `addons/amxmodx/configs/plugins.ini`; izvori su `scripting/csgo_*.sma` (+ `modules/` include fajlovi za core/ranks/clans/accounts/cases/craft/trade)
+- **AMX Mod X 1.10.0.5490** — kompajler i include-i usklađeni na istu verziju (`scripting/amxxpc.exe`, `amxxpc32.dll`, `include/`); sve stock base pluginove kompajlira `compile_all.bat` (72/72, 0 warninga)
+- **Custom pluginovi** 66 učitano iz `addons/amxmodx/configs/plugins.ini`; izvori su `scripting/csgo_*.sma` (+ `modules/` include fajlovi za core/ranks/clans/accounts/cases/craft/trade)
 - **MySQL** baza `csgo_mod` (XAMPP). Plugin koristi dedicated `csgo` user (u gitignored `hlds/cstrike/secret.cfg`), web panel SELECT-only `csgo_web` user (gitignored `web/config.php` / `C:\xampp\htdocs\csgo\config.php`)
 - **FastDL**: `sv_downloadurl "http://192.168.0.22/cstrike/"`, `C:\xampp\htdocs\cstrike` se sync-uje iz `hlds\cstrike` kroz `tools/deploy-local.ps1`
 - **Botovi**: YaPB 4.4; `mp_maxplayers 16`, public default 10 botova (Mix fill quota 10)
@@ -42,6 +42,12 @@ Menja se u igri: **M → Igraj i režim → Promeni režim igre** (admin), ili `
 - **Postavke** (`/postavke`): Ruka (Desna/Leva), FOV 68/90, Kill flash, Floating damage brojevi; čuva se u nVault, primenjuje na join.
 - **Zvukovi** (`/zvukovi`): hitmarker, HS ding, kill confirm, round start, bomb, MVP muzika (kategorije po igraču).
 
+## Registracija metaka i spray (novo 2026-12-17)
+- **Hitreg optimizacija — server**: `server.cfg` eksplicitno drži `sv_unlag 1`, `sv_maxunlag 0.5`, `sv_unlagpush 0.0`, `sv_unlagsamples 2` (prosek zadnja 2 paketa → stabilniji unlag kod jittera), `sv_rehlds_movecmd_clamp_interp 1` (blokira ex_interp van 0–100 ms), `sv_force_ent_intersection 1`, `sv_usercmd_custom_random_seed 1`; uklonjene su mrtve `sv_maxcmdrate/sv_mincmdrate` (GoldSrc 1.6 ih nema).
+- **Hitreg optimizacija — klijent** (`csgo_hitreg.amxx`): na join-u i spawn-u automatski šalje `rate 100000`, `cl_updaterate 102`, `cl_cmdrate 101`, `ex_interp 0.01`, `cl_lc 1`, `cl_lw 1`; u userinfo-u forsira `cl_lc/cl_lw = 1` da ReHLDS lag kompenzacija uvek radi. Cvarovi: `csgo_hitreg_enabled`, `csgo_hitreg_autoconfig`, `csgo_hitreg_ex_interp` (0.01), `csgo_hitreg_hint`; igrački vodič `say /hitreg` (ispisuje i serverska i preporučena klijentska podešavanja).
+- **Hitreg optimizacija — hot path**: `csgo_physics` `FM_TraceLine` izlazi pre native poziva kad nema shootable entiteta / nije bullet trace / nije živ igrač, distanca do keša se poredi bez `sqrt` (28²); `csgo_cs2smoke_v2` `FM_TraceLine` ima brojač aktivnih dimova (`g_C_ActiveCount`) i rane izlaze (`conditions & 1`, `id` opseg, keširan `get_gametime`/`grow`), pa ne radi ništa kad nema dima; `csgo_core` `UpdateClientData` je uklonio dupli `get_pdata_int` po klijentu po snapshot-u.
+- **CS:GO-like spray patterni v3** (`csgo_spray.amxx`): 15 oružja — AK-47, M4A1, AUG, SG 552, FAMAS, Galil, **SG 550, G3SG1** (dodate auto-sniper puške), M249, P90, MP5 Navy, MAC-10, TMP, UMP-45, Glock-18 — svako ima 30-metni kumulativni keyframe pattern (vertikalno penjanje + prepoznatljiva levo-desno zmija, CS:GO-like). Podrazumevano **lakše za početnike**: `csgo_spray_vertical_scale 0.85`, `csgo_spray_horizontal_scale 0.65` (postavi oba na `1.0` za pun recoil), `csgo_spray_strength 1.0`, reset serije `csgo_spray_reset_time 0.40s`; prvi metak nove serije je čist (zaostali recoil se briše na prelazu pauze/deploy-a). `csgo_spray_patterns.ini` podržava override keyframe-a po oružju (`weapon_xxx <metak 1..30> <pitch> <yaw>`, pitch negativno = gore, yaw pozitivno = desno); reload na promeni mape/restartu. `/sprayguide` ispisuje efektivne vrednosti po metku + crta tačke ispred igrača (sada ispravno orijentisane: gore/desno), `/spray` prikazuje status, `csgo_spray_trainer 1` daje beskonačnu municiju + HUD, admin RCON `csgo_spray_status` ispisuje sve pattern-e.
+
 ## Ostali aktivni modovi i sistemi
 - **Ekonomija** (`csgo_economy`): escalating loss bonus, kill rewards, plant/defuse bonus, halftime swap, overtime MR3
 - **Warmup / Match flow** (`csgo_match`): `/ready`, match point najava, top-3 summary na kraju mape
@@ -74,11 +80,11 @@ Stranice:
 - `tools/send-rcon.ps1` — RCON komande lokalnom serveru (challenge handshake)
 - `tools/rotate-logs.ps1` — arhivira velike logove pre starta
 - `tools/gen-sprites.py`, `tools/gen-dmg-sprites.py` — generatori crosshair/smoke i damage-digit spriteova (GoldSrc SPR v2, pure Python)
-- `hlds/cstrike/addons/amxmodx/scripting/compile_all.bat` — kompajlira sve `.sma` u `plugins/*.amxx` (71/71, 0 warning; AMXX compiler 1.10.0.5490)
+- `hlds/cstrike/addons/amxmodx/scripting/compile_all.bat` — kompajlira sve `.sma` u `plugins/*.amxx` (72/72, 0 warning; AMXX compiler 1.10.0.5490)
 - `hlds/start_public.bat` / `start_local.bat` — čekaju MySQL (3306) i Apache (80), rotiraju logove, HLDS se vrti u watchdog petlji (`/HIGH`, `-heapsize 131072`, `+sys_ticrate 1000`, default `csgo_mirage`)
 
 ## Tick / performanse — važno
-Raniji `bench.log` “spike ~90 ms” nalaz je bio **merenje AMXX repeating task callback jitter-a** (`set_task(1.0, ...)` povremeno kasni ~90 ms), a **ne stvarnog engine tick-a**. Provereno 17.12.2026. na punom serveru (65 pluginova + YaPB botovi) preko `server_frame()` forward-a (stvarni frame delta):
+Raniji `bench.log` “spike ~90 ms” nalaz je bio **merenje AMXX repeating task callback jitter-a** (`set_task(1.0, ...)` povremeno kasni ~90 ms), a **ne stvarnog engine tick-a**. Provereno 17.12.2026. na punom serveru (65 pluginova + YaPB botovi, pre dodavanja `csgo_hitreg`) preko `server_frame()` forward-a (stvarni frame delta):
 - `avg ≈ 1.44–1.60 ms` (~625–695 FPS), `max ≈ 3.8–5.2 ms` posle učitavanja mape, **0 frame spike-ova > 20 ms** kroz period gde su stari task-probe prijavljivale 90 ms.
 - Jedini veliki frame delta je očekivan map load (`~0.8 s` + `0.25 s` pri ulasku na mapu).
 - Zaključak: nema OS/Windows scheduler tick spike-a koji bi kvario hitreg; prethodna hipoteza o “OS-level spike” je oborena. `sys_ticrate 1000` ostaje, `+sys_ticrate` na ovoj mašini daje stabilnih ~550–700 FPS.

@@ -23,6 +23,7 @@ new const spawnable[][] = { "weaponbox", "item_thighpack" };
 // preskace kada nista shootable nije blizu krajnje tacke metka.
 #define SHOOTABLE_CACHE 160
 #define SHOOTABLE_MARGIN 28.0
+#define SHOOTABLE_MARGIN_SQ 784.0 // 28.0^2 — poredjenje bez sqrt (brze u TraceLine hot path-u)
 
 new Float:g_shootableCache[SHOOTABLE_CACHE][3];
 new g_shootableCount;
@@ -81,8 +82,14 @@ RefreshShootableCache()
 
 bool:ShootableNear(const Float:endPoint[3])
 {
+	static Float:dx, Float:dy, Float:dz;
+
 	for (new i = 0; i < g_shootableCount; i++) {
-		if (get_distance_f(endPoint, g_shootableCache[i]) <= SHOOTABLE_MARGIN) {
+		dx = endPoint[0] - g_shootableCache[i][0];
+		dy = endPoint[1] - g_shootableCache[i][1];
+		dz = endPoint[2] - g_shootableCache[i][2];
+
+		if (dx * dx + dy * dy + dz * dz <= SHOOTABLE_MARGIN_SQ) {
 			return true;
 		}
 	}
@@ -225,24 +232,28 @@ public touch_item(entity, touched)
 
 public forward_traceline(Float:start[3], Float:end[3], conditions, id, trace)
 {
-	// Custom (Gl): performance optimization - early out for non-players
-	if (!pev_valid(id) || !is_user_alive(id)) return FMRES_IGNORED;
+	// Custom (Gl): performance optimization - svi early-out-i pre native poziva.
+	// TraceLine se poziva mnogo puta po frame-u; najcesci slucaj (nema shootable
+	// entiteta u kesu ili nije bullet trace) izlazi bez get_tr2/pev poziva.
+	if (!g_shootableCount) return FMRES_IGNORED;
 
-	// Custom (Gl): Only intercept bullet traces (conditions & 1)
-	// 1 = normal bullet trace, 2 = hull trace, etc.
+	// Only intercept bullet traces (conditions & 1)
 	if (!(conditions & 1)) return FMRES_IGNORED;
 
-	// Custom (Gl): Don't interfere with traces hitting players
-	new pHit = get_tr2(trace, TR_pHit);
-	if (pev_valid(pHit) && is_user_alive(pHit)) return FMRES_IGNORED;
+	// Non-players / mrtvi igraci ne pucaju
+	if (id < 1 || id > MAX_PLAYERS || !is_user_alive(id)) return FMRES_IGNORED;
 
 	static Float:endPoint[3];
 	get_tr2(trace, TR_vecEndPos, endPoint);
 
-	// Custom (Gl): Use cached shootable entities (refreshed at 2.5 Hz)
+	// Use cached shootable entities (refreshed at 2.5 Hz), squared distance
 	if (!ShootableNear(endPoint)) return FMRES_IGNORED;
 
-	// Custom (Gl): Only check entities very close to end point (12 units vs 20)
+	// Don't interfere with traces that already hit a living player
+	new pHit = get_tr2(trace, TR_pHit);
+	if (pev_valid(pHit) && is_user_alive(pHit)) return FMRES_IGNORED;
+
+	// Only check entities very close to end point (12 units)
 	new entity = 0, checked = 0;
 	while ((entity = engfunc(EngFunc_FindEntityInSphere, entity, endPoint, 12.0)) && checked < 8) {
 		checked++;
