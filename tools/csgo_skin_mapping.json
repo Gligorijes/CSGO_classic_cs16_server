@@ -1,0 +1,585 @@
+{
+ "AK47": {
+  "v_ak47.mdl": {
+   "1": "B the Monster",
+   "2": "Nightwish",
+   "3": "Leet Museo",
+   "4": "Legion of Anubis",
+   "5": "The Empress",
+   "6": "Neon Revolution",
+   "7": "Safari Mesh",
+   "8": "Wild Lotus",
+   "9": "Asiimov",
+   "10": "Neon Rider",
+   "11": "Bloodsport",
+   "12": "Fuel Injector",
+   "13": "Aquamarine Revenge",
+   "14": "Vulcan",
+   "15": "Fire Serpent"
+  },
+  "v_ak47_2.mdl": {
+   "0": "Crane Flight",
+   "1": "Point Disarray",
+   "2": "Consequence of the Jinn",
+   "3": "Panthera onca",
+   "4": "Rat Rod",
+   "5": "Wasteland Rebel",
+   "6": "Jungle Spray",
+   "8": "Frontside Misty",
+   "9": "Redline",
+   "10": "Hydroponic",
+   "11": "Jet Set",
+   "12": "Slate",
+   "13": "Orbit Mk01",
+   "14": "Uncharted",
+   "15": "Elite Build"
+  },
+  "v_ak47_css2.mdl": {
+   "0": "Inheritance",
+   "1": "Head Shot",
+   "2": "Nouveau Rouge",
+   "4": "The Outsiders",
+   "5": "Crossfade",
+   "6": "Midnight Laminate",
+   "7": "VariCamo Grey",
+   "8": "Olive Polycam",
+   "9": "Jaguar",
+   "10": "Breakthrough",
+   "11": "Aphrodite",
+   "13": "Searing Rage",
+   "14": "AUTOEXEC"
+  }
+ },
+ "M4A1": {
+  "v_m4a1.mdl": {
+   "1": "Printstream",
+   "3": "Mecha Industries",
+   "4": "Chantico's Fire",
+   "5": "Golden Coil",
+   "7": "Decimator",
+   "8": "Emphorosaur-S",
+   "10": "Hyper Beast",
+   "11": "Leaded Glass",
+   "12": "Nightmare",
+   "13": "Atomic Alloy"
+  },
+  "v_m4a1_2.mdl": {
+   "2": "Flashback",
+   "3": "Icarus Fell",
+   "4": "Briefing",
+   "5": "Master Piece",
+   "6": "Cyrex",
+   "7": "Blue Phosphor",
+   "8": "Hot Rod",
+   "9": "Bright Water",
+   "10": "Nitro",
+   "11": "Blood Tiger",
+   "12": "VariCamo",
+   "13": "Boreal Forest"
+  },
+  "v_m4a1_css2.mdl": {
+   "2": "Glitched Paint",
+   "4": "Stratosphere",
+   "6": "Mud-Spec",
+   "8": "Solitude",
+   "9": "Party Animal",
+   "11": "Fatal Glitch"
+  }
+ },
+ "M4A4": {
+  "v_m4a4.mdl": {
+   "0": "Howl",
+   "1": "Temukau",
+   "3": "Neo-Noir",
+   "5": "Evil Daimyo",
+   "6": "Hellfire",
+   "7": "In Living Color",
+   "8": "Buzz Kill",
+   "9": "Asiimov",
+   "10": "X-Ray",
+   "11": "The Battlestar",
+   "12": "Cyber Security"
+  },
+  "v_m4a4_2.mdl": {
+   "0": "Desolate Space",
+   "2": "Griffin",
+   "3": "Global Offensive",
+   "5": "Radiation Hazard",
+   "6": "Royal Paladin",
+   "7": "Bullet Rain",
+   "8": "Desert-Strike",
+   "9": "Dragon King",
+   "10": "Poseidon",
+   "11": "Red DDPAT",
+   "12": "Zirka"
+  },
+  "v_m4a4_css2.mdl": {
+   "2": "Desert Storm",
+   "3": "Urban DDPAT",
+   "4": "Modern Hunter",
+   "5": "Naval Shred Camo"
+  }
+ },
+ "AWP": {
+  "v_awp.mdl": {
+   "2": "Wildfire",
+   "3": "Chromatic Aberration",
+   "4": "Hyper Beast",
+   "6": "Medusa",
+   "8": "Fever Dream",
+   "9": "Containment Breach",
+   "10": "PAW",
+   "11": "Man-o'-war",
+   "12": "Oni Taiji",
+   "13": "Fade",
+   "15": "BOOM",
+   "16": "Graphite",
+   "17": "Atheris"
+  },
+  "v_awp_2.mdl": {
+   "0": "Phobos",
+   "1": "Worm God",
+   "3": "Duality",
+   "4": "Asiimov",
+   "5": "Lightning Strike",
+   "6": "Dragon Lore",
+   "8": "Mortis",
+   "9": "Elite Build",
+   "10": "Corticera",
+   "11": "Redline",
+   "12": "Electric Hive"
+  },
+  "v_awp_css2.mdl": {
+   "1": "CMYK",
+   "2": "Neo-Noir",
+   "3": "Printstream",
+   "7": "The End",
+   "8": "Black Nile",
+   "10": "Sovereign Flame"
+  }
+ },
+ "DEAGLE": {
+  "v_deagle.mdl": {
+   "1": "Ocean Drive",
+   "2": "Mudder",
+   "3": "Printstream",
+   "4": "Kumicho Dragon",
+   "5": "Hypnotic",
+   "8": "Bronze Deco",
+   "9": "Crimson Web",
+   "10": "Emerald J\u00f6rmungandr",
+   "11": "Hand Cannon",
+   "12": "Blaze",
+   "14": "Oxide Blaze",
+   "15": "Midnight Storm",
+   "16": "Mecha Industries",
+   "17": "Code Red",
+   "18": "Elite Build",
+   "19": "Cobalt Disruption",
+   "20": "Directive",
+   "21": "Heirloom",
+   "22": "Fennec Fox"
+  },
+  "v_deagle_css2.mdl": {
+   "0": "Starcade",
+   "2": "Trigger Discipline",
+   "5": "Tilted",
+   "6": "Calligraffiti",
+   "7": "Firebreathing",
+   "8": "Sputnik"
+  }
+ },
+ "USP": {
+  "v_usp.mdl": {
+   "1": "Printstream",
+   "3": "Neo-Noir",
+   "4": "Kill Confirmed",
+   "5": "Monster Mashup",
+   "8": "Orion",
+   "10": "Flashback",
+   "11": "Cyrex",
+   "12": "Guardian",
+   "14": "Lead Conduit",
+   "15": "Road Rash"
+  },
+  "v_usp_css2.mdl": {
+   "1": "Overgrowth",
+   "7": "Blueprint",
+   "8": "Business Class"
+  }
+ },
+ "GLOCK18": {
+  "v_glock.mdl": {
+   "5": "Water Elemental",
+   "7": "Wasteland Rebel",
+   "10": "Bunsen Burner",
+   "12": "Dragon Tattoo",
+   "15": "Fade",
+   "17": "Off World"
+  },
+  "v_glock_css2.mdl": {
+   "7": "Grinder",
+   "9": "Candy Apple",
+   "10": "Royal Legion"
+  }
+ },
+ "GALIL": {
+  "v_galil.mdl": {
+   "1": "Chatterbox",
+   "4": "Cerberus",
+   "5": "Sugar Rush",
+   "6": "Black Sand",
+   "7": "Stone Cold"
+  }
+ },
+ "FAMAS": {
+  "v_famas.mdl": {
+   "1": "Afterimage",
+   "2": "Roll Cage",
+   "3": "Djinn",
+   "4": "Sergeant",
+   "5": "Survivor Z",
+   "6": "Mecha Industries",
+   "7": "Valence",
+   "8": "Neural Net"
+  }
+ },
+ "P90": {
+  "v_p90.mdl": {
+   "1": "Asiimov",
+   "2": "Death by Kitty",
+   "3": "Emerald Dragon",
+   "4": "Shallow Grave",
+   "5": "Trigon",
+   "6": "Module"
+  }
+ },
+ "MP5NAVY": {
+  "v_mp7.mdl": {
+   "1": "Special Delivery",
+   "2": "Skulls",
+   "3": "Nemesis",
+   "4": "Ocean Foam",
+   "6": "Urban Hazard"
+  }
+ },
+ "UMP45": {
+  "v_ump45.mdl": {
+   "1": "Riot",
+   "4": "Briefing",
+   "5": "Exposure",
+   "6": "Corporal"
+  }
+ },
+ "MAC10": {
+  "v_mac10.mdl": {
+   "3": "Fade",
+   "5": "Ultraviolet",
+   "6": "Tatter"
+  }
+ },
+ "TMP": {
+  "v_mp9.mdl": {}
+ },
+ "SCOUT": {
+  "v_scout.mdl": {
+   "1": "Dragonfire",
+   "2": "Blood in the Water",
+   "5": "Big Iron",
+   "7": "Slashed",
+   "8": "Acid Fade"
+  }
+ },
+ "AUG": {
+  "v_aug.mdl": {
+   "1": "Fleet Flock",
+   "2": "Akihabara Accept",
+   "3": "Wings",
+   "6": "Syd Mead"
+  }
+ },
+ "SG552": {
+  "v_sg553.mdl": {
+   "2": "Cyrex",
+   "5": "Dragon Tech"
+  }
+ },
+ "P228": {
+  "v_p250.mdl": {
+   "1": "See Ya Later",
+   "4": "Asiimov",
+   "5": "Muertos"
+  }
+ },
+ "FIVESEVEN": {
+  "v_fiveseven.mdl": {
+   "1": "Monkey Business",
+   "2": "Hyper Beast",
+   "3": "Kami"
+  }
+ },
+ "ELITE": {
+  "v_elite.mdl": {}
+ },
+ "M3": {
+  "v_sawedoff.mdl": {
+   "1": "Apocalypto",
+   "2": "Devourer",
+   "3": "Psychopath",
+   "4": "Ringleader"
+  }
+ },
+ "XM1014": {
+  "v_xm1014.mdl": {
+   "2": "Bone Machine",
+   "3": "Teclu Burner",
+   "4": "Tranquility",
+   "5": "Ziggy"
+  }
+ },
+ "M249": {},
+ "SG550": {
+  "oz:sg550/v_sg550_0.mdl": {
+   "1": "Bloodsport",
+   "2": "Blueprint",
+   "3": "Cardiac",
+   "4": "Cyrex",
+   "7": "Green Marine",
+   "8": "Powercore"
+  }
+ },
+ "G3SG1": {
+  "oz:g3sg1/v_g3sg1_0.mdl": {
+   "1": "Chronos",
+   "2": "The Executioner",
+   "3": "Flux",
+   "4": "Polar Camo",
+   "5": "Stinger",
+   "6": "Ventilator"
+  }
+ },
+ "KNIFE": {
+  "knife/v_classic.mdl": {
+   "0": "Vanilla",
+   "1": "Fade",
+   "2": "Slaughter",
+   "3": "Crimson Web",
+   "4": "Case Hardened"
+  }
+ },
+ "KNIFE_BAYONET": {
+  "knife/v_bayonet.mdl": {
+   "0": "Vanilla",
+   "1": "Gamma Doppler",
+   "2": "Autotronic",
+   "3": "Lore",
+   "5": "Doppler",
+   "6": "Marble Fade",
+   "7": "Fade",
+   "8": "Tiger Tooth",
+   "9": "Ultraviolet",
+   "10": "Slaughter",
+   "11": "Crimson Web"
+  }
+ },
+ "KNIFE_BOWIE": {
+  "knife/v_bowie.mdl": {
+   "0": "Vanilla",
+   "1": "Gamma Doppler",
+   "2": "Autotronic",
+   "3": "Lore",
+   "5": "Doppler",
+   "6": "Marble Fade",
+   "7": "Fade",
+   "8": "Tiger Tooth",
+   "9": "Ultraviolet",
+   "10": "Case Hardened",
+   "11": "Slaughter",
+   "12": "Crimson Web"
+  }
+ },
+ "KNIFE_BUTTERFLY": {
+  "knife/v_butterfly.mdl": {
+   "0": "Vanilla",
+   "1": "Lore",
+   "2": "Gamma Doppler",
+   "3": "Marble Fade",
+   "4": "Fade",
+   "5": "Slaughter",
+   "6": "Autotronic",
+   "7": "Ultraviolet",
+   "8": "Tiger Tooth",
+   "9": "Doppler",
+   "11": "Crimson Web"
+  }
+ },
+ "KNIFE_DAGGERS": {
+  "knife/v_shadow.mdl": {
+   "0": "Lore",
+   "1": "Fade",
+   "2": "Gamma Doppler",
+   "3": "Marble Fade",
+   "4": "Tiger Tooth",
+   "5": "Ultraviolet",
+   "6": "Slaughter"
+  }
+ },
+ "KNIFE_FALCHION": {
+  "knife/v_falchion.mdl": {
+   "0": "Vanilla",
+   "1": "Gamma Doppler",
+   "3": "Lore",
+   "5": "Doppler",
+   "6": "Marble Fade",
+   "7": "Fade",
+   "8": "Tiger Tooth",
+   "9": "Ultraviolet",
+   "10": "Slaughter",
+   "11": "Crimson Web"
+  }
+ },
+ "KNIFE_FLIP": {
+  "knife/v_flip.mdl": {
+   "0": "Vanilla",
+   "1": "Gamma Doppler",
+   "2": "Fade",
+   "3": "Doppler",
+   "4": "Marble Fade",
+   "5": "Lore",
+   "6": "Autotronic"
+  }
+ },
+ "KNIFE_GUT": {
+  "knife/v_gut.mdl": {
+   "0": "Vanilla",
+   "1": "Gamma Doppler",
+   "2": "Autotronic",
+   "3": "Lore",
+   "5": "Doppler",
+   "6": "Fade"
+  }
+ },
+ "KNIFE_HUNTSMAN": {
+  "knife/v_huntsman.mdl": {
+   "0": "Vanilla",
+   "1": "Gamma Doppler",
+   "2": "Lore",
+   "3": "Autotronic",
+   "4": "Marble Fade",
+   "5": "Slaughter",
+   "6": "Doppler",
+   "8": "Fade",
+   "9": "Tiger Tooth",
+   "10": "Ultraviolet",
+   "11": "Crimson Web"
+  }
+ },
+ "KNIFE_KARAMBIT": {
+  "knife/v_karambit.mdl": {
+   "0": "Vanilla",
+   "1": "Lore",
+   "2": "Autotronic",
+   "3": "Gamma Doppler",
+   "4": "Marble Fade",
+   "5": "Crimson Web",
+   "6": "Tiger Tooth",
+   "8": "Doppler",
+   "9": "Case Hardened",
+   "10": "Slaughter",
+   "11": "Fade"
+  }
+ },
+ "KNIFE_M9_BAYONET": {
+  "knife/v_m9.mdl": {
+   "0": "Lore",
+   "1": "Autotronic",
+   "2": "Gamma Doppler",
+   "3": "Marble Fade",
+   "4": "Crimson Web",
+   "5": "Tiger Tooth",
+   "6": "Doppler",
+   "8": "Case Hardened",
+   "9": "Slaughter",
+   "10": "Fade"
+  }
+ },
+ "KNIFE_NAVAJA": {
+  "knife/v_navaja.mdl": {
+   "0": "Case Hardened",
+   "2": "Doppler",
+   "3": "Marble Fade",
+   "4": "Tiger Tooth",
+   "5": "Ultraviolet",
+   "6": "Fade"
+  }
+ },
+ "KNIFE_NOMAD": {
+  "knife/v_nomad.mdl": {
+   "0": "Crimson Web",
+   "2": "Doppler",
+   "3": "Marble Fade",
+   "4": "Tiger Tooth",
+   "5": "Fade"
+  }
+ },
+ "KNIFE_PARACORD": {
+  "knife/v_paracord.mdl": {
+   "0": "Slaughter",
+   "2": "Doppler",
+   "3": "Marble Fade",
+   "4": "Tiger Tooth",
+   "6": "Fade"
+  }
+ },
+ "KNIFE_SKELETON": {
+  "knife/v_skeleton.mdl": {
+   "0": "Crimson Web",
+   "2": "Doppler",
+   "3": "Gamma Doppler Emerald",
+   "4": "Marble Fade",
+   "5": "Tiger Tooth",
+   "6": "Fade"
+  }
+ },
+ "KNIFE_STILETTO": {
+  "knife/v_stiletto.mdl": {
+   "0": "Case Hardened",
+   "2": "Doppler",
+   "3": "Marble Fade",
+   "4": "Tiger Tooth",
+   "5": "Ultraviolet",
+   "6": "Fade"
+  }
+ },
+ "KNIFE_SURVIVAL": {
+  "knife/v_survival.mdl": {
+   "1": "Doppler",
+   "2": "Marble Fade",
+   "3": "Tiger Tooth",
+   "4": "Fade"
+  }
+ },
+ "KNIFE_TALON": {
+  "knife/v_talon.mdl": {
+   "0": "Crimson Web",
+   "2": "Doppler",
+   "3": "Marble Fade",
+   "4": "Tiger Tooth",
+   "5": "Slaughter",
+   "6": "Ultraviolet",
+   "7": "Fade",
+   "8": "Case Hardened"
+  }
+ },
+ "KNIFE_URSUS": {
+  "knife/v_ursus.mdl": {
+   "0": "Case Hardened",
+   "2": "Doppler",
+   "3": "Marble Fade",
+   "4": "Tiger Tooth",
+   "5": "Ultraviolet",
+   "6": "Fade",
+   "7": "Crimson Web"
+  }
+ }
+}

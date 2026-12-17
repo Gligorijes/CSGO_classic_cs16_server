@@ -1,0 +1,2514 @@
+{
+ "v_ak47.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon",
+  "n": 16,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "textures/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "textures/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "textures/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "textures/11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "textures/12.bmp"
+   },
+   {
+    "sub": 12,
+    "tex": "textures/13.bmp"
+   },
+   {
+    "sub": 13,
+    "tex": "textures/14.bmp"
+   },
+   {
+    "sub": 14,
+    "tex": "textures/15.bmp"
+   },
+   {
+    "sub": 15,
+    "tex": "textures/16.bmp"
+   }
+  ]
+ },
+ "v_ak47_2.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon",
+  "n": 16,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/17.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/18.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/19.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/20.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/21.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/22.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/23.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "textures/24.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "textures/25.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "textures/26.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "textures/27.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "textures/28.bmp"
+   },
+   {
+    "sub": 12,
+    "tex": "textures/29.bmp"
+   },
+   {
+    "sub": 13,
+    "tex": "textures/30.bmp"
+   },
+   {
+    "sub": 14,
+    "tex": "textures/31.bmp"
+   },
+   {
+    "sub": 15,
+    "tex": "textures/32.bmp"
+   }
+  ]
+ },
+ "v_ak47_css2.mdl": {
+  "bp": 0,
+  "bp_name": "Skins",
+  "n": 15,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "textures/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "textures/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "textures/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "textures/11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "textures/12.bmp"
+   },
+   {
+    "sub": 12,
+    "tex": "textures/13.bmp"
+   },
+   {
+    "sub": 13,
+    "tex": "textures/14.bmp"
+   },
+   {
+    "sub": 14,
+    "tex": "textures/15.bmp"
+   }
+  ]
+ },
+ "v_aug.mdl": {
+  "bp": 0,
+  "bp_name": "Skins",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "skins/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "skins/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "skins/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "skins/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "skins/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "skins/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "skins/7.bmp"
+   }
+  ]
+ },
+ "v_awp.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon",
+  "n": 18,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "SkinsBySandu/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "SkinsBySandu/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "SkinsBySandu/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "SkinsBySandu/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "SkinsBySandu/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "SkinsBySandu/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "SkinsBySandu/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "SkinsBySandu/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "SkinsBySandu/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "SkinsBySandu/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "SkinsBySandu/11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "SkinsBySandu/12.bmp"
+   },
+   {
+    "sub": 12,
+    "tex": "SkinsBySandu/13.bmp"
+   },
+   {
+    "sub": 13,
+    "tex": "SkinsBySandu/14.bmp"
+   },
+   {
+    "sub": 14,
+    "tex": "SkinsBySandu/15.bmp"
+   },
+   {
+    "sub": 15,
+    "tex": "SkinsBySandu/16.bmp"
+   },
+   {
+    "sub": 16,
+    "tex": "SkinsBySandu/17.bmp"
+   },
+   {
+    "sub": 17,
+    "tex": "SkinsBySandu/18.bmp"
+   }
+  ]
+ },
+ "v_awp_2.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon",
+  "n": 18,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "SkinsBySandu/19.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "SkinsBySandu/20.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "SkinsBySandu/21.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "SkinsBySandu/22.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "SkinsBySandu/23.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "SkinsBySandu/24.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "SkinsBySandu/25.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "SkinsBySandu/26.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "SkinsBySandu/27.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "SkinsBySandu/28.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "SkinsBySandu/29.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "SkinsBySandu/30.bmp"
+   },
+   {
+    "sub": 12,
+    "tex": "SkinsBySandu/31.bmp"
+   },
+   {
+    "sub": 13,
+    "tex": "SkinsBySandu/32.bmp"
+   },
+   {
+    "sub": 14,
+    "tex": "SkinsBySandu/33.bmp"
+   },
+   {
+    "sub": 15,
+    "tex": "SkinsBySandu/34.bmp"
+   },
+   {
+    "sub": 16,
+    "tex": "SkinsBySandu/35.bmp"
+   },
+   {
+    "sub": 17,
+    "tex": "SkinsBySandu/36.bmp"
+   }
+  ]
+ },
+ "v_awp_css2.mdl": {
+  "bp": 1,
+  "bp_name": "Skins By Sandu",
+  "n": 11,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "textures/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "textures/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "textures/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "textures/11.bmp"
+   }
+  ]
+ },
+ "v_deagle.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon",
+  "n": 25,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "SkinsBySandu/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "SkinsBySandu/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "SkinsBySandu/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "SkinsBySandu/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "SkinsBySandu/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "SkinsBySandu/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "SkinsBySandu/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "SkinsBySandu/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "SkinsBySandu/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "SkinsBySandu/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "SkinsBySandu/11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "SkinsBySandu/12.bmp"
+   },
+   {
+    "sub": 12,
+    "tex": "SkinsBySandu/13.bmp"
+   },
+   {
+    "sub": 13,
+    "tex": "SkinsBySandu/14.bmp"
+   },
+   {
+    "sub": 14,
+    "tex": "SkinsBySandu/15.bmp"
+   },
+   {
+    "sub": 15,
+    "tex": "SkinsBySandu/16.bmp"
+   },
+   {
+    "sub": 16,
+    "tex": "SkinsBySandu/17.bmp"
+   },
+   {
+    "sub": 17,
+    "tex": "SkinsBySandu/18.bmp"
+   },
+   {
+    "sub": 18,
+    "tex": "SkinsBySandu/19.bmp"
+   },
+   {
+    "sub": 19,
+    "tex": "SkinsBySandu/20.bmp"
+   },
+   {
+    "sub": 20,
+    "tex": "SkinsBySandu/21.bmp"
+   },
+   {
+    "sub": 21,
+    "tex": "SkinsBySandu/22.bmp"
+   },
+   {
+    "sub": 22,
+    "tex": "SkinsBySandu/23.bmp"
+   },
+   {
+    "sub": 23,
+    "tex": "SkinsBySandu/24.bmp"
+   },
+   {
+    "sub": 24,
+    "tex": "SkinsBySandu/25.bmp"
+   }
+  ]
+ },
+ "v_deagle_css2.mdl": {
+  "bp": 0,
+  "bp_name": "Skins",
+  "n": 9,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "textures/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "textures/9.bmp"
+   }
+  ]
+ },
+ "v_elite.mdl": {
+  "bp": 0,
+  "bp_name": "Skins",
+  "n": 6,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "6.bmp"
+   }
+  ]
+ },
+ "v_famas.mdl": {
+  "bp": 0,
+  "bp_name": "Skins",
+  "n": 9,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "SkinsBySandu/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "SkinsBySandu/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "SkinsBySandu/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "SkinsBySandu/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "SkinsBySandu/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "SkinsBySandu/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "SkinsBySandu/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "SkinsBySandu/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "SkinsBySandu/9.bmp"
+   }
+  ]
+ },
+ "v_fiveseven.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 6,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "v_fiveseven.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "1.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "2.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "3.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "4.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "5.bmp"
+   }
+  ]
+ },
+ "v_galil.mdl": {
+  "bp": 0,
+  "bp_name": "Skins",
+  "n": 9,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "SkinsBySandu/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "SkinsBySandu/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "SkinsBySandu/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "SkinsBySandu/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "SkinsBySandu/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "SkinsBySandu/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "SkinsBySandu/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "SkinsBySandu/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "SkinsBySandu/9.bmp"
+   }
+  ]
+ },
+ "v_glock.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon",
+  "n": 18,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "SkinsBySandu/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "SkinsBySandu/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "SkinsBySandu/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "SkinsBySandu/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "SkinsBySandu/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "SkinsBySandu/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "SkinsBySandu/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "SkinsBySandu/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "SkinsBySandu/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "SkinsBySandu/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "SkinsBySandu/11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "SkinsBySandu/12.bmp"
+   },
+   {
+    "sub": 12,
+    "tex": "SkinsBySandu/13.bmp"
+   },
+   {
+    "sub": 13,
+    "tex": "SkinsBySandu/14.bmp"
+   },
+   {
+    "sub": 14,
+    "tex": "SkinsBySandu/15.bmp"
+   },
+   {
+    "sub": 15,
+    "tex": "SkinsBySandu/16.bmp"
+   },
+   {
+    "sub": 16,
+    "tex": "SkinsBySandu/17.bmp"
+   },
+   {
+    "sub": 17,
+    "tex": "SkinsBySandu/18.bmp"
+   }
+  ]
+ },
+ "v_glock_css2.mdl": {
+  "bp": 0,
+  "bp_name": "weapon",
+  "n": 11,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "textures/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "textures/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "textures/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "textures/11.bmp"
+   }
+  ]
+ },
+ "v_m4a1.mdl": {
+  "bp": 0,
+  "bp_name": "Skins",
+  "n": 15,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "textures/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "textures/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "textures/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "textures/11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "textures/12.bmp"
+   },
+   {
+    "sub": 12,
+    "tex": "textures/13.bmp"
+   },
+   {
+    "sub": 13,
+    "tex": "textures/14.bmp"
+   },
+   {
+    "sub": 14,
+    "tex": "textures/15.bmp"
+   }
+  ]
+ },
+ "v_m4a1_2.mdl": {
+  "bp": 0,
+  "bp_name": "Skins",
+  "n": 14,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/16.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/17.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/18.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/19.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/20.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/21.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/22.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "textures/23.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "textures/24.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "textures/25.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "textures/26.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "textures/27.bmp"
+   },
+   {
+    "sub": 12,
+    "tex": "textures/28.bmp"
+   },
+   {
+    "sub": 13,
+    "tex": "textures/29.bmp"
+   }
+  ]
+ },
+ "v_m4a1_css2.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 12,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "textures/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "textures/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "textures/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "textures/11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "textures/12.bmp"
+   }
+  ]
+ },
+ "v_m4a4.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon",
+  "n": 13,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "SkinsBySandu/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "SkinsBySandu/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "SkinsBySandu/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "SkinsBySandu/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "SkinsBySandu/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "SkinsBySandu/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "SkinsBySandu/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "SkinsBySandu/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "SkinsBySandu/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "SkinsBySandu/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "SkinsBySandu/11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "SkinsBySandu/12.bmp"
+   },
+   {
+    "sub": 12,
+    "tex": "SkinsBySandu/13.bmp"
+   }
+  ]
+ },
+ "v_m4a4_2.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon",
+  "n": 13,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "SkinsBySandu/14.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "SkinsBySandu/15.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "SkinsBySandu/16.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "SkinsBySandu/17.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "SkinsBySandu/18.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "SkinsBySandu/19.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "SkinsBySandu/20.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "SkinsBySandu/21.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "SkinsBySandu/22.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "SkinsBySandu/23.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "SkinsBySandu/24.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "SkinsBySandu/25.bmp"
+   },
+   {
+    "sub": 12,
+    "tex": "SkinsBySandu/26.bmp"
+   }
+  ]
+ },
+ "v_m4a4_css2.mdl": {
+  "bp": 0,
+  "bp_name": "Skins",
+  "n": 12,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "textures/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "textures/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "textures/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "textures/11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "textures/12.bmp"
+   }
+  ]
+ },
+ "v_mac10.mdl": {
+  "bp": 0,
+  "bp_name": "Skins",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "7.bmp"
+   }
+  ]
+ },
+ "v_mp7.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "v_mp7.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "1.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "2.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "3.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "4.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "5.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "6.bmp"
+   }
+  ]
+ },
+ "v_mp9.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 6,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "v_mp9.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "6.bmp"
+   }
+  ]
+ },
+ "v_p250.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon",
+  "n": 6,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "Textures/Default.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "Textures/Asiimov.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "Textures/Muertos.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "Textures/SeeYaLater.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "Textures/WingShot.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "Textures/5.bmp"
+   }
+  ]
+ },
+ "v_p90.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon1",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "default.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "1.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "2.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "3.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "4.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "5.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "6.bmp"
+   }
+  ]
+ },
+ "v_sawedoff.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "skins/default.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "skins/SAWED-OFF Apocalypto.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "skins/SAWED-OFF Devourer.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "skins/SAWED-OFF Psychopath.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "skins/SAWED-OFF Ringleader.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "skins/5.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "skins/6.bmp"
+   }
+  ]
+ },
+ "v_scout.mdl": {
+  "bp": 0,
+  "bp_name": "Skins",
+  "n": 9,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "skins/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "skins/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "skins/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "skins/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "skins/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "skins/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "skins/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "skins/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "skins/9.bmp"
+   }
+  ]
+ },
+ "v_sg553.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "v_sg553.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "skins/SG 553 Apache.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "skins/SG 553 Colony IV.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "skins/SG 553 Dragon Tech.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "skins/SG 553 Eagle Eye.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "skins/SG 553 Flaming Dragon.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "skins/6.bmp"
+   }
+  ]
+ },
+ "v_ump45.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "v_ump45.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "skins/UMP-45 Dodgy Green.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "skins/UMP-45 Dragonfire.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "skins/UMP-45 Fresh.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "skins/UMP-45 Mecha Dragon.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "skins/UMP-45 Neo-Noir.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "skins/6.bmp"
+   }
+  ]
+ },
+ "v_usp.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon",
+  "n": 19,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "Textures/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "Textures/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "Textures/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "Textures/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "Textures/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "Textures/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "Textures/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "Textures/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "Textures/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "Textures/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "Textures/11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "Textures/12.bmp"
+   },
+   {
+    "sub": 12,
+    "tex": "Textures/13.bmp"
+   },
+   {
+    "sub": 13,
+    "tex": "Textures/14.bmp"
+   },
+   {
+    "sub": 14,
+    "tex": "Textures/15.bmp"
+   },
+   {
+    "sub": 15,
+    "tex": "Textures/16.bmp"
+   },
+   {
+    "sub": 16,
+    "tex": "Textures/17.bmp"
+   },
+   {
+    "sub": 17,
+    "tex": "Textures/18.bmp"
+   },
+   {
+    "sub": 18,
+    "tex": "Textures/19.bmp"
+   }
+  ]
+ },
+ "v_usp_css2.mdl": {
+  "bp": 0,
+  "bp_name": "Skins",
+  "n": 9,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "9.bmp"
+   }
+  ]
+ },
+ "v_xm1014.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "Textures/Default.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "Textures/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "Textures/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "Textures/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "Textures/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "Textures/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "Textures/7.bmp"
+   }
+  ]
+ },
+ "knife/v_bayonet.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 12,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/bayonet_1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/bayonet_2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/bayonet_3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/bayonet_4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/bayonet_5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/bayonet_6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/bayonet_7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "textures/bayonet_8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "textures/bayonet_9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "textures/bayonet_10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "textures/bayonet_11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "textures/bayonet_12.bmp"
+   }
+  ]
+ },
+ "knife/v_bowie.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 13,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "BySandu\\1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "BySandu\\2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "BySandu\\3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "BySandu\\4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "BySandu\\5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "BySandu\\6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "BySandu\\7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "BySandu\\8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "BySandu\\9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "BySandu\\10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "BySandu\\11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "BySandu\\12.bmp"
+   },
+   {
+    "sub": 12,
+    "tex": "BySandu\\13.bmp"
+   }
+  ]
+ },
+ "knife/v_butterfly.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 12,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "Textures\\1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "Textures\\2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "Textures\\3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "Textures\\4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "Textures\\5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "Textures\\6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "Textures\\7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "Textures\\8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "Textures\\9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "Textures\\10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "Textures\\11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "Textures\\12.bmp"
+   }
+  ]
+ },
+ "knife/v_classic.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon",
+  "n": 5,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures\\1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures\\2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures\\3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures\\4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures\\5.bmp"
+   }
+  ]
+ },
+ "knife/v_falchion.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 12,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "default.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "skins\\case_hardened.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "skins\\crimson_web.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "skins\\doppler.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "skins\\doppler_sapphire.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "skins\\excitement.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "skins\\fade.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "skins\\marble_fade.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "skins\\night.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "skins\\slaughter.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "skins\\stained.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "skins\\tiger_tooth.bmp"
+   }
+  ]
+ },
+ "knife/v_flip.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/default.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/autotronic.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/black_laminate.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/blue_steel.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/boreal_forest.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/bright_water.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/case_hardened.bmp"
+   }
+  ]
+ },
+ "knife/v_gut.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "default.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "skins\\autrotronic.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "skins\\black_laminate.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "skins\\black_prism.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "skins\\boreal_forest.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "skins\\case_hardened.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "skins\\crimson_web.bmp"
+   }
+  ]
+ },
+ "knife/v_huntsman.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon",
+  "n": 12,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "Textures/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "Textures/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "Textures/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "Textures/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "Textures/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "Textures/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "Textures/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "Textures/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "Textures/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "Textures/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "Textures/11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "Textures/12.bmp"
+   }
+  ]
+ },
+ "knife/v_karambit.mdl": {
+  "bp": 0,
+  "bp_name": "Weapon",
+  "n": 12,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "textures/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "textures/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "textures/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "textures/11.bmp"
+   },
+   {
+    "sub": 11,
+    "tex": "textures/12.bmp"
+   }
+  ]
+ },
+ "knife/v_m9.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 11,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "textures/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "textures/9.bmp"
+   },
+   {
+    "sub": 9,
+    "tex": "textures/10.bmp"
+   },
+   {
+    "sub": 10,
+    "tex": "textures/11.bmp"
+   }
+  ]
+ },
+ "knife/v_navaja.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "default.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "skins\\blue_steel.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "skins\\boreal_forest.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "skins\\case_hardened.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "skins\\crimson_web.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "skins\\doppler.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "skins\\doppler_ruby.bmp"
+   }
+  ]
+ },
+ "knife/v_nomad.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 6,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "default.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "skins\\case_hardened.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "skins\\marble_fade.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "skins\\scorched.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "skins\\slaughter.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "skins\\5.bmp"
+   }
+  ]
+ },
+ "knife/v_paracord.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "default.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "skins\\case_hardened.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "skins\\doppler.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "skins\\scorched.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "skins\\slaughter.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "skins\\6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "skins\\7.bmp"
+   }
+  ]
+ },
+ "knife/v_shadow.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "default.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "skins\\boreal_forest.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "skins\\case_hardened.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "skins\\crimson_web.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "skins\\damascus_steel.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "skins\\death_girl.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "skins\\doppler.bmp"
+   }
+  ]
+ },
+ "knife/v_skeleton.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "SkinsBySandu/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "SkinsBySandu/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "SkinsBySandu/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "SkinsBySandu/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "SkinsBySandu/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "SkinsBySandu/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "SkinsBySandu/7.bmp"
+   }
+  ]
+ },
+ "knife/v_stiletto.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 7,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/stiletto_1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/stiletto_2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/stiletto_3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/stiletto_4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/stiletto_5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/stiletto_6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/stiletto_7.bmp"
+   }
+  ]
+ },
+ "knife/v_survival.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 5,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "default.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "skins\\case_hardened.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "skins\\crimson_web.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "skins\\scorched.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "skins\\slaughter.bmp"
+   }
+  ]
+ },
+ "knife/v_talon.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 9,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "textures/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "textures/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "textures/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "textures/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "textures/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "textures/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "textures/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "textures/8.bmp"
+   },
+   {
+    "sub": 8,
+    "tex": "textures/9.bmp"
+   }
+  ]
+ },
+ "knife/v_ursus.mdl": {
+  "bp": 0,
+  "bp_name": "skins",
+  "n": 8,
+  "entries": [
+   {
+    "sub": 0,
+    "tex": "skins/1.bmp"
+   },
+   {
+    "sub": 1,
+    "tex": "skins/2.bmp"
+   },
+   {
+    "sub": 2,
+    "tex": "skins/3.bmp"
+   },
+   {
+    "sub": 3,
+    "tex": "skins/4.bmp"
+   },
+   {
+    "sub": 4,
+    "tex": "skins/5.bmp"
+   },
+   {
+    "sub": 5,
+    "tex": "skins/6.bmp"
+   },
+   {
+    "sub": 6,
+    "tex": "skins/7.bmp"
+   },
+   {
+    "sub": 7,
+    "tex": "skins/8.bmp"
+   }
+  ]
+ }
+}

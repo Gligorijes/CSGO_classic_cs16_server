@@ -9,7 +9,7 @@
 // Custom plugin for Gligorije's CS:GO Classic 1.6 server.
 //
 // CT dobija CT noz, T dobija T noz. Ako igrac sam opremi drugi (custom)
-// noz, plugin ga ne dira. Ako nema opremljen noz — dobija team default.
+// noz, plugin ga ne dira. Ako nema opremljen noz ? dobija team default.
 // ============================================================================
 
 #include <amxmodx>
@@ -38,7 +38,7 @@ public plugin_init()
     register_plugin(PLUGIN, TK_VERSION, AUTHOR);
 
     g_pEnabled = register_cvar("csgo_team_knives_enabled", "1");
-    g_pCTName  = register_cvar("csgo_team_knife_ct", "M9 Bayonet | Doppler Sapphire");
+    g_pCTName  = register_cvar("csgo_team_knife_ct", "M9 Bayonet | Doppler");
     g_pTName   = register_cvar("csgo_team_knife_t",  "Karambit | Fade");
 
     RegisterHam(Ham_Spawn, "player", "Ham_Spawn_Post", 1);
