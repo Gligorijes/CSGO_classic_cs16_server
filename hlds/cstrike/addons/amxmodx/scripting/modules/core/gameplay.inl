@@ -739,16 +739,22 @@ public deploy_weapon_switch(id)
 
 	if (!weapon || pev_valid(weapon) != VALID_PDATA) return;
 
+	// Custom (Gl): CS 1.6 SendWeaponAnim salje body SA ORUZJA (weapon pev_body)
+	// u SVC_WEAPONANIM, a ne body igraca. Zato mora i weapon entity da dobije
+	// isti skin submodel, inace engine/client eventi vrate pogresan skin
+	// (submodel 2) na inspect/fire animacijama.
 	if (get_bit(id, force) && playerData[id][TEMP][BUY_SKIN] > NONE) {
 		ArrayGetArray(skins, playerData[id][TEMP][BUY_SKIN], skin);
 
 		set_pev(id, pev_viewmodel2, skin[SKIN_MODEL]);
 		set_pev(id, pev_body, skin[SKIN_SUBMODEL]);
+		set_pev(weapon, pev_body, skin[SKIN_SUBMODEL]);
 	} else if (playerData[id][SKIN] > NONE) {
 		ArrayGetArray(skins, playerData[id][SKIN], skin);
 
 		set_pev(id, pev_viewmodel2, skin[SKIN_MODEL]);
 		set_pev(id, pev_body, skin[SKIN_SUBMODEL]);
+		set_pev(weapon, pev_body, skin[SKIN_SUBMODEL]);
 	} else if (defaultSkins) {
 		static weaponName[32];
 
@@ -762,6 +768,7 @@ public deploy_weapon_switch(id)
 
 		set_pev(id, pev_viewmodel2, defaultSkin);
 		set_pev(id, pev_body, 0);
+		set_pev(weapon, pev_body, 0);
 	} else {
 		static weaponName[32];
 
@@ -773,6 +780,7 @@ public deploy_weapon_switch(id)
 
 		set_pev(id, pev_viewmodel2, defaultSkin);
 		set_pev(id, pev_body, 0);
+		set_pev(weapon, pev_body, 0);
 	}
 
 	#if !defined DISABLE_SUBMODELS
