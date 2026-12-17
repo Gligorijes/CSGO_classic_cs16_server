@@ -18,7 +18,7 @@
 // ---- Kategorije (bitovi u nvault po igracu) ----
 enum { CAT_HIT = 0, CAT_HS, CAT_KILL, CAT_ROUND, CAT_BOMB, CAT_WIN, CAT_MAX }
 
-new const g_szCatNames[CAT_MAX][] = { "Hitmarker", "Headshot ding", "Kill confirm", "Round start zvuk", "Bomb zvuk", "Round/MVP muzika" };
+new const g_szCatNames[CAT_MAX][] = { "Hitmarker", "Headshot ding", "Kill confirm", "Round start zvuk", "Bomb zvuk", "MVP muzika (pobednik runde)" };
 
 // ---- CS:GO hit zvukovi (covert/hits + CS:GO player pack) ----
 #define SOUND_HIT    "covert/hits/helmet.wav"    // CS:GO hitmarker tick
@@ -57,6 +57,7 @@ new bool:g_catOn[MAX_PLAYERS + 1][CAT_MAX];
 new Float:g_lastSound[MAX_PLAYERS + 1];
 new g_vault;
 new g_iMenuSounds[MAX_PLAYERS + 1];
+new g_iRoundKills[MAX_PLAYERS + 1];
 
 public plugin_precache()
 {
@@ -220,12 +221,19 @@ public FwdTraceAttack(victim, attacker, Float:damage, Float:direction[3], traceh
 
 public EvDeathMsg()
 {
-    if (!get_pcvar_num(g_pEnabled))
-        return PLUGIN_CONTINUE;
-
     // arg1 = killer index (ue: auto-konverzija), arg2 = victim index, arg3 = headshot flag
     new killer = read_data(1);
     new victim = read_data(2);
+
+    // Brojac fragova po rundi za MVP muziku (samo pravi igraci, bez TK)
+    if (killer >= 1 && killer <= MAX_PLAYERS && killer != victim && is_user_connected(killer) && !is_user_bot(killer) && !is_user_hltv(killer))
+    {
+        if (victim < 1 || victim > MAX_PLAYERS || !is_user_connected(victim) || get_user_team(killer) != get_user_team(victim))
+            g_iRoundKills[killer]++;
+    }
+
+    if (!get_pcvar_num(g_pEnabled))
+        return PLUGIN_CONTINUE;
 
     if (!killer || killer == victim || !is_user_connected(killer))
         return PLUGIN_CONTINUE;
@@ -252,6 +260,9 @@ PlayCue(id, const sound[], pitch)
 // ---------- CS:GO round / bomb cue zvukovi ----------
 public EvRoundStart()
 {
+    for (new i = 0; i <= MAX_PLAYERS; i++)
+        g_iRoundKills[i] = 0;
+
     if (!get_pcvar_num(g_pEnabled) || !get_pcvar_num(g_pRound))
         return;
 
@@ -291,14 +302,27 @@ public EvRoundEndMusic()
     if (get_cvar_num("csgo_match_warmup_active") || get_cvar_num("csgo_round_knife_active"))
         return;
 
-    new sound[64];
-    formatex(sound, charsmax(sound), "covert/mode/kit_%d.wav", random_num(1, SOUND_WIN_COUNT));
+    // MVP runde = pravi igrac sa najvise fragova u ovoj rundi; muzika ide samo njemu.
+    new mvp = 0, mvpKills = 0;
 
     for (new i = 1; i <= get_maxplayers(); i++)
     {
-        if (is_user_connected(i) && !is_user_hltv(i) && g_catOn[i][CAT_WIN])
-            PlayCue(i, sound, 100);
+        if (!is_user_connected(i) || is_user_bot(i) || is_user_hltv(i))
+            continue;
+
+        if (g_iRoundKills[i] > mvpKills)
+        {
+            mvpKills = g_iRoundKills[i];
+            mvp = i;
+        }
     }
+
+    if (!mvp || mvpKills <= 0 || !g_catOn[mvp][CAT_WIN])
+        return;
+
+    new sound[64];
+    formatex(sound, charsmax(sound), "covert/mode/kit_%d.wav", random_num(1, SOUND_WIN_COUNT));
+    PlayCue(mvp, sound, 100);
 }
 
 fmtKey(id, buffer[], len, const suffix[])

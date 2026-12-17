@@ -58,3 +58,6 @@ hlds/cstrike/sys_error.log
 # Local portable database used by setup-local-db.ps1
 tools/mariadb/
 tools/mariadb.zip
+
+# Local HLMV tool install (not part of the server repo)
+tools/jhlmv/

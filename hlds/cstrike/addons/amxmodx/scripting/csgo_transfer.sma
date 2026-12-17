@@ -153,7 +153,7 @@ public transfer_handle(id)
 
 	// Semantika csgo_trade_commit-a: initiator placa initEuro targetu.
 	if (!csgo_trade_commit(id, target, initSteam, targetSteam, playerName, playerIdName, "", "", cashAmount, 0.0, tradeKey, error, charsmax(error))) {
-		client_print_color(id, id, "%s Transfer failed: %s", CHAT_PREFIX, error[0] ? error : "database error");
+		client_print_color(id, id, "%s Transfer nije uspeo: %s", CHAT_PREFIX, error[0] ? error : "greska baze");
 		log_to_file("csgo-transfer.log", "Transfer %s (%s) -> %s (%s) of %.2f EUR FAILED: %s. Key: %s",
 			playerName, initSteam, playerIdName, targetSteam, cashAmount, error, tradeKey);
 

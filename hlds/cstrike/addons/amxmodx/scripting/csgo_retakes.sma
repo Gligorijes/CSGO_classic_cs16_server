@@ -22,7 +22,7 @@
 
 #define PLUGIN "CS:GO Retakes Mode"
 #undef VERSION
-#define VERSION "2.0"
+#define VERSION "3.0"
 #define AUTHOR "Gligorije (custom)"
 
 #define MAX_SITES 8
@@ -47,20 +47,18 @@ new const g_szSiteNames[MAX_SITES][] =
     "bombsite H"
 };
 
-new const g_szCtPrimary[][] = { "weapon_m4a1", "weapon_m4a1", "weapon_awp", "weapon_famas" };
-new const g_szTPrimary[][] = { "weapon_ak47", "weapon_ak47", "weapon_awp", "weapon_galil" };
-
-new const g_szPrefNames[][] =
+// CT primarna oruzja (index 0 = Random)
+new const g_szCtPrimaryNames[][] =
 {
-    "Random (default)",
-    "Rifle (AK-47 / M4A1)",
+    "Random (M4A1 / AWP / Scout / Famas)",
+    "M4A1",
     "AWP",
     "Scout",
-    "Famas / Galil",
-    "SMG (MP5)"
+    "Famas",
+    "MP5 Navy"
 };
 
-new const g_szPrefCt[][] =
+new const g_szCtPrimaries[][] =
 {
     "",
     "weapon_m4a1",
@@ -70,7 +68,18 @@ new const g_szPrefCt[][] =
     "weapon_mp5navy"
 };
 
-new const g_szPrefT[][] =
+// T primarna oruzja (index 0 = Random)
+new const g_szTPrimaryNames[][] =
+{
+    "Random (AK-47 / AWP / Scout / Galil)",
+    "AK-47",
+    "AWP",
+    "Scout",
+    "Galil",
+    "MP5 Navy"
+};
+
+new const g_szTPrimaries[][] =
 {
     "",
     "weapon_ak47",
@@ -80,7 +89,51 @@ new const g_szPrefT[][] =
     "weapon_mp5navy"
 };
 
-new g_iPref[MAX_PLAYERS + 1];
+new const g_szCtRandomPrimaries[][] = { "weapon_m4a1", "weapon_m4a1", "weapon_awp", "weapon_famas" };
+new const g_szTRandomPrimaries[][] = { "weapon_ak47", "weapon_ak47", "weapon_awp", "weapon_galil" };
+
+// CT pistolji (index 0 = Random -> USP)
+new const g_szCtSecNames[][] =
+{
+    "Random (USP)",
+    "USP",
+    "Deagle",
+    "Five-SeveN",
+    "P228"
+};
+
+new const g_szCtSecondaries[][] =
+{
+    "",
+    "weapon_usp",
+    "weapon_deagle",
+    "weapon_fiveseven",
+    "weapon_p228"
+};
+
+// T pistolji (index 0 = Random -> Glock-18)
+new const g_szTSecNames[][] =
+{
+    "Random (Glock-18)",
+    "Glock-18",
+    "Deagle",
+    "Dual Elites",
+    "P228"
+};
+
+new const g_szTSSecondaries[][] =
+{
+    "",
+    "weapon_glock18",
+    "weapon_deagle",
+    "weapon_elite",
+    "weapon_p228"
+};
+
+new g_iPrefCtPrim[MAX_PLAYERS + 1];
+new g_iPrefTPrim[MAX_PLAYERS + 1];
+new g_iPrefCtSec[MAX_PLAYERS + 1];
+new g_iPrefTSec[MAX_PLAYERS + 1];
 new g_vault;
 new g_iAutoPlanter;
 new g_iUnfreezePlanter;
@@ -129,7 +182,10 @@ public plugin_end()
 
 public client_putinserver(id)
 {
-    g_iPref[id] = 0;
+    g_iPrefCtPrim[id] = 0;
+    g_iPrefTPrim[id] = 0;
+    g_iPrefCtSec[id] = 0;
+    g_iPrefTSec[id] = 0;
 
     if (is_user_bot(id) || is_user_hltv(id))
         return;
@@ -159,12 +215,34 @@ LoadPref(id)
     if (g_vault == INVALID_HANDLE)
         return;
 
-    new key[48], val[8];
+    new key[48], val[64];
 
     GetPrefKey(id, key, charsmax(key));
 
-    if (nvault_get(g_vault, key, val, charsmax(val)))
-        g_iPref[id] = clamp(str_to_num(val), 0, sizeof g_szPrefNames - 1);
+    if (!nvault_get(g_vault, key, val, charsmax(val)))
+        return;
+
+    // Novi format: "v3 <ct_prim> <t_prim> <ct_sec> <t_sec>"
+    if (val[0] == 'v' && val[1] == '3')
+    {
+        new p[5][8];
+        parse(val, p[0], charsmax(p[]), p[1], charsmax(p[]), p[2], charsmax(p[]), p[3], charsmax(p[]), p[4], charsmax(p[]));
+
+        g_iPrefCtPrim[id] = clamp(str_to_num(p[1]), 0, sizeof g_szCtPrimaryNames - 1);
+        g_iPrefTPrim[id] = clamp(str_to_num(p[2]), 0, sizeof g_szTPrimaryNames - 1);
+        g_iPrefCtSec[id] = clamp(str_to_num(p[3]), 0, sizeof g_szCtSecNames - 1);
+        g_iPrefTSec[id] = clamp(str_to_num(p[4]), 0, sizeof g_szTSecNames - 1);
+        return;
+    }
+
+    // Migracija starog formata (jedan broj 0-5 = primarno za oba tima)
+    new oldPref = clamp(str_to_num(val), 0, sizeof g_szCtPrimaryNames - 1);
+
+    if (oldPref >= 1)
+    {
+        g_iPrefCtPrim[id] = oldPref;
+        g_iPrefTPrim[id] = clamp(oldPref, 0, sizeof g_szTPrimaryNames - 1);
+    }
 }
 
 SavePref(id)
@@ -172,11 +250,52 @@ SavePref(id)
     if (g_vault == INVALID_HANDLE || is_user_bot(id) || is_user_hltv(id))
         return;
 
-    new key[48], val[8];
+    new key[48], val[64];
 
     GetPrefKey(id, key, charsmax(key));
-    num_to_str(g_iPref[id], val, charsmax(val));
+    formatex(val, charsmax(val), "v3 %d %d %d %d",
+        g_iPrefCtPrim[id], g_iPrefTPrim[id], g_iPrefCtSec[id], g_iPrefTSec[id]);
     nvault_set(g_vault, key, val);
+}
+
+GetPrefLabel(id, listType, output[], len)
+{
+    switch (listType)
+    {
+        case 0:
+        {
+            new idx = g_iPrefCtPrim[id];
+            copy(output, len, (idx > 0 && idx < sizeof g_szCtPrimaryNames) ? g_szCtPrimaryNames[idx] : "Random");
+            return;
+        }
+        case 1:
+        {
+            new idx = g_iPrefTPrim[id];
+            copy(output, len, (idx > 0 && idx < sizeof g_szTPrimaryNames) ? g_szTPrimaryNames[idx] : "Random");
+            return;
+        }
+        case 2:
+        {
+            new idx = g_iPrefCtSec[id];
+            copy(output, len, (idx > 0 && idx < sizeof g_szCtSecNames) ? g_szCtSecNames[idx] : "Random (USP)");
+            return;
+        }
+    }
+
+    new idx = g_iPrefTSec[id];
+    copy(output, len, (idx > 0 && idx < sizeof g_szTSecNames) ? g_szTSecNames[idx] : "Random (Glock-18)");
+}
+
+PrintPrefSummary(id)
+{
+    new ctP[32], tP[32], ctS[32], tS[32];
+
+    GetPrefLabel(id, 0, ctP, charsmax(ctP));
+    GetPrefLabel(id, 1, tP, charsmax(tP));
+    GetPrefLabel(id, 2, ctS, charsmax(ctS));
+    GetPrefLabel(id, 3, tS, charsmax(tS));
+
+    client_print_color(id, print_chat, "^4[CS:GO]^1 Retake loadout - ^3CT^1: %s + %s | ^3T^1: %s + %s", ctP, ctS, tP, tS);
 }
 
 public CmdPrefMenu(id)
@@ -190,24 +309,114 @@ public CmdPrefMenu(id)
         return PLUGIN_HANDLED;
     }
 
-    new menu = menu_create("\yRetake oruzje \d(primarno)", "PrefMenuHandler");
-    new text[96], num[4];
+    new args[64], cmd[24], arg1[24];
+    read_args(args, charsmax(args));
+    remove_quotes(args);
+    trim(args);
+    parse(args, cmd, charsmax(cmd), arg1, charsmax(arg1));
+    trim(arg1);
 
-    for (new i = 0; i < sizeof g_szPrefNames; i++)
+    if (!arg1[0] || equal(arg1, "/retake") || equal(arg1, "/retakegun"))
     {
-        formatex(text, charsmax(text), "%s%s", (g_iPref[id] == i) ? "\y> " : "\w", g_szPrefNames[i]);
-        num_to_str(i, num, charsmax(num));
-        menu_additem(menu, text, num);
+        ShowPrefMain(id);
+        return PLUGIN_HANDLED;
     }
+
+    QuickSetPref(id, arg1);
+    return PLUGIN_HANDLED;
+}
+
+QuickSetPref(id, const arg[])
+{
+    new bool:changed = true;
+
+    if (equali(arg, "random") || equali(arg, "reset") || equali(arg, "sve"))
+    {
+        g_iPrefCtPrim[id] = 0;
+        g_iPrefTPrim[id] = 0;
+        g_iPrefCtSec[id] = 0;
+        g_iPrefTSec[id] = 0;
+    }
+    else if (equali(arg, "m4") || equali(arg, "m4a1"))
+        g_iPrefCtPrim[id] = 1;
+    else if (equali(arg, "ak") || equali(arg, "ak47"))
+        g_iPrefTPrim[id] = 1;
+    else if (equali(arg, "awp"))
+    {
+        g_iPrefCtPrim[id] = 2;
+        g_iPrefTPrim[id] = 2;
+    }
+    else if (equali(arg, "scout"))
+    {
+        g_iPrefCtPrim[id] = 3;
+        g_iPrefTPrim[id] = 3;
+    }
+    else if (equali(arg, "famas"))
+        g_iPrefCtPrim[id] = 4;
+    else if (equali(arg, "galil"))
+        g_iPrefTPrim[id] = 4;
+    else if (equali(arg, "mp5") || equali(arg, "smg"))
+    {
+        g_iPrefCtPrim[id] = 5;
+        g_iPrefTPrim[id] = 5;
+    }
+    else if (equali(arg, "usp"))
+        g_iPrefCtSec[id] = 1;
+    else if (equali(arg, "glock") || equali(arg, "glock18"))
+        g_iPrefTSec[id] = 1;
+    else if (equali(arg, "deagle"))
+    {
+        g_iPrefCtSec[id] = 2;
+        g_iPrefTSec[id] = 2;
+    }
+    else if (equali(arg, "fiveseven") || equali(arg, "fn57"))
+        g_iPrefCtSec[id] = 3;
+    else if (equali(arg, "elite") || equali(arg, "dual"))
+        g_iPrefTSec[id] = 3;
+    else if (equali(arg, "p228"))
+    {
+        g_iPrefCtSec[id] = 4;
+        g_iPrefTSec[id] = 4;
+    }
+    else
+        changed = false;
+
+    if (!changed)
+    {
+        client_print_color(id, print_chat, "^4[CS:GO]^1 Nepoznato oruzje. Primeri: ^3/retake awp^1, ^3/retake m4^1, ^3/retake ak^1, ^3/retake deagle^1, ^3/retake random^1");
+        return;
+    }
+
+    SavePref(id);
+    PrintPrefSummary(id);
+}
+
+ShowPrefMain(id)
+{
+    new menu = menu_create("\yRetake loadout \d(CT / T)", "PrefMainHandler");
+    new text[128], label[40];
+
+    GetPrefLabel(id, 0, label, charsmax(label));
+    formatex(text, charsmax(text), "\wCT primarno: \y%s", label);
+    menu_additem(menu, text, "0");
+    GetPrefLabel(id, 1, label, charsmax(label));
+    formatex(text, charsmax(text), "\wT primarno: \y%s", label);
+    menu_additem(menu, text, "1");
+    GetPrefLabel(id, 2, label, charsmax(label));
+    formatex(text, charsmax(text), "\wCT pistolj: \y%s", label);
+    menu_additem(menu, text, "2");
+    GetPrefLabel(id, 3, label, charsmax(label));
+    formatex(text, charsmax(text), "\wT pistolj: \y%s", label);
+    menu_additem(menu, text, "3");
+    menu_additem(menu, "\wReset na Random \d(sve)", "4");
+    menu_addtext(menu, "\dBrzi unos: /retake awp | m4 | ak | deagle", 0);
 
     menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
     menu_setprop(menu, MPROP_EXITNAME, "Zatvori");
     menu_display(id, menu);
-
-    return PLUGIN_HANDLED;
 }
 
-public PrefMenuHandler(id, menu, item)
+public PrefMainHandler(id, menu, item)
 {
     if (!is_user_connected(id))
     {
@@ -225,15 +434,108 @@ public PrefMenuHandler(id, menu, item)
     menu_item_getinfo(menu, item, access, data, charsmax(data), name, charsmax(name), callback);
     menu_destroy(menu);
 
-    new pref = str_to_num(data);
+    new choice = str_to_num(data);
 
-    if (pref < 0 || pref >= sizeof g_szPrefNames)
-        pref = 0;
+    if (choice == 4)
+    {
+        g_iPrefCtPrim[id] = 0;
+        g_iPrefTPrim[id] = 0;
+        g_iPrefCtSec[id] = 0;
+        g_iPrefTSec[id] = 0;
+        SavePref(id);
+        PrintPrefSummary(id);
+        ShowPrefMain(id);
+        return PLUGIN_HANDLED;
+    }
 
-    g_iPref[id] = pref;
+    ShowPrefList(id, choice);
+    return PLUGIN_HANDLED;
+}
+
+ShowPrefList(id, listType)
+{
+    new title[64], text[128], data[12];
+
+    switch (listType)
+    {
+        case 0: copy(title, charsmax(title), "\yRetake \w- \yCT primarno oruzje");
+        case 1: copy(title, charsmax(title), "\yRetake \w- \yT primarno oruzje");
+        case 2: copy(title, charsmax(title), "\yRetake \w- \yCT pistolj");
+        default: copy(title, charsmax(title), "\yRetake \w- \yT pistolj");
+    }
+
+    new menu = menu_create(title, "PrefListHandler");
+    new count, current;
+
+    switch (listType)
+    {
+        case 0: { count = sizeof g_szCtPrimaryNames; current = g_iPrefCtPrim[id]; }
+        case 1: { count = sizeof g_szTPrimaryNames; current = g_iPrefTPrim[id]; }
+        case 2: { count = sizeof g_szCtSecNames; current = g_iPrefCtSec[id]; }
+        default: { count = sizeof g_szTSecNames; current = g_iPrefTSec[id]; }
+    }
+
+    for (new i = 0; i < count; i++)
+    {
+        switch (listType)
+        {
+            case 0: formatex(text, charsmax(text), "%s%s", (current == i) ? "\y> " : "\w", g_szCtPrimaryNames[i]);
+            case 1: formatex(text, charsmax(text), "%s%s", (current == i) ? "\y> " : "\w", g_szTPrimaryNames[i]);
+            case 2: formatex(text, charsmax(text), "%s%s", (current == i) ? "\y> " : "\w", g_szCtSecNames[i]);
+            default: formatex(text, charsmax(text), "%s%s", (current == i) ? "\y> " : "\w", g_szTSecNames[i]);
+        }
+
+        formatex(data, charsmax(data), "%d:%d", listType, i);
+        menu_additem(menu, text, data);
+    }
+
+    menu_additem(menu, "\w< Nazad", "back");
+    menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
+    menu_setprop(menu, MPROP_EXITNAME, "Zatvori");
+    menu_display(id, menu);
+}
+
+public PrefListHandler(id, menu, item)
+{
+    if (!is_user_connected(id))
+    {
+        menu_destroy(menu);
+        return PLUGIN_HANDLED;
+    }
+
+    if (item == MENU_EXIT)
+    {
+        menu_destroy(menu);
+        return PLUGIN_HANDLED;
+    }
+
+    new data[12], name[64], access, callback;
+    menu_item_getinfo(menu, item, access, data, charsmax(data), name, charsmax(name), callback);
+    menu_destroy(menu);
+
+    if (equal(data, "back"))
+    {
+        ShowPrefMain(id);
+        return PLUGIN_HANDLED;
+    }
+
+    new typeStr[4], idxStr[4];
+    strtok(data, typeStr, charsmax(typeStr), idxStr, charsmax(idxStr), ':', 1);
+
+    new listType = str_to_num(typeStr);
+    new idx = clamp(str_to_num(idxStr), 0, 5);
+
+    switch (listType)
+    {
+        case 0: g_iPrefCtPrim[id] = clamp(idx, 0, sizeof g_szCtPrimaryNames - 1);
+        case 1: g_iPrefTPrim[id] = clamp(idx, 0, sizeof g_szTPrimaryNames - 1);
+        case 2: g_iPrefCtSec[id] = clamp(idx, 0, sizeof g_szCtSecNames - 1);
+        default: g_iPrefTSec[id] = clamp(idx, 0, sizeof g_szTSecNames - 1);
+    }
+
     SavePref(id);
-
-    client_print_color(id, print_chat, "^4[CS:GO]^1 Retake oruzje: ^3%s", g_szPrefNames[pref]);
+    PrintPrefSummary(id);
+    ShowPrefMain(id);
 
     return PLUGIN_HANDLED;
 }
@@ -389,7 +691,7 @@ public TaskSetupRetakes()
         if (iTeam == CS_TEAM_T)
         {
             GivePrefPrimary(player, CS_TEAM_T);
-            give_item(player, "weapon_glock18");
+            GivePrefSecondary(player, CS_TEAM_T);
             give_item(player, "weapon_hegrenade");
             give_item(player, "weapon_flashbang");
             give_item(player, "weapon_smokegrenade");
@@ -398,7 +700,7 @@ public TaskSetupRetakes()
         else
         {
             GivePrefPrimary(player, CS_TEAM_CT);
-            give_item(player, "weapon_usp");
+            GivePrefSecondary(player, CS_TEAM_CT);
             give_item(player, "weapon_hegrenade");
             give_item(player, "weapon_flashbang");
             give_item(player, "weapon_smokegrenade");
@@ -467,23 +769,46 @@ public TaskSetupRetakes()
 
 GivePrefPrimary(player, CsTeams:team)
 {
-    new pref = g_iPref[player];
-
-    if (pref > 0 && pref < sizeof g_szPrefNames)
-    {
-        if (team == CS_TEAM_CT)
-            give_item(player, g_szPrefCt[pref]);
-        else
-            give_item(player, g_szPrefT[pref]);
-
-        return;
-    }
-
-    // Random default
     if (team == CS_TEAM_CT)
-        give_item(player, g_szCtPrimary[random(sizeof g_szCtPrimary)]);
+    {
+        new pref = g_iPrefCtPrim[player];
+
+        if (pref > 0 && pref < sizeof g_szCtPrimaries)
+            give_item(player, g_szCtPrimaries[pref]);
+        else
+            give_item(player, g_szCtRandomPrimaries[random(sizeof g_szCtRandomPrimaries)]);
+    }
     else
-        give_item(player, g_szTPrimary[random(sizeof g_szTPrimary)]);
+    {
+        new pref = g_iPrefTPrim[player];
+
+        if (pref > 0 && pref < sizeof g_szTPrimaries)
+            give_item(player, g_szTPrimaries[pref]);
+        else
+            give_item(player, g_szTRandomPrimaries[random(sizeof g_szTRandomPrimaries)]);
+    }
+}
+
+GivePrefSecondary(player, CsTeams:team)
+{
+    if (team == CS_TEAM_CT)
+    {
+        new pref = g_iPrefCtSec[player];
+
+        if (pref > 0 && pref < sizeof g_szCtSecondaries)
+            give_item(player, g_szCtSecondaries[pref]);
+        else
+            give_item(player, "weapon_usp");
+    }
+    else
+    {
+        new pref = g_iPrefTSec[player];
+
+        if (pref > 0 && pref < sizeof g_szTSSecondaries)
+            give_item(player, g_szTSSecondaries[pref]);
+        else
+            give_item(player, "weapon_glock18");
+    }
 }
 
 BalanceRetakeTeams()
@@ -672,7 +997,7 @@ public TaskUnfreezeRetakes()
             give_item(planter, "weapon_knife");
 
         GivePrefPrimary(planter, CS_TEAM_T);
-        give_item(planter, "weapon_glock18");
+        GivePrefSecondary(planter, CS_TEAM_T);
         give_item(planter, "weapon_hegrenade");
         give_item(planter, "weapon_flashbang");
         give_item(planter, "weapon_smokegrenade");

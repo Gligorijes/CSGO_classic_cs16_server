@@ -80,6 +80,7 @@ public plugin_init()
 
     register_concmd("amx_gag", "CmdGag", ADMIN_KICK, "<igrac> <minute> [razlog]");
     register_concmd("amx_ungag", "CmdUnGag", ADMIN_KICK, "<igrac>");
+    register_concmd("csgo_web_punish", "CmdWebPunish", ADMIN_KICK, "<#userid|ime> <akcija> <minute> <admin> [razlog]");
 
     register_message(get_user_msgid("SayText"), "HookSayText");
     register_event("DeathMsg", "EvDeathMsg", "ae", "2>0");
@@ -554,10 +555,7 @@ public SqlInitPunish()
 
 LogPunishment(adminId, targetId, const action[], const reason[], minutes = 0)
 {
-    if (!g_bPunishTableReady)
-        return;
-
-    new adminName[64], adminAuth[35], targetName[64], targetAuth[35];
+    new adminName[64], adminAuth[35];
 
     if (adminId >= 1 && adminId <= MAX_PLAYERS && is_user_connected(adminId))
     {
@@ -569,6 +567,16 @@ LogPunishment(adminId, targetId, const action[], const reason[], minutes = 0)
         copy(adminName, charsmax(adminName), "SERVER");
         copy(adminAuth, charsmax(adminAuth), "CONSOLE");
     }
+
+    LogPunishmentBy(adminName, adminAuth, targetId, action, reason, minutes);
+}
+
+LogPunishmentBy(const adminName[], const adminAuth[], targetId, const action[], const reason[], minutes = 0)
+{
+    if (!g_bPunishTableReady)
+        return;
+
+    new targetName[64], targetAuth[35];
 
     if (targetId >= 1 && targetId <= MAX_PLAYERS && is_user_connected(targetId))
     {
@@ -816,6 +824,149 @@ public CmdPunishConsole(id, level, cid)
         return PLUGIN_HANDLED;
 
     client_print_color(id, print_chat, "^4[CS:GO]^1 Koristi in-game ^3/kazni %s^1 za meni kazni.", arg);
+
+    return PLUGIN_HANDLED;
+}
+
+ResolveWebTarget(const arg[])
+{
+    if (!arg[0])
+        return 0;
+
+    if (arg[0] == '#')
+    {
+        new uid = str_to_num(arg[1]);
+
+        for (new i = 1; i <= get_maxplayers(); i++)
+        {
+            if (!is_user_connected(i) || is_user_bot(i) || is_user_hltv(i))
+                continue;
+
+            if (get_user_userid(i) == uid)
+                return i;
+        }
+
+        return 0;
+    }
+
+    new partial = 0, name[32];
+
+    for (new i = 1; i <= get_maxplayers(); i++)
+    {
+        if (!is_user_connected(i) || is_user_bot(i) || is_user_hltv(i))
+            continue;
+
+        get_user_name(i, name, charsmax(name));
+
+        if (equali(name, arg))
+            return i;
+
+        if (containi(name, arg) != -1 && !partial)
+            partial = i;
+    }
+
+    return partial;
+}
+
+public CmdWebPunish(id, level, cid)
+{
+    if (!cmd_access(id, level, cid, 5))
+        return PLUGIN_HANDLED;
+
+    new targetArg[48], action[24], minutesStr[12], adminName[64], reason[128];
+    read_argv(1, targetArg, charsmax(targetArg));
+    read_argv(2, action, charsmax(action));
+    read_argv(3, minutesStr, charsmax(minutesStr));
+    read_argv(4, adminName, charsmax(adminName));
+    read_argv(5, reason, charsmax(reason));
+
+    remove_quotes(targetArg);
+    remove_quotes(action);
+    remove_quotes(minutesStr);
+    remove_quotes(adminName);
+    remove_quotes(reason);
+    trim(targetArg);
+    trim(action);
+    trim(adminName);
+    trim(reason);
+
+    if (!adminName[0])
+        copy(adminName, charsmax(adminName), "WEB");
+
+    replace_all(adminName, charsmax(adminName), ";", "");
+    replace_all(reason, charsmax(reason), ";", ",");
+
+    if (!reason[0])
+        copy(reason, charsmax(reason), "web admin");
+
+    new target = ResolveWebTarget(targetArg);
+
+    if (!target)
+    {
+        console_print(id, "[CS:GO Web] Igrac '%s' nije nadjen.", targetArg);
+        return PLUGIN_HANDLED;
+    }
+
+    new targetName[32], minutes = str_to_num(minutesStr);
+    get_user_name(target, targetName, charsmax(targetName));
+
+    if (equali(action, "gag") || equali(action, "mute"))
+    {
+        if (minutes < 1)
+            minutes = 10;
+
+        g_iGagUntil[target] = get_systime() + minutes * 60;
+
+        client_print_color(0, print_chat, "^4[CS:GO]^1 ^3%s^1 je gagovan na ^3%d min^1 (%s).", targetName, minutes, reason);
+        LogPunishmentBy(adminName, "WEB", target, "gag", reason, minutes);
+        console_print(id, "[CS:GO Web] Gag %s (%d min) - OK.", targetName, minutes);
+    }
+    else if (equali(action, "ungag"))
+    {
+        g_iGagUntil[target] = 0;
+        client_print_color(0, print_chat, "^4[CS:GO]^1 ^3%s^1 vise nije gagovan.", targetName);
+        LogPunishmentBy(adminName, "WEB", target, "ungag", reason, 0);
+        console_print(id, "[CS:GO Web] Ungag %s - OK.", targetName);
+    }
+    else if (equali(action, "slay"))
+    {
+        user_kill(target, 1);
+        client_print_color(0, print_chat, "^4[CS:GO]^1 Admin ^3%s^1 je slay-ovao igraca ^3%s^1 (web).", adminName, targetName);
+        LogPunishmentBy(adminName, "WEB", target, "slay", reason, 0);
+        console_print(id, "[CS:GO Web] Slay %s - OK.", targetName);
+    }
+    else if (equali(action, "kick"))
+    {
+        new uid = get_user_userid(target);
+        client_print_color(0, print_chat, "^4[CS:GO]^1 Admin ^3%s^1 je kick-ovao igraca ^3%s^1 (web).", adminName, targetName);
+        LogPunishmentBy(adminName, "WEB", target, "kick", reason, 0);
+        server_cmd("kick #%d ^"Admin odluka (web)^"", uid);
+        console_print(id, "[CS:GO Web] Kick %s - OK.", targetName);
+    }
+    else if (equali(action, "ban"))
+    {
+        if (minutes < 0)
+            minutes = 0;
+
+        new uid = get_user_userid(target);
+        new auth[35];
+        get_user_authid(target, auth, charsmax(auth));
+
+        LogPunishmentBy(adminName, "WEB", target, minutes > 0 ? "ban_temp" : "ban_permanent", reason, minutes);
+
+        if (auth[0] && !equal(auth, "STEAM_ID_PENDING") && !equal(auth, "BOT"))
+            server_cmd("banid ^"%d^" ^"%s^";wait;writeid", minutes, auth);
+        else
+            server_cmd("banid ^"%d^" #%d;wait;writeid", minutes, uid);
+
+        client_print_color(0, print_chat, "^4[CS:GO]^1 Admin ^3%s^1 je banovao igraca ^3%s^1 (%s) (web).", adminName, targetName, minutes > 0 ? "temp ban" : "trajno");
+        server_cmd("kick #%d ^"Banovani ste (web)^"", uid);
+        console_print(id, "[CS:GO Web] Ban %s (%d min) - OK.", targetName, minutes);
+    }
+    else
+    {
+        console_print(id, "[CS:GO Web] Nepoznata akcija: %s", action);
+    }
 
     return PLUGIN_HANDLED;
 }

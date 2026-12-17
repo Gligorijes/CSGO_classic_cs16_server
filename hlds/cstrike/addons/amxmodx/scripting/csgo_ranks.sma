@@ -135,6 +135,8 @@ public plugin_natives()
 	register_native("csgo_get_rank_name", "_csgo_get_rank_name", 1);
 	register_native("csgo_get_current_rank_name", "_csgo_get_current_rank_name", 1);
 	register_native("csgo_get_elo", "_csgo_get_elo", 1);
+	register_native("csgo_adjust_elo", "_csgo_adjust_elo", 1);
+	register_native("csgo_set_elo", "_csgo_set_elo", 1);
 }
 
 public plugin_end()
@@ -451,3 +453,31 @@ public _csgo_get_current_rank_name(id, data[], length)
 
 public Float:_csgo_get_elo(id)
 	return playerData[id][ELO_RANK];
+
+// Custom (Gl): Mix leave penalty / abandoned match ELO korekcija.
+// Vraca 1 ako je igrac ucitan i ELO je promenjen u memoriji (i sacuvan),
+// 0 ako igrac nije na serveru ili podaci jos nisu ucitani (pozivalac tada
+// moze da uradi direktan DB UPDATE za offline igraca).
+public _csgo_adjust_elo(id, Float:delta)
+{
+	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !get_bit(id, loaded))
+		return 0;
+
+	new Float:newElo = floatmax(1.0, playerData[id][ELO_RANK] + delta);
+	playerData[id][ELO_RANK] = _:newElo;
+	check_rank(id);
+
+	return 1;
+}
+
+public _csgo_set_elo(id, Float:value)
+{
+	if (id < 1 || id > MAX_PLAYERS || !is_user_connected(id) || !get_bit(id, loaded))
+		return 0;
+
+	new Float:newElo = floatmax(1.0, value);
+	playerData[id][ELO_RANK] = _:newElo;
+	check_rank(id);
+
+	return 1;
+}

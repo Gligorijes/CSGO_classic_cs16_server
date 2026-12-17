@@ -521,6 +521,28 @@ native csgo_get_skin_rarity(skinId);
 native Float:csgo_get_elo(id);
 
 /**
+ * Adjusts player's ELO rating (delta can be negative, clamps to >= 1.0).
+ * Returns 1 if applied, 0 if player data is not loaded.
+ *
+ * @param id        Player index
+ * @param delta     ELO delta (Float)
+ *
+ * @return          1 on success, 0 otherwise
+ */
+native csgo_adjust_elo(id, Float:delta);
+
+/**
+ * Sets player's ELO rating (clamps to >= 1.0).
+ * Returns 1 if applied, 0 if player data is not loaded.
+ *
+ * @param id        Player index
+ * @param value     New ELO value (Float)
+ *
+ * @return          1 on success, 0 otherwise
+ */
+native csgo_set_elo(id, Float:value);
+
+/**
  * Multiforward called when player has logged in.
  *
  * @param id        Player index

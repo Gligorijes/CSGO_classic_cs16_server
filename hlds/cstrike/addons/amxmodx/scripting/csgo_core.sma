@@ -83,9 +83,8 @@ native csgo_db_rebuild_tuple();
 
 new const commandSkins[][] = { "skins", "skiny", "say /skins", "say_team /skins", "say /skin", "say_team /skin", "say /skiny",
 	"say_team /skiny", "say /modele", "say_team /modele", "say /model", "say_team /model", "say /jackpot", "say_team /jackpot" };
-new const commandHelp[][] = { "help", "pomoc", "say /pomoc", "say_team /pomoc", "say /help", "say_team /help" };
 new const commandSet[][] = { "set", "ustaw", "say /ustaw", "say_team /ustaw", "say /set", "say_team /set" };
-new const commandBuy[][] = { "buymenu", "kup", "say /kup", "say_team /kup", "say /buy", "say_team /buy", "say /sklep", "say_team /sklep", "say /shop", "say_team /shop" };
+new const commandBuy[][] = { "skinshop", "say /skinshop", "say_team /skinshop", "say /skinbuy", "say_team /skinbuy" };
 new const commandRandom[][] = { "draw", "losuj", "say /los", "say_team /los", "say /losuj", "say_team /losuj", "say /draw", "say_team /draw", "say /drawing", "say_team /drawing" };
 new const commandExchange[][] = { "exchange", "wymien", "say /exchange", "say_team /exchange", "say /zamien", "say_team /zamien", "say /wymien", "say_team /wymien", "say /wymiana", "say_team /wymiana" };
 new const commandGive[][] = { "give", "daj", "say /give", "say_team /give", "say /oddaj", "say_team /oddaj", "say /daj", "say_team /daj" };
@@ -182,7 +181,6 @@ public plugin_init()
 	bind_pcvar_float(create_cvar("csgo_multiplier_bot", "0.5"), botMultiplier);
 
 	for (new i; i < sizeof commandSkins; i++) register_clcmd(commandSkins[i], "skins_menu");
-	for (new i; i < sizeof commandHelp; i++) register_clcmd(commandHelp[i], "skins_help");
 	for (new i; i < sizeof commandSet; i++) register_clcmd(commandSet[i], "set_skin_menu");
 	for (new i; i < sizeof commandBuy; i++) register_clcmd(commandBuy[i], "buy_skin_menu");
 	for (new i; i < sizeof commandRandom; i++) register_clcmd(commandRandom[i], "random_skin_menu");

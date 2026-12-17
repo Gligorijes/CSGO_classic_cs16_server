@@ -56,3 +56,13 @@ Wi-Fi sesiju; hlds je standardno na Normal prioritetu).
 - HUD poruke: maksimalno 2-5 Hz po igracu.
 - Svaka izmena prolazi merenje: `amx_bench_reset` → 8v8 2 min → `amx_bench`.
 - MySQL/SQL se ne koristi u game-thread eventima (vec async u O'Zone kodu —
+---
+
+## Korekcija (2026-12-17): tick "spike" je bio AMXX task jitter, ne engine stall
+
+Naknadno merenje stvarnog frame delta preko AMXX `engine` forward-a `server_frame()` (svaki engine frame, ne `set_task`) na punom serveru (65 pluginova + YaPB botovi, `csgo_mirage`) pokazalo je:
+- `avg ~ 1.44-1.60 ms` (~625-695 FPS), `max ~ 3.8-5.2 ms` posle ucitavanja mape
+- **0 frame spike-ova > 20 ms** kroz period u kome su stari `set_task(1.0)` probe (csgo_bench) prijavljivale ~90 ms devijacije
+- jedini veliki frame delta je ocekivan map load (~0.8 s + 0.25 s)
+
+Zakljucak: raniji `bench.log` ~90 ms spike je bio posledica AMXX repeating-task scheduler jitter-a (callback kasni ~90 ms iako engine frame-ovi teku glatko), a ne OS/Windows scheduler-a ni plugin koda. Hipoteza o "OS-level ~97 ms stallovima" je oborena; nema potrebe za dedikovanom masinom radi tick-a. `sys_ticrate 1000` ostaje.

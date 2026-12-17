@@ -11,6 +11,9 @@
 // Native from csgo_crosshair
 native csgo_crosshair_open_menu(id);
 
+// Native from csgo_hud
+native csgo_hud_set_floatdamage(id, enabled);
+
 #define PLUGIN "CS:GO Settings (QoL)"
 #undef VERSION
 #define VERSION "1.0"
@@ -20,11 +23,12 @@ native csgo_crosshair_open_menu(id);
 #define FFADE_OUT 0x0001
 
 // Per-player setovi (bitovi)
-enum { SET_KILLFLASH = 0, SET_RIGHTHAND, SET_FOV_HIGH, SET_MAX }
+enum { SET_KILLFLASH = 0, SET_RIGHTHAND, SET_FOV_HIGH, SET_FLOATDMG, SET_MAX }
 
 #define SETTINGS_VERSION_BIT (1 << 7)
+#define SETTINGS_FLOAT_VERSION_BIT (1 << 6)
 
-new const g_szSetNames[SET_MAX][] = { "Kill flash (bljesak na ubistvu)", "Desna ruka (viewmodel)", "FOV 68 (CS:GO stil)" };
+new const g_szSetNames[SET_MAX][] = { "Kill flash (bljesak na ubistvu)", "Ruka (viewmodel)", "FOV 68 (CS:GO stil)", "Floating damage brojevi" };
 
 new bool:g_setOn[MAX_PLAYERS + 1][SET_MAX];
 new g_vault;
@@ -68,7 +72,16 @@ stock BuildMenu(id)
 
     for (new i = 0; i < SET_MAX; i++)
     {
-        formatex(szBuffer, charsmax(szBuffer), "\w%s \y[%s]", g_szSetNames[i], g_setOn[id][i] ? "ON" : "OFF");
+        switch (i)
+        {
+            case SET_RIGHTHAND:
+                formatex(szBuffer, charsmax(szBuffer), "\wRuka: \y[%s]", g_setOn[id][i] ? "Desna" : "Leva");
+            case SET_FOV_HIGH:
+                formatex(szBuffer, charsmax(szBuffer), "\wFOV: \y[%s]", g_setOn[id][i] ? "68 (CS:GO)" : "90 (klasika)");
+            default:
+                formatex(szBuffer, charsmax(szBuffer), "\w%s \y[%s]", g_szSetNames[i], g_setOn[id][i] ? "ON" : "OFF");
+        }
+
         num_to_str(i, num, charsmax(num));
         menu_additem(menu, szBuffer, num);
     }
@@ -111,8 +124,16 @@ public client_putinserver(id)
         if (!(flags & SETTINGS_VERSION_BIT))
             flags |= (1 << SET_RIGHTHAND) | SETTINGS_VERSION_BIT;
 
+        // Novi floating damage brojevi su podrazumevano ukljuceni
+        if (!(flags & SETTINGS_FLOAT_VERSION_BIT))
+            flags |= (1 << SET_FLOATDMG) | SETTINGS_FLOAT_VERSION_BIT;
+
         for (new i = 0; i < SET_MAX; i++)
             g_setOn[id][i] = bool:(flags & (1 << i));
+    }
+    else
+    {
+        g_setOn[id][SET_FLOATDMG] = true;
     }
 
     if (!is_user_bot(id) && !is_user_hltv(id))
@@ -126,6 +147,7 @@ public TaskApplySettings(id)
 
     client_cmd(id, "cl_righthand %d", g_setOn[id][SET_RIGHTHAND] ? 1 : 0);
     client_cmd(id, "default_fov %d", g_setOn[id][SET_FOV_HIGH] ? 68 : 90);
+    csgo_hud_set_floatdamage(id, g_setOn[id][SET_FLOATDMG] ? 1 : 0);
 }
 
 GetKey(id, key[], len)
@@ -148,7 +170,7 @@ SaveSettings(id)
         if (g_setOn[id][i])
             flags |= (1 << i);
 
-    flags |= SETTINGS_VERSION_BIT;
+    flags |= SETTINGS_VERSION_BIT | SETTINGS_FLOAT_VERSION_BIT;
 
     new key[32], value[12];
 
@@ -294,12 +316,25 @@ public MenuSettingsHandler(id, menu, item)
     g_setOn[id][choice] = !g_setOn[id][choice];
 
     if (choice == SET_RIGHTHAND)
+    {
         client_cmd(id, "cl_righthand %d", g_setOn[id][SET_RIGHTHAND] ? 1 : 0);
+        client_print_color(id, print_chat, "^4[CS:GO]^1 Ruka: ^3%s", g_setOn[id][SET_RIGHTHAND] ? "desna" : "leva");
+    }
     else if (choice == SET_FOV_HIGH)
+    {
         client_cmd(id, "default_fov %d", g_setOn[id][SET_FOV_HIGH] ? 68 : 90);
-
-    client_print_color(id, print_chat, "^4[CS:GO]^1 %s: %s",
-        g_szSetNames[choice], g_setOn[id][choice] ? "^3ON^1" : "^3OFF");
+        client_print_color(id, print_chat, "^4[CS:GO]^1 FOV: ^3%d (%s)", g_setOn[id][SET_FOV_HIGH] ? 68 : 90, g_setOn[id][SET_FOV_HIGH] ? "CS:GO" : "klasika");
+    }
+    else if (choice == SET_FLOATDMG)
+    {
+        csgo_hud_set_floatdamage(id, g_setOn[id][SET_FLOATDMG] ? 1 : 0);
+        client_print_color(id, print_chat, "^4[CS:GO]^1 Floating damage brojevi: ^3%s", g_setOn[id][SET_FLOATDMG] ? "ON" : "OFF");
+    }
+    else
+    {
+        client_print_color(id, print_chat, "^4[CS:GO]^1 %s: %s",
+            g_szSetNames[choice], g_setOn[id][choice] ? "^3ON^1" : "^3OFF");
+    }
 
     SaveSettings(id);
 

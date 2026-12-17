@@ -303,17 +303,17 @@ public show_level_info(id)
 	if (!csgo_check_account(id)) return PLUGIN_HANDLED;
 
 	if (!get_bit(id, levelsLoaded)) {
-		client_print_color(id, id, "%s Your level data is being loaded, please try again in a second.", CHAT_PREFIX);
+		client_print_color(id, id, "%s Podaci o nivou se jos ucitavaju, pokusaj ponovo za sekund.", CHAT_PREFIX);
 
 		return PLUGIN_HANDLED;
 	}
 
 	new level = playerData[id][PLAYER_LEVEL], levelXp, neededXp, percent, bar[PROGRESS_SEGMENTS + 2];
 
-	client_print_color(id, id, "%s Level: %d / %d  |  XP: %d  |  Case tokens: %d", CHAT_PREFIX, level, MAX_LEVEL, playerData[id][PLAYER_XP], playerData[id][PLAYER_CASES]);
+	client_print_color(id, id, "%s Nivo: %d / %d  |  XP: %d  |  Case tokeni: %d", CHAT_PREFIX, level, MAX_LEVEL, playerData[id][PLAYER_XP], playerData[id][PLAYER_CASES]);
 
 	if (level >= MAX_LEVEL) {
-		client_print_color(id, id, "%s Progress: maximum level reached.", CHAT_PREFIX);
+		client_print_color(id, id, "%s Napredak: dostigao si maksimalan nivo.", CHAT_PREFIX);
 	} else {
 		levelXp = playerData[id][PLAYER_XP] - get_level_xp(level);
 		neededXp = get_level_xp(level + 1) - get_level_xp(level);
@@ -321,12 +321,12 @@ public show_level_info(id)
 
 		build_progress_bar(bar, charsmax(bar), neededXp ? (levelXp * PROGRESS_SEGMENTS) / neededXp : PROGRESS_SEGMENTS);
 
-		client_print_color(id, id, "%s Progress to level %d: %d / %d XP [%s] %d%%", CHAT_PREFIX, level + 1, levelXp, neededXp, bar, percent);
+		client_print_color(id, id, "%s Napredak do nivoa %d: %d / %d XP [%s] %d%%", CHAT_PREFIX, level + 1, levelXp, neededXp, bar, percent);
 	}
 
-	if (level >= MAX_LEVEL) client_print_color(id, id, "%s Next reward: maximum level reached.", CHAT_PREFIX);
-	else if (!((level + 1) % 2)) client_print_color(id, id, "%s Next reward (level %d): +1 case.", CHAT_PREFIX, level + 1);
-	else client_print_color(id, id, "%s Next reward (level %d): +%.2f EUR and +%d XP.", CHAT_PREFIX, level + 1, moneyLevelUpReward, xpLevelUpBonus);
+	if (level >= MAX_LEVEL) client_print_color(id, id, "%s Sledeca nagrada: maksimalan nivo dostignut.", CHAT_PREFIX);
+	else if (!((level + 1) % 2)) client_print_color(id, id, "%s Sledeca nagrada (nivo %d): +1 kutija.", CHAT_PREFIX, level + 1);
+	else client_print_color(id, id, "%s Sledeca nagrada (nivo %d): +%.2f EUR i +%d XP.", CHAT_PREFIX, level + 1, moneyLevelUpReward, xpLevelUpBonus);
 
 	return PLUGIN_HANDLED;
 }
@@ -344,19 +344,19 @@ public cmd_levels_give(id, level, cid)
 	new player = cmd_target(id, target, 0), addedXp = str_to_num(amount);
 
 	if (!player || addedXp <= 0) {
-		console_print(id, "%s Usage: amx_levels_give <player> <xp>", CONSOLE_PREFIX);
+		console_print(id, "%s Koristenje: amx_levels_give <igrac> <xp>", CONSOLE_PREFIX);
 
 		return PLUGIN_HANDLED;
 	}
 
 	if (is_user_bot(player)) {
-		console_print(id, "%s Levels are tracked for real players only.", CONSOLE_PREFIX);
+		console_print(id, "%s Nivoi se prate samo za prave igrace.", CONSOLE_PREFIX);
 
 		return PLUGIN_HANDLED;
 	}
 
 	if (!get_bit(player, levelsLoaded)) {
-		console_print(id, "%s The level data of this player has not been loaded yet.", CONSOLE_PREFIX);
+		console_print(id, "%s Podaci o nivou igraca se jos nisu ucitali.", CONSOLE_PREFIX);
 
 		return PLUGIN_HANDLED;
 	}
@@ -368,11 +368,11 @@ public cmd_levels_give(id, level, cid)
 	get_user_name(id, adminName, charsmax(adminName));
 	get_user_name(player, playerName, charsmax(playerName));
 
-	console_print(id, "%s Added %i XP to %s (level %d, XP %d).", CONSOLE_PREFIX, addedXp, playerName, playerData[player][PLAYER_LEVEL], playerData[player][PLAYER_XP]);
+	console_print(id, "%s Dodato %i XP igracu %s (nivo %d, XP %d).", CONSOLE_PREFIX, addedXp, playerName, playerData[player][PLAYER_LEVEL], playerData[player][PLAYER_XP]);
 
-	client_print_color(player, player, "%s An admin gave you +%d XP!", CHAT_PREFIX, addedXp);
+	client_print_color(player, player, "%s Admin ti je dao +%d XP!", CHAT_PREFIX, addedXp);
 
-	if (id) client_print_color(id, id, "%s You gave +%d XP to %s (level %d, XP %d).", CHAT_PREFIX, addedXp, playerName, playerData[player][PLAYER_LEVEL], playerData[player][PLAYER_XP]);
+	if (id) client_print_color(id, id, "%s Dao si +%d XP igracu %s (nivo %d, XP %d).", CHAT_PREFIX, addedXp, playerName, playerData[player][PLAYER_LEVEL], playerData[player][PLAYER_XP]);
 
 	log_to_file("csgo-admin.log", "Admin %s gave %i XP to player %s.", adminName, addedXp, playerName);
 
@@ -537,17 +537,17 @@ give_level_reward(id)
 
 		if (!given) playerData[id][PLAYER_CASES] += 1;
 
-		client_print_color(id, id, "%s New level %d! Reward: +1 case.", CHAT_PREFIX, level);
+		client_print_color(id, id, "%s Novi nivo %d! Nagrada: +1 kutija.", CHAT_PREFIX, level);
 	} else {
 		// Custom (Gl): odd level - money reward and an XP bonus.
 		csgo_add_money(id, moneyLevelUpReward);
 
-		client_print_color(id, id, "%s New level %d! Reward: +%.2f EUR and +%d XP.", CHAT_PREFIX, level, moneyLevelUpReward, xpLevelUpBonus);
+		client_print_color(id, id, "%s Novi nivo %d! Nagrada: +%.2f EUR i +%d XP.", CHAT_PREFIX, level, moneyLevelUpReward, xpLevelUpBonus);
 
 		add_xp(id, xpLevelUpBonus);
 	}
 
-	client_print_color(id, id, "%s You have reached level %d / %d!", CHAT_PREFIX, level, MAX_LEVEL);
+	client_print_color(id, id, "%s Dostigao si nivo %d / %d!", CHAT_PREFIX, level, MAX_LEVEL);
 
 	emit_sound(id, CHAN_ITEM, "items/gunpickup2.wav", 1.0, 0.8, SND_SPAWNING, PITCH_NORM);
 }

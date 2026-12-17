@@ -136,7 +136,7 @@ public show_daily_hint(id)
 	if (!csgo_check_account(id)) return;
 
 	set_hudmessage(0, 255, 0, -1.0, 0.85, 0, 6.0, 6.0, 0.1, 0.1, -1);
-	show_hudmessage(id, "Daily reward is waiting for you!^nType ^"/daily^" in chat to claim it.");
+	show_hudmessage(id, "Dnevna nagrada te ceka!^nUkucaj ^"/daily^" u chatu da je preuzmes.");
 }
 
 public daily_command(id)
@@ -148,7 +148,7 @@ public daily_command(id)
 	if (!csgo_check_account(id)) return PLUGIN_HANDLED;
 
 	if (!get_bit(id, dataLoaded)) {
-		client_print_color(id, id, "%s Your daily reward data is still loading, please try again in a moment.", CHAT_PREFIX);
+		client_print_color(id, id, "%s Podaci o dnevnoj nagradi se jos ucitavaju, sacekaj trenutak.", CHAT_PREFIX);
 
 		if (!task_exists(id + TASK_LOAD)) set_task(0.1, "load_daily", id + TASK_LOAD);
 
@@ -203,14 +203,14 @@ public daily_command(id)
 	// Custom (Gl): svaki treci dan streak-a donosi jednu kutiju (type 1)
 	if (streak % 3 == 0) csgo_give_case(id, 0, 1);
 
-	client_print_color(id, id, "%s You claimed your daily reward of %.2f EUR (x%.2f players). Streak: %d day(s).", CHAT_PREFIX, reward, adaptive, streak);
+	client_print_color(id, id, "%s Preuzeo si dnevnu nagradu od %.2f EUR (x%.2f igraca). Streak: %d dan(a).", CHAT_PREFIX, reward, adaptive, streak);
 
-	if (week) client_print_color(id, id, "%s CONGRATULATIONS! %d day streak! Weekly bonus of %.2f EUR has been added!", CHAT_PREFIX, streak, weekBonus);
+	if (week) client_print_color(id, id, "%s CESTITAMO! %d dana streak! Nedeljni bonus od %.2f EUR je dodat!", CHAT_PREFIX, streak, weekBonus);
 
 	emit_sound(id, CHAN_ITEM, "items/gunpickup2.wav", VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
 
 	set_hudmessage(0, 255, 0, -1.0, 0.35, 0, 6.0, 6.0, 0.1, 0.1, -1);
-	show_hudmessage(id, "Daily reward claimed!^n+%.2f EUR | Streak: %d day(s)", reward, streak);
+	show_hudmessage(id, "Dnevna nagrada preuzeta!^n+%.2f EUR | Streak: %d dan(a)", reward, streak);
 
 	save_daily(id);
 
@@ -221,7 +221,7 @@ show_time_left(id, secondsLeft)
 {
 	new hours = secondsLeft / 3600, minutes = (secondsLeft % 3600) / 60, seconds = secondsLeft % 60;
 
-	client_print_color(id, id, "%s Your daily reward is not ready yet. Next reward available in %d h %d min %d s.", CHAT_PREFIX, hours, minutes, seconds);
+	client_print_color(id, id, "%s Dnevna nagrada jos nije spremna. Sledeca nagrada za %d h %d min %d s.", CHAT_PREFIX, hours, minutes, seconds);
 }
 
 public save_daily(id)

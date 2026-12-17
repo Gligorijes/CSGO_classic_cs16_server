@@ -24,33 +24,51 @@ if ($q !== '') {
     );
 }
 
-page_header('Igraci');
+page_header('Igrači', 'players');
 ?>
-<div class="page-title">
-    <h1>Igraci</h1>
-    <form class="search" method="get" action="players.php">
-        <input type="text" name="q" placeholder="Ime ili SteamID..." value="<?= h($q) ?>">
-        <button type="submit">Trazi</button>
+<div class="page-head">
+    <div>
+        <h1>Igrači</h1>
+        <p>Pronađi igrača po imenu ili SteamID-u. Prikazano je do 100 rezultata, sortirano po ELO rejtingu.</p>
+    </div>
+    <form class="search-form" method="get" action="players.php">
+        <input type="text" name="q" placeholder="Ime ili SteamID..." value="<?= h($q) ?>" autocomplete="off">
+        <button type="submit">Traži</button>
+        <?php if ($q !== ''): ?><a class="btn btn-ghost" href="players.php">Očisti</a><?php endif; ?>
     </form>
 </div>
 
 <?php if (!$rows): ?>
-    <p class="muted">Nema rezultata.</p>
+    <div class="empty-state">
+        <h3>Nema rezultata</h3>
+        <p>Nijedan igrač ne odgovara pretrazi <?= $q !== '' ? '<strong>' . h($q) . '</strong>' : '' ?>.</p>
+    </div>
 <?php else: ?>
-<table>
-    <tr><th>#</th><th>Igrac</th><th>SteamID</th><th>Rank</th><th class="num">ELO</th><th class="num">Level</th><th class="num">Killovi</th><th class="num">Vreme</th></tr>
-    <?php foreach ($rows as $i => $r): ?>
-    <tr>
-        <td><?= $i + 1 ?></td>
-        <td><a href="player.php?steamid=<?= urlencode($r['steamid']) ?>"><?= h($r['name']) ?></a></td>
-        <td class="muted"><?= h($r['steamid']) ?></td>
-        <td><?= h(rank_name((int)$r['rank'])) ?></td>
-        <td class="num"><?= number_format((float)$r['elorank'], 1) ?></td>
-        <td class="num"><?= (int)$r['level'] ?></td>
-        <td class="num"><?= (int)$r['kills'] ?></td>
-        <td class="num"><?= h(fmt_duration((int)$r['time'])) ?></td>
-    </tr>
-    <?php endforeach; ?>
-</table>
+<div class="table-wrap">
+    <table>
+        <thead>
+        <tr><th>#</th><th>Igrač</th><th>SteamID</th><th>Rank</th><th class="num">ELO</th><th class="num">Level</th><th class="num">Killovi</th><th class="num">Vreme</th></tr>
+        </thead>
+        <tbody>
+        <?php foreach ($rows as $i => $r): ?>
+            <tr>
+                <td class="muted"><?= $i + 1 ?></td>
+                <td>
+                    <a class="name-cell" href="player.php?steamid=<?= urlencode($r['steamid']) ?>">
+                        <span class="avatar avatar-sm <?= $i < 3 ? 'orange' : '' ?>"><?= h(player_initials($r['name'])) ?></span>
+                        <span><?= h($r['name']) ?></span>
+                    </a>
+                </td>
+                <td class="mono-cell"><?= h($r['steamid']) ?></td>
+                <td><span class="badge"><?= h(rank_name((int)$r['rank'])) ?></span></td>
+                <td class="num"><strong><?= number_format((float)$r['elorank'], 1) ?></strong></td>
+                <td class="num"><?= (int)$r['level'] ?></td>
+                <td class="num"><?= (int)$r['kills'] ?></td>
+                <td class="num"><?= h(fmt_duration((int)$r['time'])) ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+</div>
 <?php endif; ?>
 <?php page_footer(); ?>

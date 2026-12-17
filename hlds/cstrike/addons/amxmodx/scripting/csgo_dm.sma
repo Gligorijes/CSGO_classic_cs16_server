@@ -86,8 +86,8 @@ public plugin_init()
     register_clcmd("say /dm", "CmdOpenLoadout");
     register_clcmd("say_team /dm", "CmdOpenLoadout");
 
-    g_iMenuPrimary = menu_create("\wIzaberite oruzje (primary)^n", "MenuPrimaryHandler");
-    g_iMenuSecondary = menu_create("\wIzaberite pistolj (secondary)^n", "MenuSecondaryHandler");
+    g_iMenuPrimary = menu_create("\yDeathMatch \w- \yPrimarno oruzje^n\dIzaberi oruzje:", "MenuPrimaryHandler");
+    g_iMenuSecondary = menu_create("\yDeathMatch \w- \yPistolj^n\dIzaberi sekundarno oruzje:", "MenuSecondaryHandler");
 
     new szBuffer[128], szNumber[12];
     for (new i = 0; i < sizeof(g_szPrimaries); i++)
@@ -217,7 +217,7 @@ public MenuSecondaryHandler(id, menu, item)
         set_task(0.1, "TaskApplyLoadout", id + TASK_LOADOUT_CHANGE);
     }
 
-    client_print_color(id, print_chat, "^4[CS:GO]^1 Oruzje izabrano. Primenice se pri sledećem respawnu.");
+    client_print_color(id, print_chat, "^4[CS:GO]^1 Oruzje izabrano - vazi od sledeceg respawna.");
     return PLUGIN_HANDLED;
 }
 

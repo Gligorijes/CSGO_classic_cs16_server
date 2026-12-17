@@ -22,6 +22,35 @@ new g_pScore;
 new g_pDamageReport;
 new g_pBombTimer;
 new g_pMultiKill;
+new g_pFloatDamage;
+
+// ---- Floating damage numbers (env_sprite digit grupe, vidljive samo napadacu) ----
+#define TASK_FLOAT_AGG 9050
+#define TASK_FLOAT_ANIM 9100
+#define MAX_DMG_GROUPS 16
+#define MAX_DMG_PER_GROUP 5
+#define DMG_MARKER 4242
+#define HITGROUP_HEAD_F 1
+
+new bool:g_bFloatDmg[MAX_PLAYERS + 1];
+new g_iFloatAttacker[MAX_PLAYERS + 1];
+new g_iFloatDmg[MAX_PLAYERS + 1];
+new bool:g_bFloatHS[MAX_PLAYERS + 1];
+new bool:g_bFloatPending[MAX_PLAYERS + 1];
+new Float:g_fFloatPos[MAX_PLAYERS + 1][3];
+
+new Float:g_fLastHitPos[MAX_PLAYERS + 1][3];
+new g_iLastHitGroup[MAX_PLAYERS + 1];
+new bool:g_bHasHitPos[MAX_PLAYERS + 1];
+
+new g_iDmgEnt[MAX_DMG_GROUPS][MAX_DMG_PER_GROUP];
+new g_iDmgEntCount[MAX_DMG_GROUPS];
+new Float:g_fDmgBaseOrigin[MAX_DMG_GROUPS][MAX_DMG_PER_GROUP][3];
+new Float:g_fDmgAge[MAX_DMG_GROUPS];
+new Float:g_fDmgLastUpdate[MAX_DMG_GROUPS];
+new g_iDmgOwner[MAX_DMG_GROUPS];
+new bool:g_bDmgGroupUsed[MAX_DMG_GROUPS];
+new g_iDmgActiveGroups;
 
 // Custom (Gl): medju-round pracenje stete po (napadac -> zrtva) za damage report
 new g_dmgGiven[MAX_PLAYERS + 1][MAX_PLAYERS + 1];
@@ -50,6 +79,7 @@ public plugin_init()
     g_pDamageReport = register_cvar("csgo_hud_damage_report", "1");
     g_pBombTimer = register_cvar("csgo_hud_bombtimer", "1");
     g_pMultiKill = register_cvar("csgo_hud_multikill", "1");
+    g_pFloatDamage = register_cvar("csgo_hud_floatdamage", "1");
 
     // DeathMsg: arg1 killer (index), arg2 victim (index), arg3 headshot, arg4 weapon
     register_event("DeathMsg", "EvDeathMsg", "ae", "2>0");
@@ -59,6 +89,19 @@ public plugin_init()
 
     // Damage indikator zrtvi
     RegisterHam(Ham_TakeDamage, "player", "FwdTakeDamage", 0);
+    RegisterHam(Ham_TraceAttack, "player", "FwdTraceAttack", 0);
+    register_forward(FM_AddToFullPack, "FwdAddToFullPack", 1);
+
+    for (new i = 1; i <= MAX_PLAYERS; i++)
+    {
+        g_bFloatDmg[i] = true;
+        g_iLastHitGroup[i] = 0;
+        g_bHasHitPos[i] = false;
+        g_bFloatPending[i] = false;
+        g_iFloatAttacker[i] = 0;
+        g_iFloatDmg[i] = 0;
+        g_bFloatHS[i] = false;
+    }
 
     // Refresh score HUD-a + damage report na kraju runde
     register_logevent("EvRoundStart", 2, "0=World triggered", "1=Round_Start");
@@ -78,6 +121,69 @@ public plugin_init()
     g_syncMulti = CreateHudSyncObj();
 
     server_print("[CS:GO HUD] v%s inicijalizovan", VERSION);
+}
+
+public plugin_precache()
+{
+    new path[48];
+
+    for (new i = 0; i <= 9; i++)
+    {
+        formatex(path, charsmax(path), "sprites/csgo_dmg/d%d.spr", i);
+        precache_model(path);
+    }
+
+    precache_model("sprites/csgo_dmg/hs.spr");
+}
+
+public plugin_natives()
+{
+    register_native("csgo_hud_set_floatdamage", "_csgo_hud_set_floatdamage", 1);
+    register_native("csgo_hud_get_floatdamage", "_csgo_hud_get_floatdamage", 1);
+}
+
+public _csgo_hud_set_floatdamage(id, enabled)
+{
+    if (id >= 1 && id <= MAX_PLAYERS)
+        g_bFloatDmg[id] = bool:enabled;
+
+    return 1;
+}
+
+public _csgo_hud_get_floatdamage(id)
+{
+    if (id >= 1 && id <= MAX_PLAYERS)
+        return g_bFloatDmg[id] ? 1 : 0;
+
+    return 0;
+}
+
+public plugin_end()
+{
+    for (new slot = 0; slot < MAX_DMG_GROUPS; slot++)
+    {
+        remove_task(TASK_FLOAT_ANIM + slot);
+
+        if (g_bDmgGroupUsed[slot])
+            RemoveDmgGroup(slot);
+    }
+
+    for (new i = 1; i <= MAX_PLAYERS; i++)
+    {
+        remove_task(TASK_FLOAT_AGG + i);
+        g_bFloatPending[i] = false;
+    }
+}
+
+public client_disconnected(id)
+{
+    remove_task(TASK_FLOAT_AGG + id);
+    g_bFloatPending[id] = false;
+    g_iFloatDmg[id] = 0;
+    g_iFloatAttacker[id] = 0;
+    g_bFloatHS[id] = false;
+    g_bHasHitPos[id] = false;
+    g_iLastHitGroup[id] = 0;
 }
 
 // ---------- KILLFEED (CS:GO stil) ----------
@@ -178,6 +284,389 @@ public EvTeamScore()
     return PLUGIN_CONTINUE;
 }
 
+// ---------- FLOATING DAMAGE NUMBERS ----------
+public FwdTraceAttack(victim, attacker, Float:damage, Float:direction[3], tracehandle, damagebits)
+{
+    if (victim < 1 || victim > MAX_PLAYERS || attacker < 1 || attacker > MAX_PLAYERS || attacker == victim)
+        return HAM_IGNORED;
+
+    if (!get_pcvar_num(g_pFloatDamage) || !is_user_connected(attacker) || !is_user_connected(victim))
+        return HAM_IGNORED;
+
+    if (tracehandle > 0)
+    {
+        new Float:endPos[3];
+        get_tr2(tracehandle, TR_vecEndPos, endPos);
+
+        if (endPos[0] != 0.0 || endPos[1] != 0.0 || endPos[2] != 0.0)
+        {
+            g_fLastHitPos[victim] = endPos;
+            g_bHasHitPos[victim] = true;
+        }
+
+        g_iLastHitGroup[victim] = get_tr2(tracehandle, TR_iHitgroup);
+    }
+
+    return HAM_IGNORED;
+}
+
+public FwdAddToFullPack(esHandle, e, ent, host, hostFlags, player, pSet)
+{
+    if (g_iDmgActiveGroups <= 0)
+        return FMRES_IGNORED;
+
+    if (ent < 1 || !pev_valid(ent))
+        return FMRES_IGNORED;
+
+    if (pev(ent, pev_iuser2) != DMG_MARKER)
+        return FMRES_IGNORED;
+
+    if (pev(ent, pev_iuser1) != host)
+        return FMRES_SUPERCEDE;
+
+    return FMRES_IGNORED;
+}
+
+AddFloatDamage(victim, attacker, Float:damage)
+{
+    if (!get_pcvar_num(g_pFloatDamage) || damage <= 0.0)
+        return;
+
+    if (attacker < 1 || attacker > MAX_PLAYERS || victim < 1 || victim > MAX_PLAYERS || attacker == victim)
+        return;
+
+    if (!is_user_connected(attacker) || is_user_bot(attacker) || is_user_hltv(attacker))
+        return;
+
+    if (!is_user_connected(victim))
+        return;
+
+    if (get_user_team(attacker) == get_user_team(victim))
+        return;
+
+    if (!g_bFloatDmg[attacker] || !csgo_get_hud(attacker))
+        return;
+
+    new amount = floatround(damage);
+
+    if (amount <= 0)
+        return;
+
+    if (amount > 999)
+        amount = 999;
+
+    g_iFloatAttacker[victim] = attacker;
+    g_iFloatDmg[victim] += amount;
+
+    if (g_bHasHitPos[victim])
+    {
+        g_fFloatPos[victim] = g_fLastHitPos[victim];
+        g_bHasHitPos[victim] = false;
+    }
+    else
+    {
+        new Float:origin[3];
+        pev(victim, pev_origin, origin);
+        g_fFloatPos[victim][0] = origin[0];
+        g_fFloatPos[victim][1] = origin[1];
+        g_fFloatPos[victim][2] = origin[2] + 48.0;
+    }
+
+    if (g_iLastHitGroup[victim] == HITGROUP_HEAD_F)
+        g_bFloatHS[victim] = true;
+
+    g_iLastHitGroup[victim] = 0;
+
+    if (!g_bFloatPending[victim])
+    {
+        g_bFloatPending[victim] = true;
+        set_task(0.07, "TaskSpawnFloatDamage", TASK_FLOAT_AGG + victim);
+    }
+}
+
+public TaskSpawnFloatDamage(taskid)
+{
+    new victim = taskid - TASK_FLOAT_AGG;
+
+    if (victim < 1 || victim > MAX_PLAYERS || !g_bFloatPending[victim])
+        return;
+
+    g_bFloatPending[victim] = false;
+
+    new attacker = g_iFloatAttacker[victim];
+    new amount = g_iFloatDmg[victim];
+    new bool:hs = g_bFloatHS[victim];
+    new Float:pos[3];
+
+    pos = g_fFloatPos[victim];
+
+    g_iFloatAttacker[victim] = 0;
+    g_iFloatDmg[victim] = 0;
+    g_bFloatHS[victim] = false;
+
+    if (amount <= 0 || !attacker || !is_user_connected(attacker) || is_user_bot(attacker) || is_user_hltv(attacker))
+        return;
+
+    if (!get_pcvar_num(g_pFloatDamage) || !g_bFloatDmg[attacker] || !csgo_get_hud(attacker))
+        return;
+
+    SpawnDmgGroup(attacker, amount, hs, pos);
+}
+
+SpawnDmgGroup(owner, amount, bool:hs, const Float:pos[3])
+{
+    new slot = -1;
+
+    for (new i = 0; i < MAX_DMG_GROUPS; i++)
+    {
+        if (!g_bDmgGroupUsed[i])
+        {
+            slot = i;
+            break;
+        }
+    }
+
+    if (slot < 0)
+        return;
+
+    new numStr[6];
+    num_to_str(amount, numStr, charsmax(numStr));
+
+    new chars[4], charCount = 0;
+
+    for (new i = 0; numStr[i] != EOS && charCount < 3; i++)
+        chars[charCount++] = numStr[i];
+
+    new tokenCount = charCount + (hs ? 1 : 0);
+
+    if (tokenCount <= 0 || tokenCount > MAX_DMG_PER_GROUP)
+        return;
+
+    new Float:vAng[3], Float:right[3], Float:up[3], Float:fwd[3];
+    pev(owner, pev_v_angle, vAng);
+    right[0] = 1.0; right[1] = 0.0; right[2] = 0.0;
+    engfunc(EngFunc_AngleVectors, vAng, fwd, right, up);
+
+    if (floatabs(right[0]) < 0.001 && floatabs(right[1]) < 0.001)
+    {
+        right[0] = 1.0;
+        right[1] = 0.0;
+        right[2] = 0.0;
+    }
+
+    const Float:DIGIT_W = 8.4;
+    const Float:HS_W = 13.9;
+    const Float:GAP_W = 0.6;
+
+    new Float:totalW = 0.0;
+
+    for (new i = 0; i < charCount; i++)
+        totalW += DIGIT_W;
+
+    if (hs)
+        totalW += HS_W;
+
+    totalW += GAP_W * float(tokenCount - 1);
+
+    new Float:cursor = -totalW * 0.5;
+    new Float:centerPos[3];
+    centerPos[0] = pos[0] + random_float(-2.5, 2.5);
+    centerPos[1] = pos[1] + random_float(-2.5, 2.5);
+    centerPos[2] = pos[2] + random_float(2.0, 5.0);
+
+    g_bDmgGroupUsed[slot] = true;
+    g_iDmgOwner[slot] = owner;
+    g_iDmgEntCount[slot] = 0;
+    g_fDmgAge[slot] = 0.0;
+    g_fDmgLastUpdate[slot] = get_gametime();
+    g_iDmgActiveGroups++;
+
+    new Float:color[3];
+
+    if (hs)
+    {
+        color[0] = 255.0;
+        color[1] = 205.0;
+        color[2] = 65.0;
+    }
+    else
+    {
+        color[0] = 255.0;
+        color[1] = 68.0;
+        color[2] = 60.0;
+    }
+
+    new entIdx = 0;
+
+    for (new i = 0; i < charCount && entIdx < MAX_DMG_PER_GROUP; i++)
+    {
+        new Float:cx = cursor + DIGIT_W * 0.5;
+        cursor += DIGIT_W + GAP_W;
+
+        new path[48];
+        formatex(path, charsmax(path), "sprites/csgo_dmg/d%c.spr", chars[i]);
+
+        new ent = CreateDmgSprite(path, centerPos, right, cx, color, owner);
+
+        if (ent)
+        {
+            g_iDmgEnt[slot][entIdx] = ent;
+            g_fDmgBaseOrigin[slot][entIdx][0] = centerPos[0] + right[0] * cx;
+            g_fDmgBaseOrigin[slot][entIdx][1] = centerPos[1] + right[1] * cx;
+            g_fDmgBaseOrigin[slot][entIdx][2] = centerPos[2] + right[2] * cx;
+            entIdx++;
+        }
+    }
+
+    if (hs && entIdx < MAX_DMG_PER_GROUP)
+    {
+        new Float:cx = cursor + HS_W * 0.5;
+        new ent = CreateDmgSprite("sprites/csgo_dmg/hs.spr", centerPos, right, cx, color, owner);
+
+        if (ent)
+        {
+            g_iDmgEnt[slot][entIdx] = ent;
+            g_fDmgBaseOrigin[slot][entIdx][0] = centerPos[0] + right[0] * cx;
+            g_fDmgBaseOrigin[slot][entIdx][1] = centerPos[1] + right[1] * cx;
+            g_fDmgBaseOrigin[slot][entIdx][2] = centerPos[2] + right[2] * cx;
+            entIdx++;
+        }
+    }
+
+    for (new k = entIdx; k < MAX_DMG_PER_GROUP; k++)
+        g_iDmgEnt[slot][k] = 0;
+
+    g_iDmgEntCount[slot] = entIdx;
+
+    if (!entIdx)
+    {
+        g_bDmgGroupUsed[slot] = false;
+        g_iDmgActiveGroups--;
+        return;
+    }
+
+    remove_task(TASK_FLOAT_ANIM + slot);
+    set_task(0.045, "TaskFloatDamageAnim", TASK_FLOAT_ANIM + slot, .flags = "b");
+}
+
+CreateDmgSprite(const model[], const Float:centerPos[3], const Float:right[3], Float:offset, const Float:color[3], owner)
+{
+    new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "env_sprite"));
+
+    if (!pev_valid(ent))
+        return 0;
+
+    set_pev(ent, pev_classname, "csgo_dmg_num");
+    engfunc(EngFunc_SetModel, ent, model);
+
+    new Float:origin[3];
+    origin[0] = centerPos[0] + right[0] * offset;
+    origin[1] = centerPos[1] + right[1] * offset;
+    origin[2] = centerPos[2] + right[2] * offset;
+
+    set_pev(ent, pev_origin, origin);
+    set_pev(ent, pev_movetype, MOVETYPE_NONE);
+    set_pev(ent, pev_solid, SOLID_NOT);
+    set_pev(ent, pev_rendermode, kRenderTransAdd);
+    set_pev(ent, pev_rendercolor, color);
+    set_pev(ent, pev_renderamt, 255.0);
+    set_pev(ent, pev_scale, 0.42);
+    set_pev(ent, pev_iuser1, owner);
+    set_pev(ent, pev_iuser2, DMG_MARKER);
+
+    return ent;
+}
+
+public TaskFloatDamageAnim(taskid)
+{
+    new slot = taskid - TASK_FLOAT_ANIM;
+
+    if (slot < 0 || slot >= MAX_DMG_GROUPS)
+    {
+        remove_task(taskid);
+        return;
+    }
+
+    if (!g_bDmgGroupUsed[slot])
+    {
+        remove_task(taskid);
+        return;
+    }
+
+    new Float:now = get_gametime();
+    new Float:dt = now - g_fDmgLastUpdate[slot];
+
+    if (dt <= 0.0)
+        dt = 0.04;
+
+    if (dt > 0.15)
+        dt = 0.15;
+
+    g_fDmgLastUpdate[slot] = now;
+    g_fDmgAge[slot] += dt;
+
+    const Float:LIFETIME = 0.65;
+    new Float:age = g_fDmgAge[slot];
+
+    if (age >= LIFETIME)
+    {
+        RemoveDmgGroup(slot);
+        remove_task(taskid);
+        return;
+    }
+
+    new Float:rise = 30.0 * age;
+    new Float:alpha = 255.0;
+
+    if (age > 0.20)
+    {
+        alpha = 255.0 * (1.0 - (age - 0.20) / (LIFETIME - 0.20));
+
+        if (alpha < 0.0)
+            alpha = 0.0;
+    }
+
+    for (new k = 0; k < g_iDmgEntCount[slot]; k++)
+    {
+        new ent = g_iDmgEnt[slot][k];
+
+        if (!ent || !pev_valid(ent))
+            continue;
+
+        new Float:origin[3];
+        origin[0] = g_fDmgBaseOrigin[slot][k][0];
+        origin[1] = g_fDmgBaseOrigin[slot][k][1];
+        origin[2] = g_fDmgBaseOrigin[slot][k][2] + rise;
+
+        set_pev(ent, pev_origin, origin);
+        set_pev(ent, pev_renderamt, alpha);
+    }
+}
+
+RemoveDmgGroup(slot)
+{
+    for (new k = 0; k < MAX_DMG_PER_GROUP; k++)
+    {
+        new ent = g_iDmgEnt[slot][k];
+
+        if (ent && pev_valid(ent))
+            engfunc(EngFunc_RemoveEntity, ent);
+
+        g_iDmgEnt[slot][k] = 0;
+    }
+
+    g_iDmgEntCount[slot] = 0;
+
+    if (!g_bDmgGroupUsed[slot])
+        return;
+
+    g_bDmgGroupUsed[slot] = false;
+    g_iDmgOwner[slot] = 0;
+
+    if (g_iDmgActiveGroups > 0)
+        g_iDmgActiveGroups--;
+}
+
 // ---------- DAMAGE INDIKATOR ----------
 public FwdTakeDamage(victim, inflictor, attacker, Float:damage, damagebits)
 {
@@ -190,6 +679,9 @@ public FwdTakeDamage(victim, inflictor, attacker, Float:damage, damagebits)
     {
         g_dmgGiven[attacker][victim] += floatround(damage);
     }
+
+    // Floating damage numbers (prikazuju se samo napadacu koji je pravi igrac)
+    AddFloatDamage(victim, attacker, damage);
 
     if (!get_pcvar_num(g_pDamage))
         return HAM_IGNORED;

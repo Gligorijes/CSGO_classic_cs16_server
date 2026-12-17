@@ -38,10 +38,15 @@ if (-not $SkipSync) {
     if (Test-Path -LiteralPath (Join-Path $root 'web')) {
         Write-Host '[deploy] Syncing web panel...'
         New-Item -ItemType Directory -Force -Path $webDst | Out-Null
-        foreach ($f in 'lib.php','style.css','index.php','players.php','player.php','matches.php','match.php') {
-            $srcFile = Join-Path $root "web\$f"
-            if (Test-Path -LiteralPath $srcFile) { Copy-Item -LiteralPath $srcFile -Destination $webDst -Force }
+        Get-ChildItem -LiteralPath (Join-Path $root 'web') -File | Where-Object {
+            $_.Name -notin @('config.php', 'config.sample.php', '.gitignore')
+        } | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $webDst $_.Name) -Force
         }
+        # Ukloni zastarele PHP stranice koje vise nisu u repo web/ (ne diraj config.php)
+        Get-ChildItem -LiteralPath $webDst -File | Where-Object {
+            $_.Name -like '*.php' -and $_.Name -ne 'config.php' -and -not (Test-Path -LiteralPath (Join-Path $root ("web\" + $_.Name)))
+        } | Remove-Item -Force -ErrorAction SilentlyContinue
     }
 }
 

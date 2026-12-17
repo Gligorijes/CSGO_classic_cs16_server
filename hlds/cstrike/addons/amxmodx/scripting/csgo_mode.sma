@@ -29,7 +29,6 @@ new const g_szModeNames[][] =
 };
 
 new g_iMenuMode;
-new g_iMenuMain;
 new g_vault;
 new bool:g_modeApplied = false;
 new g_iOrigTimeLimit;
@@ -49,9 +48,6 @@ public plugin_init()
     register_clcmd("say /modovi", "CmdOpenModeMenu");
     register_concmd("amx_rezim", "CmdSetModeConsole", ADMIN_CVAR);
 
-    register_clcmd("say /meni", "CmdOpenMainMenu");
-    register_clcmd("say_team /meni", "CmdOpenMainMenu");
-
     g_iMenuMode = menu_create("\wCS:GO \yRezim igre\w:", "MenuModeHandler");
 
     new szBuffer[128], szNumber[12];
@@ -63,15 +59,6 @@ public plugin_init()
     }
 
     menu_setprop(g_iMenuMode, MPROP_EXIT, MEXIT_ALL);
-
-    g_iMenuMain = menu_create("\wCS:GO \yMeni\w:", "MenuMainHandler");
-
-    menu_additem(g_iMenuMain, "\wRezim igre \y(Klasika / DM / Retakes)", "1");
-    menu_additem(g_iMenuMain, "\wMoj profil \y(rank, skin, novac)", "2");
-    menu_additem(g_iMenuMain, "\wOruzje za DM \y(meni oruzja)", "3");
-    menu_additem(g_iMenuMain, "\wStatus servera \y(igraci, mapa)", "4");
-
-    menu_setprop(g_iMenuMain, MPROP_EXIT, MEXIT_ALL);
 }
 
 public plugin_end()
@@ -80,96 +67,6 @@ public plugin_end()
         nvault_close(g_vault);
 
     if (g_iMenuMode) menu_destroy(g_iMenuMode);
-    if (g_iMenuMain) menu_destroy(g_iMenuMain);
-}
-
-public CmdOpenMainMenu(id)
-{
-    if (!is_user_connected(id))
-        return PLUGIN_HANDLED;
-
-    menu_display(id, g_iMenuMain);
-    return PLUGIN_HANDLED;
-}
-
-public MenuMainHandler(id, menu, item)
-{
-    if (item == MENU_EXIT)
-    {
-        return PLUGIN_HANDLED;
-    }
-
-    new szData[12], szName[64], iAccess, iCallback;
-    menu_item_getinfo(menu, item, iAccess, szData, charsmax(szData), szName, charsmax(szName), iCallback);
-
-    new iChoice = str_to_num(szData);
-
-    switch (iChoice)
-    {
-        case 1:
-        {
-            CmdOpenModeMenu(id);
-        }
-        case 2:
-        {
-            ShowProfile(id);
-        }
-        case 3:
-        {
-            csgo_dm_open_loadout(id);
-        }
-        case 4:
-        {
-            ShowServerInfo(id);
-        }
-    }
-
-    return PLUGIN_HANDLED;
-}
-
-ShowProfile(id)
-{
-    new szRank[32], szSkin[32];
-    csgo_get_current_rank_name(id, szRank, charsmax(szRank));
-    csgo_get_current_skin_name(id, szSkin, charsmax(szSkin));
-
-    new szStatus[64];
-    if (csgo_get_user_svip(id))
-        copy(szStatus, charsmax(szStatus), "SVIP");
-    else if (csgo_get_user_vip(id))
-        copy(szStatus, charsmax(szStatus), "VIP");
-    else
-        copy(szStatus, charsmax(szStatus), "Igrac");
-
-    new scraps = csgo_get_scrap(id);
-    new caseTokens = csgo_get_case_tokens(id);
-
-    new szClan[32];
-    if (csgo_get_user_clan(id))
-    {
-        csgo_get_user_clan_name(id, szClan, charsmax(szClan));
-        client_print_color(id, print_chat, "^4[CS:GO]^1 Rank: ^3%s^1 | Clan: ^3%s^1 | Skin: ^3%s^1 | Novac: ^3%.2f EUR^1 | Scrap: ^3%d^1 | Tokens: ^3%d^1 | Status: ^3%s",
-            szRank, szClan, szSkin, csgo_get_money(id), scraps, caseTokens, szStatus);
-    }
-    else
-    {
-        client_print_color(id, print_chat, "^4[CS:GO]^1 Rank: ^3%s^1 | Clan: ^3nema^1 | Skin: ^3%s^1 | Novac: ^3%.2f EUR^1 | Scrap: ^3%d^1 | Tokens: ^3%d^1 | Status: ^3%s",
-            szRank, szSkin, csgo_get_money(id), scraps, caseTokens, szStatus);
-    }
-}
-
-ShowServerInfo(id)
-{
-    new szMode = get_cvar_num("csgo_mode");
-
-    new players[32], num;
-    get_players(players, num);
-
-    new szMap[32];
-    get_mapname(szMap, charsmax(szMap));
-
-    client_print_color(id, print_chat, "^4[CS:GO]^1 Mapa: ^3%s^1 | Igraca: ^3%d^1 | Rezim: ^3%s^1",
-        szMap, num, g_szModeNames[(szMode < 0 || szMode > 2) ? 0 : szMode]);
 }
 
 public plugin_cfg()

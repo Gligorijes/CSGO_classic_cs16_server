@@ -62,7 +62,7 @@ new const weaponDisplays[][] = { "AK-47", "M4A1", "M4A4", "AWP", "Desert Eagle",
 
 // Rarity colors and names for the MOTD page (index = rarity - 1)
 new const rarityColors[][] = { "#b0c3d9", "#5e98d9", "#4b69ff", "#8847ff", "#d32ce6", "#eb4b4b", "#ffd700", "#ffae39" };
-new const rarityNames[][] = { "Common", "Uncommon", "Rare", "Mythical", "Legendary", "Ancient", "Exceedingly Rare", "Immortal" };
+new const rarityNames[][] = { "Obicno", "Neuobicajeno", "Retko", "Mitsko", "Legendarno", "Drevno", "Izuzetno retko", "Imortalno" };
 
 // One owned skin row of the csgo_skins table (the ACTIVE suffix is already stripped)
 enum _:invSkinInfo { IS_NAME[64], IS_WEAPON[32], IS_COUNT, bool:IS_ACTIVE };
@@ -164,12 +164,12 @@ public inv_menu(id)
 	if (!is_user_connected(id) || !csgo_check_account(id)) return PLUGIN_HANDLED;
 
 	if (!sqlConnected) {
-		client_print_color(id, id, "%s Inventory is temporarily unavailable. Try again in a moment.", CHAT_PREFIX);
+		client_print_color(id, id, "%s Inventar trenutno nije dostupan. Pokusaj ponovo za trenutak.", CHAT_PREFIX);
 
 		return PLUGIN_HANDLED;
 	}
 
-	client_print_color(id, id, "%s Loading your inventory...", CHAT_PREFIX);
+	client_print_color(id, id, "%s Ucitavam tvoj inventar...", CHAT_PREFIX);
 
 	load_inventory(id, IL_MENU);
 
@@ -181,12 +181,12 @@ public inv_web_menu(id)
 	if (!is_user_connected(id) || !csgo_check_account(id)) return PLUGIN_HANDLED;
 
 	if (!sqlConnected) {
-		client_print_color(id, id, "%s Inventory is temporarily unavailable. Try again in a moment.", CHAT_PREFIX);
+		client_print_color(id, id, "%s Inventar trenutno nije dostupan. Pokusaj ponovo za trenutak.", CHAT_PREFIX);
 
 		return PLUGIN_HANDLED;
 	}
 
-	client_print_color(id, id, "%s Generating your inventory page...", CHAT_PREFIX);
+	client_print_color(id, id, "%s Generisem stranicu tvog inventara...", CHAT_PREFIX);
 
 	load_inventory(id, IL_WEB);
 
@@ -308,7 +308,7 @@ public inv_skins_handle(failState, Handle:query, error[], errorNum, data[], data
 	if (failState) {
 		log_to_file("csgo-error.log", "[CS:GO] Inventory SQL Error: %s (%d)", error, errorNum);
 
-		client_print_color(id, id, "%s Could not load your inventory. Try again later.", CHAT_PREFIX);
+		client_print_color(id, id, "%s Ne mogu da ucitam tvoj inventar. Pokusaj kasnije.", CHAT_PREFIX);
 
 		return;
 	}
@@ -373,7 +373,7 @@ public inv_skins_handle(failState, Handle:query, error[], errorNum, data[], data
 
 	if (loadState == IL_MENU) {
 		if (ArraySize(playerInventory[id])) show_weapon_menu(id);
-		else client_print_color(id, id, "%s You don't own any skins yet.", CHAT_PREFIX);
+		else client_print_color(id, id, "%s Jos nemas skinova u inventaru.", CHAT_PREFIX);
 	} else if (loadState == IL_WEB) {
 		load_stattrak(id, ST_WEB);
 	}
@@ -420,7 +420,7 @@ public inv_stattrak_handle(failState, Handle:query, error[], errorNum, data[], d
 		log_to_file("csgo-error.log", "[CS:GO] StatTrak SQL Error: %s (%d)", error, errorNum);
 
 		if (queryType == ST_MENU) show_skins_menu(id);
-		else client_print_color(id, id, "%s Could not load your inventory page. Try again later.", CHAT_PREFIX);
+		else client_print_color(id, id, "%s Ne mogu da ucitam stranicu inventara. Pokusaj kasnije.", CHAT_PREFIX);
 
 		return;
 	}
@@ -449,9 +449,9 @@ public inv_stattrak_handle(failState, Handle:query, error[], errorNum, data[], d
 // First menu page: weapon filter list derived from the owned skins
 public show_weapon_menu(id)
 {
-	new menuData[192], menu = menu_create("\yCS:GO Inventory^n\wOwned skins - choose a weapon", "inv_weapon_menu_handle"), Array:listed = ArrayCreate(32), count = 0;
+	new menuData[192], menu = menu_create("\yCS:GO Inventar^n\wTvoji skinovi - izaberi oruzje", "inv_weapon_menu_handle"), Array:listed = ArrayCreate(32), count = 0;
 
-	formatex(menuData, charsmax(menuData), "\wEvery owned skin (all weapons) \y(%i skins)", ArraySize(playerInventory[id]));
+	formatex(menuData, charsmax(menuData), "\wSvi skinovi (sva oruzja) \y(%i skinova)", ArraySize(playerInventory[id]));
 
 	menu_additem(menu, menuData, "");
 	count++;
@@ -477,7 +477,7 @@ public show_weapon_menu(id)
 
 		get_weapon_display_name(entry[IS_WEAPON], displayName, charsmax(displayName));
 
-		formatex(menuData, charsmax(menuData), "\w%s \y(%i skins)", displayName, weaponCount);
+		formatex(menuData, charsmax(menuData), "\w%s \y(%i skinova)", displayName, weaponCount);
 
 		menu_additem(menu, menuData, entry[IS_WEAPON]);
 		count++;
@@ -490,7 +490,7 @@ public show_weapon_menu(id)
 	if (!count) {
 		menu_destroy(menu);
 
-		client_print_color(id, id, "%s You don't own any skins yet.", CHAT_PREFIX);
+		client_print_color(id, id, "%s Jos nemas skinova u inventaru.", CHAT_PREFIX);
 
 		return;
 	}
@@ -525,7 +525,7 @@ public inv_weapon_menu_handle(id, menu, item)
 // Second menu page: owned skins of the selected weapon, selecting one equips it
 public show_skins_menu(id)
 {
-	new menuData[192], menu = menu_create("\yCS:GO Inventory^n\wSelect a skin to equip", "inv_skins_menu_handle"), count = 0, bool:allWeapons = !playerMenuWeapon[id][0];
+	new menuData[192], menu = menu_create("\yCS:GO Inventar^n\wIzaberi skin za opremanje", "inv_skins_menu_handle"), count = 0, bool:allWeapons = !playerMenuWeapon[id][0];
 
 	for (new i = 0; i < ArraySize(playerInventory[id]); i++) {
 		static entry[invSkinInfo];
@@ -549,7 +549,7 @@ public show_skins_menu(id)
 		}
 
 		if (entry[IS_COUNT] > 1) formatex(menuData, charsmax(menuData), "%s \y(x%d)", menuData, entry[IS_COUNT]);
-		if (entry[IS_ACTIVE]) formatex(menuData, charsmax(menuData), "%s \y[EQUIPPED]", menuData);
+		if (entry[IS_ACTIVE]) formatex(menuData, charsmax(menuData), "%s \y[OPREMLJENO]", menuData);
 		if (array_has_key(playerStattrak[id], key)) formatex(menuData, charsmax(menuData), "%s \r[StatTrak]", menuData);
 
 		menu_additem(menu, menuData, key);
@@ -561,7 +561,7 @@ public show_skins_menu(id)
 	if (!count) {
 		menu_destroy(menu);
 
-		client_print_color(id, id, "%s You don't own any skins of this weapon.", CHAT_PREFIX);
+		client_print_color(id, id, "%s Nemas skinova za ovo oruzje.", CHAT_PREFIX);
 
 		show_weapon_menu(id);
 
@@ -592,12 +592,12 @@ public inv_skins_menu_handle(id, menu, item)
 	new skinId = csgo_find_skin(weapon, skinName);
 
 	if (skinId < 0 || !csgo_equip_skin(id, skinId)) {
-		client_print_color(id, id, "%s Could not equip that skin. Try again later.", CHAT_PREFIX);
+		client_print_color(id, id, "%s Ne mogu da opremim taj skin. Pokusaj kasnije.", CHAT_PREFIX);
 
 		return PLUGIN_HANDLED;
 	}
 
-	client_print_color(id, id, "%s Equipped ^3%s^1 (%s).", CHAT_PREFIX, skinName, weapon);
+	client_print_color(id, id, "%s Opremljen ^3%s^1 (%s).", CHAT_PREFIX, skinName, weapon);
 
 	show_skins_menu(id);
 
@@ -624,7 +624,7 @@ public write_web_page(id)
 	if (!fileHandle) {
 		log_to_file("csgo-error.log", "[CS:GO] Could not create the inventory file %s!", filePath);
 
-		client_print_color(id, id, "%s Could not create your inventory page. Try again later.", CHAT_PREFIX);
+		client_print_color(id, id, "%s Ne mogu da napravim stranicu inventara. Pokusaj kasnije.", CHAT_PREFIX);
 
 		return;
 	}
@@ -641,10 +641,10 @@ public write_web_page(id)
 	fprintf(fileHandle, ".equipped { color:#a4d007; font-weight:bold; }^n");
 	fprintf(fileHandle, ".none { color:#8f98a0; font-size:12px; }^n");
 	fprintf(fileHandle, "</style>^n</head>^n<body>^n<h1>Inventory - %s</h1>^n", escapedPlayer);
-	fprintf(fileHandle, "<div class=summary>Owned skins: %i</div>^n", ArraySize(playerInventory[id]));
+	fprintf(fileHandle, "<div class=summary>Skinova u vlasnistvu: %i</div>^n", ArraySize(playerInventory[id]));
 
 	if (!ArraySize(playerInventory[id])) {
-		fprintf(fileHandle, "<div class=none>You don't own any skins yet.</div>^n");
+		fprintf(fileHandle, "<div class=none>Jos nemas skinova u inventaru.</div>^n");
 	} else {
 		new Array:listed = ArrayCreate(32);
 
@@ -697,7 +697,7 @@ public write_web_page(id)
 
 				if (array_has_key(playerStattrak[id], key)) formatex(line, charsmax(line), "%s<td class=stattrak>StatTrak</td>^n", line);
 
-				if (other[IS_ACTIVE]) formatex(line, charsmax(line), "%s<td class=equipped>Equipped</td>^n", line);
+				if (other[IS_ACTIVE]) formatex(line, charsmax(line), "%s<td class=equipped>Opremljeno</td>^n", line);
 
 				formatex(line, charsmax(line), "%s</tr>^n", line);
 				fprintf(fileHandle, "%s", line);
@@ -713,7 +713,7 @@ public write_web_page(id)
 
 	fclose(fileHandle);
 
-	show_motd(id, filePath, "Inventory");
+	show_motd(id, filePath, "Inventar");
 
 	log_to_file("csgo-inventory.log", "Generated the inventory MOTD for player %s (%s).", playerName, steamId);
 }
@@ -744,13 +744,13 @@ stock set_menu_props(menu)
 {
 	new itemData[64];
 
-	formatex(itemData, charsmax(itemData), "Previous page");
+	formatex(itemData, charsmax(itemData), "Prethodna strana");
 	menu_setprop(menu, MPROP_BACKNAME, itemData);
 
-	formatex(itemData, charsmax(itemData), "Next page");
+	formatex(itemData, charsmax(itemData), "Sledeca strana");
 	menu_setprop(menu, MPROP_NEXTNAME, itemData);
 
-	formatex(itemData, charsmax(itemData), "Exit");
+	formatex(itemData, charsmax(itemData), "Izlaz");
 	menu_setprop(menu, MPROP_EXITNAME, itemData);
 
 	menu_setprop(menu, MPROP_PERPAGE, MENU_PER_PAGE);
