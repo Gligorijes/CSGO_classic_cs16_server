@@ -216,10 +216,12 @@ public plugin_init()
 	register_forward(FM_SetModel, "set_model", 0);
 
 	#if !defined DISABLE_SUBMODELS
-	// Custom (Gl): FM_UpdateClientData je izuzetno vruc hook (svaki klijent, svaki frame).
-	// Optimizacija: registruj samo kada ima spektajlera, a ne globalno.
-	// Ovo ce se dinamicki upaliti/iskljuciti u spectator handler-u.
-	// register_forward(FM_UpdateClientData, "update_client_data_post", 1);
+	// Custom (Gl): MORA biti registrovano - update_client_data_post blokira
+	// klijentsku predikciju oruzja (CD_flNextAttack / CD_WeaponAnim) i salje
+	// animaciju sa ispravnim skin submodelom. Bez ovoga klijent na fire/ostalim
+	// akcijama sam upise body=2 (EV_WeaponAnimation(anim, 2)) i prikaze
+	// pogresan skin (submodel 2).
+	register_forward(FM_UpdateClientData, "update_client_data_post", 1);
 
 	register_forward(FM_PlaybackEvent, "client_playback_event");
 	register_forward(FM_ClientUserInfoChanged, "client_user_info_changed");
