@@ -55,6 +55,17 @@ ALTER TABLE csgo_scraps            DROP PRIMARY KEY, ADD PRIMARY KEY (steamid);
 ALTER TABLE csgo_clans_members     DROP PRIMARY KEY, ADD PRIMARY KEY (steamid);
 ALTER TABLE csgo_clans_applications DROP PRIMARY KEY, ADD PRIMARY KEY (steamid, clan);
 
+-- csgo_stattrak is created at runtime by csgo_stattrak.amxx (dynamic weapon
+-- columns), so it may not exist yet. ALTER it only when present.
+SET @stattrak_pk = (SELECT IF(COUNT(*) > 0,
+    'ALTER TABLE csgo_stattrak DROP PRIMARY KEY, ADD PRIMARY KEY (steamid)',
+    'DO 0')
+    FROM information_schema.TABLES
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'csgo_stattrak');
+PREPARE stattrak_stmt FROM @stattrak_pk;
+EXECUTE stattrak_stmt;
+DEALLOCATE PREPARE stattrak_stmt;
+
 -- 3. One inventory row per (steamid, weapon, skin)
 ALTER TABLE csgo_skins             DROP PRIMARY KEY, ADD PRIMARY KEY (steamid, weapon, skin);
 ALTER TABLE csgo_stattrak_skins    DROP PRIMARY KEY, ADD PRIMARY KEY (steamid, weapon, skin);

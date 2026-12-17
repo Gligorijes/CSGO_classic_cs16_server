@@ -124,11 +124,6 @@ new g_iLastWpn[33];
 new bool:g_bApplied[33];     // sprite rezim aktivan (blokira engine WeaponList/CurWeapon)
 new bool:g_bSending[33];     // upravo saljemo nasu WeaponList/CurWeapon poruku
 
-// Debug (privremeno, dok ne proradi crosshair)
-new g_iDbgSync[33];
-new g_iDbgHookWl[33];
-new g_iDbgHookCw[33];
-
 #define HUD_HIDE_CROSS ((1<<6) + (1<<1))
 #define HUD_DRAW_CROSS (1<<7)
 
@@ -229,16 +224,9 @@ public client_putinserver(id)
 {
     g_iLastWpn[id] = -1;
     g_bApplied[id] = false;
-    g_iDbgSync[id] = 0;
-    g_iDbgHookWl[id] = 0;
-    g_iDbgHookCw[id] = 0;
 
     if (is_user_bot(id) || is_user_hltv(id))
         return;
-
-    new uname[32];
-    get_user_name(id, uname, charsmax(uname));
-    log_to_file("xh-debug.log", "[connect] id=%d name=%s", id, uname);
 
     SetDefaults(id);
     LoadSettings(id);
@@ -307,12 +295,6 @@ stock GetManifestName(id, buf[], len)
 
 stock Msg_SetFOV(id, fovDeg)
 {
-    if (g_iDbgSync[id] > 0)
-    {
-        g_iDbgSync[id]--;
-        log_to_file("xh-debug.log", "[send FOV] id=%d fov=%d", id, fovDeg);
-    }
-
     message_begin(MSG_ONE, g_msgSetFOV, _, id);
     write_byte(fovDeg);
     message_end();
@@ -320,12 +302,6 @@ stock Msg_SetFOV(id, fovDeg)
 
 stock Msg_CurWeapon(id, active, weaponByte, clip)
 {
-    if (g_iDbgSync[id] > 0)
-    {
-        g_iDbgSync[id]--;
-        log_to_file("xh-debug.log", "[send CW] id=%d active=%d wb=%d clip=%d sending=%d", id, active, weaponByte, clip, g_bSending[id]);
-    }
-
     new bool:oldSending = g_bSending[id];
     g_bSending[id] = true;
 
@@ -352,13 +328,6 @@ stock SendWeaponList(id, const name[])
 
     if (w < 1 || w > MAX_WPN)
         return;
-
-    if (g_iDbgSync[id] > 0)
-    {
-        g_iDbgSync[id]--;
-        log_to_file("xh-debug.log", "[send WL] id=%d w=%d name=%s a1=%d a2=%d a3=%d a4=%d slot=%d id=%d flags=%d sending=%d",
-            id, w, name, g_iWpnHud[w][0], g_iWpnHud[w][1], g_iWpnHud[w][2], g_iWpnHud[w][3], g_iWpnHud[w][4], 2, g_iWpnHud[w][7], g_bSending[id]);
-    }
 
     new bool:oldSending = g_bSending[id];
     g_bSending[id] = true;
@@ -401,14 +370,6 @@ stock SyncWeapon(id, bool:force)
 
     if (w < 1 || w > MAX_WPN)
         return;
-
-    if (force || g_iDbgSync[id] < 12)
-    {
-        if (force)
-            g_iDbgSync[id] = 12;
-
-        log_to_file("xh-debug.log", "[Sync] id=%d force=%d w=%d clip=%d style=%d color=%d applied=%d", id, force, w, clip, g_iStyle[id], g_iColorIdx[id], g_bApplied[id]);
-    }
 
     g_iLastWpn[id] = w;
 
@@ -485,14 +446,6 @@ public Hook_WeaponList(msgid, dest, id)
 {
     new block = ShouldBlockEngineHud(id) ? 1 : 0;
 
-    if (id >= 1 && id <= 32 && g_iDbgHookWl[id] < 25)
-    {
-        g_iDbgHookWl[id]++;
-        new nm[64];
-        get_msg_arg_string(1, nm, charsmax(nm));
-        log_to_file("xh-debug.log", "[hook WL] id=%d dest=%d sending=%d applied=%d block=%d name='%s'", id, dest, g_bSending[id], g_bApplied[id], block, nm);
-    }
-
     if (block)
         return PLUGIN_HANDLED;
 
@@ -503,12 +456,6 @@ public Hook_WeaponList(msgid, dest, id)
 public Hook_CurWeapon(msgid, dest, id)
 {
     new block = ShouldBlockEngineHud(id) ? 1 : 0;
-
-    if (id >= 1 && id <= 32 && g_iDbgHookCw[id] < 25)
-    {
-        g_iDbgHookCw[id]++;
-        log_to_file("xh-debug.log", "[hook CW] id=%d dest=%d sending=%d applied=%d block=%d a1=%d a2=%d a3=%d", id, dest, g_bSending[id], g_bApplied[id], block, get_msg_arg_int(1), get_msg_arg_int(2), get_msg_arg_int(3));
-    }
 
     if (block)
         return PLUGIN_HANDLED;

@@ -88,7 +88,7 @@ public TaskSetPlayerModel(taskid)
     if (!is_user_alive(id))
         return;
 
-    new team = cs_get_user_team(id);
+    new CsTeams:team = cs_get_user_team(id);
 
     if (team == CS_TEAM_CT)
         cs_set_user_model(id, g_szCtModels[random_num(0, sizeof g_szCtModels - 1)]);

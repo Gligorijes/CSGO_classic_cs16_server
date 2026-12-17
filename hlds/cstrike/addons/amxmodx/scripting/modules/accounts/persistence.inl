@@ -171,14 +171,15 @@ stock bool:is_steam_autologin_available(id)
 	if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id)) return false;
 
 	// Samo Steam-autorizovani klijenti; LAN/offline klijenti i dalje
-	// koriste lozinku.
-	if (!is_user_authorized(id)) return false;
-
+	// koriste lozinku. AMXX nema is_user_authorized(), pa authid
+	// proveravamo direktno (odbacujemo pending/LAN/offline/unknown).
 	new auth[35];
 
 	get_user_authid(id, auth, charsmax(auth));
 
-	if (!auth[0] || equali(auth, "STEAM_ID_PENDING") || equali(auth, "BOT")) return false;
+	if (!auth[0] || equali(auth, "STEAM_ID_PENDING") || equali(auth, "STEAM_ID_LAN")
+		|| equali(auth, "STEAM_ID_UNKNOWN") || equali(auth, "VALVE_ID_PENDING")
+		|| equali(auth, "VALVE_ID_LAN") || equali(auth, "BOT")) return false;
 
 	return (containi(auth, "STEAM_") == 0);
 }
