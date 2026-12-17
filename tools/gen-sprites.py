@@ -162,12 +162,14 @@ def build_crosshair_pixels(thickness, gap, length, dot, size=CELL):
 
 
 HUD_MANIFEST_TEMPLATE = """\
-12
+14
 weapon\t\t\t320 320hud1\t0\t208\t80\t20
 weapon_s\t\t320 320hud1\t0\t228\t80\t20
 ammo\t\t\t320 640hud7\t120\t72\t24\t24
 crosshair\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
 autoaim\t\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
+zoom\t\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
+zoom_autoaim\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
 weapon\t\t\t640 640hud2\t0\t90  170\t45
 weapon_s\t\t640 640hud5\t0\t90  170\t45
 ammo\t\t\t640 640hud7\t120\t72\t24\t24
