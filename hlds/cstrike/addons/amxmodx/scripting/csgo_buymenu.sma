@@ -39,12 +39,8 @@ public plugin_init()
 	// Custom (Gl): direktne engine buy komande (ak47, usp, vesthelm...)
 	// su zaobilazile custom meni — sada otvaraju meni. molotov/zeus se
 	// PRESKAČU jer imaju svoje plugine (csgo_molotov, csgo_zeus).
-	for (new i = 0; i < sizeof weaponCommands; i++)
-	{
-		if (!weaponCommands[i][0] || equal(weaponCommands[i], "molotov") || equal(weaponCommands[i], "zeus")) continue;
-
-		register_clcmd(weaponCommands[i], "clcmd_buy");
-	}
+	// Napomena: direktne engine buy komande se ne hvataju - meni ih salje
+	// klijentu preko client_cmd() i one moraju stici do engine-a.
 
 	register_logevent("round_start", 2, "1=Round_Start");
 
@@ -127,6 +123,8 @@ public clcmd_buy_handle(id, menu, item)
 
 		return PLUGIN_HANDLED;
 	}
+
+	menu_destroy(menu);
 
 	switch (item) {
 		case 0: clcmd_handgun(id);
@@ -595,6 +593,7 @@ public clcmd_buy_weapon_handle(id, menu, item)
 	menu_item_getinfo(menu, item, itemAccess, itemData, charsmax(itemData), _, _, itemCallback);
 
 	client_cmd(id, weaponCommands[str_to_num(itemData)]);
+	menu_destroy(menu);
 
 	return PLUGIN_HANDLED;
 }
@@ -602,6 +601,11 @@ public clcmd_buy_weapon_handle(id, menu, item)
 stock can_buy(id)
 {
 	if (!pev_valid(id) || !is_user_alive(id) || !cs_get_user_buyzone(id)) return false;
+
+	if (get_cvar_num("csgo_round_knife_active") || get_cvar_num("csgo_match_warmup_active")) {
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Kupovina je trenutno iskljucena.");
+		return false;
+	}
 
 	new Float:buyTime;
 

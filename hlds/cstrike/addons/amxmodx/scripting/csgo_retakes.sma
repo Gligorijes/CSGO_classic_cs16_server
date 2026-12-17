@@ -13,7 +13,7 @@
 #include <hamsandwich>
 
 #define PLUGIN "CS:GO Retakes Mode"
-#define VERSION "1.0"
+#define VERSION "1.1"
 #define AUTHOR "Gligorije (custom)"
 
 #define MAX_SITES 8
@@ -34,6 +34,9 @@ new const g_szSiteNames[MAX_SITES][] =
     "bombsite H"
 };
 
+new const g_szCtPrimary[][] = { "weapon_m4a1", "weapon_m4a1", "weapon_awp", "weapon_famas" };
+new const g_szTPrimary[][] = { "weapon_ak47", "weapon_ak47", "weapon_awp", "weapon_galil" };
+
 public plugin_init()
 {
     register_plugin(PLUGIN, VERSION, AUTHOR);
@@ -53,12 +56,15 @@ public EvRoundStart()
     if (get_cvar_num("csgo_mode") != 2)
         return;
 
-    // cekamo resawn igraca pa tek onda rasporedjujemo postave
+    // cekamo respawn igraca pa tek onda rasporedjujemo postave
     set_task(0.5, "TaskSetupRetakes");
 }
 
 public TaskSetupRetakes()
 {
+    if (get_cvar_num("csgo_mode") != 2)
+        return;
+
     new Float:sites[MAX_SITES][3];
     new count = 0;
     new ent = -1;
@@ -82,12 +88,12 @@ public TaskSetupRetakes()
     new bool:bArmor = bool:get_pcvar_num(g_pArmor);
     new bool:bDefuser = bool:get_pcvar_num(g_pDefuser);
 
-    new players[32], num, player, i;
+    new players[32], num, player;
     new tPlayers[32], tCount = 0;
 
     get_players(players, num, "a");
 
-    for (i = 0; i < num; i++)
+    for (new i = 0; i < num; i++)
     {
         player = players[i];
 
@@ -133,19 +139,37 @@ public TaskSetupRetakes()
 
         set_pev(player, pev_health, float(iHp));
 
-        if (bArmor)
-            give_item(player, "item_assaultsuit");
+        // CS:GO retakes loadout (bez buy menija)
+        strip_user_weapons(player);
 
-        cs_set_user_money(player, iMoney);
+        if (!user_has_weapon(player, CSW_KNIFE))
+            give_item(player, "weapon_knife");
 
         if (iTeam == CS_TEAM_T)
         {
+            give_item(player, g_szTPrimary[random(sizeof g_szTPrimary)]);
+            give_item(player, "weapon_glock18");
+            give_item(player, "weapon_hegrenade");
+            give_item(player, "weapon_flashbang");
+            give_item(player, "weapon_smokegrenade");
             tPlayers[tCount++] = player;
         }
-        else if (bDefuser)
+        else
         {
-            give_item(player, "item_thighpack");
+            give_item(player, g_szCtPrimary[random(sizeof g_szCtPrimary)]);
+            give_item(player, "weapon_usp");
+            give_item(player, "weapon_hegrenade");
+            give_item(player, "weapon_flashbang");
+            give_item(player, "weapon_smokegrenade");
         }
+
+        if (bArmor)
+            give_item(player, "item_assaultsuit");
+
+        if (iTeam == CS_TEAM_CT && bDefuser)
+            give_item(player, "item_thighpack");
+
+        cs_set_user_money(player, iMoney, 1);
     }
 
     // C4 dajemo slucajnoj teroristi
@@ -159,9 +183,9 @@ public TaskSetupRetakes()
     get_mapname(szMap, charsmax(szMap));
 
     if (idx < sizeof(g_szSiteNames))
-        client_print(0, print_chat, "[CS:GO] Retake na %s (%s). Srecno!", g_szSiteNames[idx], szMap);
+        client_print_color(0, print_chat, "^4[CS:GO]^1 Retake na ^3%s^1 (%s). CT napadaju, T brane!", g_szSiteNames[idx], szMap);
     else
-        client_print(0, print_chat, "[CS:GO] Retake je zapoceo (%s). Srecno!", szMap);
+        client_print_color(0, print_chat, "^4[CS:GO]^1 Retake je zapoceo (%s). Srecno!", szMap);
 }
 
 Float:get_angle_to_point(id, const Float:target[3])

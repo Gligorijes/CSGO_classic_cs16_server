@@ -492,6 +492,15 @@ native csgo_find_skin(const weapon[], const name[]);
 native csgo_get_skin_rarity(skinId);
 
 /**
+ * Returns player's ELO rating (default 100.0 while unloaded).
+ *
+ * @param id        Player index
+ *
+ * @return          ELO rating (Float)
+ */
+native Float:csgo_get_elo(id);
+
+/**
  * Multiforward called when player has logged in.
  *
  * @param id        Player index

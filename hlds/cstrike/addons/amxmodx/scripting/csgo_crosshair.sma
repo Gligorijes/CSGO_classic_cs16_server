@@ -134,20 +134,6 @@ new g_msgHideWeapon;
 
 new g_Vault;
 new g_pEnabled;
-new g_szMap[32];
-
-public plugin_cfg()
-{
-    get_mapname(g_szMap, charsmax(g_szMap));
-}
-
-// Na aimbotz trening mapi privremeno koristimo native crosshair (sprite rezim
-// u sebi blokira engine CurWeapon poruke, sto bi pokvarilo infinite ammo iz
-// yapb_aim_botz plugina).
-stock bool:IsAimbotzMap()
-{
-    return equali(g_szMap, "aimbotz") ? true : false;
-}
 
 public plugin_init()
 {
@@ -270,7 +256,7 @@ public Event_CurWeapon(id)
     // Kao u Covert-u: u sprite rezimu re-sinhronizujemo HUD na svaki CurWeapon
     // event (promena oruzja, pucanj, reload...), jer smo blokirali engine
     // WeaponList/CurWeapon poruke.
-    if (w != g_iLastWpn[id] || (g_iStyle[id] != STYLE_NATIVE && get_pcvar_num(g_pEnabled) && !IsAimbotzMap()))
+    if (w != g_iLastWpn[id] || (g_iStyle[id] != STYLE_NATIVE && get_pcvar_num(g_pEnabled)))
     {
         g_iLastWpn[id] = w;
         SyncWeapon(id, false);
@@ -382,7 +368,7 @@ stock SyncWeapon(id, bool:force)
         return;
     }
 
-    if (g_iStyle[id] == STYLE_NATIVE || IsAimbotzMap())
+    if (g_iStyle[id] == STYLE_NATIVE)
     {
         RestoreStandardHud(id, w, force);
         HideNormalCrosshair(id, false);
@@ -432,7 +418,7 @@ stock bool:ShouldBlockEngineHud(id)
     if (id < 1 || id > 32 || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
         return false;
 
-    if (!get_pcvar_num(g_pEnabled) || g_iStyle[id] == STYLE_NATIVE || IsAimbotzMap())
+    if (!get_pcvar_num(g_pEnabled) || g_iStyle[id] == STYLE_NATIVE)
         return false;
 
     if (g_bSending[id])

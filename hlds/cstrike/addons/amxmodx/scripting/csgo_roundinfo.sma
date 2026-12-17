@@ -290,19 +290,6 @@ public FwdKilled(victim, attacker, shouldgib)
 
 public EvRoundStart()
 {
-    // AimBotz trening mapa: bez nozeve runde i bez brojanja rundi.
-    new szMap[32];
-    get_mapname(szMap, charsmax(szMap));
-
-    if (equali(szMap, "aimbotz"))
-    {
-        g_iRound = 0;
-        g_bKnifeRound = false;
-        g_bBlockBuy = false;
-        set_cvar_num("csgo_round_knife_active", 0);
-        return;
-    }
-
     // Ako je izbor strane ostao otvoren a nova runda je vec pocela, default je
     // "ostani" (bez dodatnog restarta - runda vec traje).
     if (g_bKnifeChoicePending)

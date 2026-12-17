@@ -55,8 +55,7 @@ public plugin_init()
     g_iMenuMode = menu_create("\wCS:GO \yRezim igre\w:", "MenuModeHandler");
 
     new szBuffer[128], szNumber[12];
-    // Retakes iskljucen - prikazuju se samo Klasika i DM (sizeof - 1)
-    for (new i = 0; i < sizeof(g_szModeNames) - 1; i++)
+    for (new i = 0; i < sizeof(g_szModeNames); i++)
     {
         formatex(szBuffer, charsmax(szBuffer), "\w[%d] \y%s", i + 1, g_szModeNames[i]);
         formatex(szNumber, charsmax(szNumber), "%d", i);
@@ -67,7 +66,7 @@ public plugin_init()
 
     g_iMenuMain = menu_create("\wCS:GO \yMeni\w:", "MenuMainHandler");
 
-    menu_additem(g_iMenuMain, "\wRezim igre \y(Klasika / DM)", "1");
+    menu_additem(g_iMenuMain, "\wRezim igre \y(Klasika / DM / Retakes)", "1");
     menu_additem(g_iMenuMain, "\wMoj profil \y(rank, skin, novac)", "2");
     menu_additem(g_iMenuMain, "\wOruzje za DM \y(meni oruzja)", "3");
     menu_additem(g_iMenuMain, "\wStatus servera \y(igraci, mapa)", "4");
@@ -175,14 +174,6 @@ ShowServerInfo(id)
 
 public plugin_cfg()
 {
-    // AimBotz trening mapa: ne primenjuj sacuvani rezim (Klasika/DM) da ne bi
-    // pregazio podesavanja iz yapb_aim_botz (freezetime 0, roundtime 0, itd.).
-    new szMap[32];
-    get_mapname(szMap, charsmax(szMap));
-
-    if (equali(szMap, "aimbotz"))
-        return;
-
     // Original mp_timelimit from server.cfg, da se vrati posle DM-a.
     if (!g_iOrigTimeLimit)
         g_iOrigTimeLimit = get_cvar_num("mp_timelimit");
@@ -267,25 +258,15 @@ public CmdSetModeConsole(id, level, cid)
         return PLUGIN_HANDLED;
     }
 
-    new bool:retakesUnavailable = (iMode == MODE_RETAKES);
-
     ApplyMode(iMode);
 
-    if (retakesUnavailable) {
-        console_print(id, "* Retakes trenutno nije dostupan - prebaceno na: %s", g_szModeNames[MODE_CLASSIC]);
-    } else {
-        console_print(id, "* Rezim igre promenjen na: %s", g_szModeNames[iMode]);
-    }
+    console_print(id, "* Rezim igre promenjen na: %s", g_szModeNames[iMode]);
 
     return PLUGIN_HANDLED;
 }
 
 ApplyMode(iMode)
 {
-    // Retakes privremeno iskljucen - prebacujemo na Klasiku
-    if (iMode == MODE_RETAKES)
-        iMode = MODE_CLASSIC;
-
     if (iMode < MODE_CLASSIC || iMode > MODE_RETAKES)
         iMode = MODE_CLASSIC;
 
@@ -318,6 +299,7 @@ ApplyMode(iMode)
             set_cvar_num("mp_c4timer", 40);
             set_cvar_num("mp_startmoney", 16000);
             set_cvar_num("mp_timelimit", 20);   // Custom (Gl): povratak na default
+            set_cvar_num("mp_round_infinite", 0);
         }
         default:
         {

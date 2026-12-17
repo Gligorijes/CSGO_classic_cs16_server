@@ -5,12 +5,13 @@
 // ===========================================================================
 
 #include <amxmodx>
+#include <amxmisc>
 #include <fakemeta>
 #include <cstrike>
 #include <engine>
 #include <hamsandwich>
 
-#define PLUGIN "CS:GO QoL (AFK + Ping)"
+#define PLUGIN "CS:GO QoL (AFK + Ping + Gag)"
 #define VERSION "1.0"
 #define AUTHOR "Gligorije (custom)"
 
@@ -24,6 +25,7 @@ new Float:g_fLastAngles[33][3];
 new g_iAfk[33];
 new g_iPingWarnings[33];
 new g_iPingCount[33];
+new g_iGagUntil[33];
 
 public plugin_init()
 {
@@ -34,6 +36,11 @@ public plugin_init()
     g_pAfkWarn = register_cvar("csgo_afk_warn", "20");
     g_pPingLimit = register_cvar("csgo_max_ping", "120");
     g_pPingChecks = register_cvar("csgo_max_ping_warnings", "2");
+
+    register_clcmd("say", "CmdSayGag");
+    register_clcmd("say_team", "CmdSayGag");
+    register_concmd("amx_gag", "CmdGag", ADMIN_KICK, "<igrac> <minute> [razlog]");
+    register_concmd("amx_ungag", "CmdUnGag", ADMIN_KICK, "<igrac>");
 
     set_task(AFK_CHECK_INTERVAL, "TaskCheckAfk", 47, "", 0, "b");
     set_task(15.0, "TaskCheckPing", 48, "", 0, "b");
@@ -203,6 +210,80 @@ ResetPlayer(id)
     g_iAfk[id] = 0;
     g_iPingCount[id] = 0;
     g_iPingWarnings[id] = 0;
+    g_iGagUntil[id] = 0;
     g_fLastOrigin[id] = g_zeroVec;
     g_fLastAngles[id] = g_zeroVec;
+}
+
+// ---------- Admin gag (chat mute) ----------
+public CmdSayGag(id)
+{
+    if (id < 1 || id > MAX_PLAYERS || g_iGagUntil[id] <= 0)
+        return PLUGIN_CONTINUE;
+
+    new now = get_systime();
+
+    if (now >= g_iGagUntil[id])
+    {
+        g_iGagUntil[id] = 0;
+        return PLUGIN_CONTINUE;
+    }
+
+    client_print_color(id, print_chat, "^4[CS:GO]^1 Gagovan si jos ^3%d^1 sekundi.", g_iGagUntil[id] - now);
+    return PLUGIN_HANDLED;
+}
+
+public CmdGag(id, level, cid)
+{
+    if (!cmd_access(id, level, cid, 3))
+        return PLUGIN_HANDLED;
+
+    new arg[32], minutesStr[12], reason[96];
+    read_argv(1, arg, charsmax(arg));
+    read_argv(2, minutesStr, charsmax(minutesStr));
+
+    new target = cmd_target(id, arg, 1);
+    if (!target)
+        return PLUGIN_HANDLED;
+
+    new minutes = str_to_num(minutesStr);
+    if (minutes < 1) minutes = 10;
+
+    read_argv(3, reason, charsmax(reason));
+    if (!reason[0]) copy(reason, charsmax(reason), "bez razloga");
+
+    g_iGagUntil[target] = get_systime() + minutes * 60;
+
+    new adminName[32], targetName[32];
+    get_user_name(id, adminName, charsmax(adminName));
+    get_user_name(target, targetName, charsmax(targetName));
+
+    client_print_color(0, print_chat, "^4[CS:GO]^1 ^3%s^1 je gagovan na ^3%d min^1 (%s).", targetName, minutes, reason);
+    console_print(id, "* Gagovan %s na %d minuta (%s).", targetName, minutes, reason);
+    log_amx("%s gagovao %s na %d min (%s)", adminName, targetName, minutes, reason);
+
+    return PLUGIN_HANDLED;
+}
+
+public CmdUnGag(id, level, cid)
+{
+    if (!cmd_access(id, level, cid, 2))
+        return PLUGIN_HANDLED;
+
+    new arg[32];
+    read_argv(1, arg, charsmax(arg));
+
+    new target = cmd_target(id, arg, 1);
+    if (!target)
+        return PLUGIN_HANDLED;
+
+    g_iGagUntil[target] = 0;
+
+    new targetName[32];
+    get_user_name(target, targetName, charsmax(targetName));
+
+    client_print_color(0, print_chat, "^4[CS:GO]^1 ^3%s^1 vise nije gagovan.", targetName);
+    console_print(id, "* Ungagovan %s.", targetName);
+
+    return PLUGIN_HANDLED;
 }

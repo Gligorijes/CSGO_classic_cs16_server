@@ -16,8 +16,8 @@ rem Watchdog: ako HLDS padne, loop ga automatski restartuje posle 5s.
 echo [%date% %time%] Starting ReHLDS LOCAL server (HIGH priority)...
 rem -heapsize 131072 (128 MB): bez ovoga velike CS:GO mape (csgo_dust2_new,
 rem csgo_dust20, csgo_dust3) padaju sa "Cache_TryAlloc ... greater then free hunk".
-rem Podrazumevana mapa je aimbotz (trening pucanja). Za dust2 promeni +map aimbotz u +map de_dust2.
-start "" /HIGH /WAIT hlds.exe -console -game cstrike +ip 127.0.0.1 +port 27015 +map aimbotz +maxplayers 16 -norestart +sys_ticrate 1000 -heapsize 131072
+rem Podrazumevana mapa je csgo_mirage (CS:GO mapa pool; aimbotz je uklonjen).
+start "" /HIGH /WAIT hlds.exe -console -game cstrike +ip 127.0.0.1 +port 27015 +map csgo_mirage +maxplayers 16 -norestart +sys_ticrate 1000 -heapsize 131072
 echo [%date% %time%] HLDS exited (code %errorlevel%). Restarting za 5s... (Ctrl+C ili zatvori prozor da zaustavis)
 timeout /t 5 /nobreak >nul
 goto server_loop

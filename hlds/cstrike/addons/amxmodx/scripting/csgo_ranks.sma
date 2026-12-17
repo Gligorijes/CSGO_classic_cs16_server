@@ -134,6 +134,7 @@ public plugin_natives()
 	register_native("csgo_get_rank", "_csgo_get_rank", 1);
 	register_native("csgo_get_rank_name", "_csgo_get_rank_name", 1);
 	register_native("csgo_get_current_rank_name", "_csgo_get_current_rank_name", 1);
+	register_native("csgo_get_elo", "_csgo_get_elo", 1);
 }
 
 public plugin_end()
@@ -447,3 +448,6 @@ public _csgo_get_rank_name(rank, data[], length)
 
 public _csgo_get_current_rank_name(id, data[], length)
 	copy(data, length, rankName[playerData[id][RANK]]);
+
+public Float:_csgo_get_elo(id)
+	return playerData[id][ELO_RANK];
