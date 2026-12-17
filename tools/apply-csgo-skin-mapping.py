@@ -44,14 +44,14 @@ SEC_CODE = {
 }
 
 KNIFE_FILES = {
-    "classic": "v_knife_0.mdl", "bayonet": "v_knife_bayonet.mdl", "bowie": "v_knife_bowie.mdl",
-    "butterfly": "v_knife_butterfly.mdl", "shadow": "v_knife_daggers.mdl",
-    "falchion": "v_knife_falchion.mdl", "flip": "v_knife_flip.mdl", "gut": "v_knife_gut.mdl",
-    "huntsman": "v_knife_huntsman.mdl", "karambit": "v_knife_karambit.mdl",
-    "m9": "v_knife_m9_bayonet.mdl", "navaja": "v_knife_navaja.mdl", "nomad": "v_knife_nomad.mdl",
-    "paracord": "v_knife_paracord.mdl", "skeleton": "v_knife_skeleton.mdl",
-    "stiletto": "v_knife_stiletto.mdl", "survival": "v_knife_survival.mdl",
-    "talon": "v_knife_talon.mdl", "ursus": "v_knife_ursus.mdl",
+    "classic": "v_knife_0_nc.mdl", "bayonet": "v_knife_bayonet_nc.mdl", "bowie": "v_knife_bowie_nc.mdl",
+    "butterfly": "v_knife_butterfly_nc.mdl", "shadow": "v_knife_daggers_nc.mdl",
+    "falchion": "v_knife_falchion_nc.mdl", "flip": "v_knife_flip_nc.mdl", "gut": "v_knife_gut_nc.mdl",
+    "huntsman": "v_knife_huntsman_nc.mdl", "karambit": "v_knife_karambit_nc.mdl",
+    "m9": "v_knife_m9_bayonet_nc.mdl", "navaja": "v_knife_navaja_nc.mdl", "nomad": "v_knife_nomad_nc.mdl",
+    "paracord": "v_knife_paracord_nc.mdl", "skeleton": "v_knife_skeleton_nc.mdl",
+    "stiletto": "v_knife_stiletto_nc.mdl", "survival": "v_knife_survival_nc.mdl",
+    "talon": "v_knife_talon_nc.mdl", "ursus": "v_knife_ursus_nc.mdl",
 }
 
 # base MC model rel -> section (for mapping base model to v_<code>_0.mdl)
