@@ -190,6 +190,9 @@ CheckMatchPoint()
     if (tWins == winsNeeded || ctWins == winsNeeded)
     {
         client_print_color(0, print_chat, "^4[CS:GO]^1 ^3MATCH POINT^1 — sledeca runda nosi pobedu!");
+
+        set_hudmessage(255, 70, 70, -1.0, 0.35, 0, 0.3, 3.0, 0.5, 0.5, -1);
+        ShowSyncHudMsg(0, g_syncHud, "MATCH POINT^nSledeca runda odlucuje pobednika!");
     }
 }
 

@@ -21,17 +21,15 @@
 #define OFFSET_LINUX  4
 #define TASK_MODEL    7311
 
-new const g_szCtModels[][] = { "csgohd_gsg9", "csgohd_gign", "csgohd_sas", "csgohd_urban", "csgohd_vip" };
-new const g_szTModels[][] = { "csgohd_arctic", "csgohd_guerilla", "csgohd_leet", "csgohd_terror" };
+// Samo pravi CS:GO agent modeli (GSG9/GIGN/VIP/Guerrilla su bili stari
+// CS 1.6 modeli koji su odskakali od CS:GO izgleda - uklonjeni).
+new const g_szCtModels[][] = { "csgohd_sas", "csgohd_urban" };
+new const g_szTModels[][] = { "csgohd_arctic", "csgohd_leet", "csgohd_terror" };
 
 new const g_szPrecache[][] = {
-    "models/player/csgohd_gsg9/csgohd_gsg9.mdl",
-    "models/player/csgohd_gign/csgohd_gign.mdl",
     "models/player/csgohd_sas/csgohd_sas.mdl",
     "models/player/csgohd_urban/csgohd_urban.mdl",
-    "models/player/csgohd_vip/csgohd_vip.mdl",
     "models/player/csgohd_arctic/csgohd_arctic.mdl",
-    "models/player/csgohd_guerilla/csgohd_guerilla.mdl",
     "models/player/csgohd_leet/csgohd_leet.mdl",
     "models/player/csgohd_terror/csgohd_terror.mdl",
     "models/csgo_hd/nades/v_he.mdl",

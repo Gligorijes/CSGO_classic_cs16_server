@@ -16,14 +16,25 @@
 #define AUTHOR "Gligorije (custom)"
 
 // ---- Kategorije (bitovi u nvault po igracu) ----
-enum { CAT_HIT = 0, CAT_HS, CAT_KILL, CAT_MAX }
+enum { CAT_HIT = 0, CAT_HS, CAT_KILL, CAT_ROUND, CAT_BOMB, CAT_MAX }
 
-new const g_szCatNames[CAT_MAX][] = { "Hitmarker", "Headshot ding", "Kill confirm" };
+new const g_szCatNames[CAT_MAX][] = { "Hitmarker", "Headshot ding", "Kill confirm", "Round start zvuk", "Bomb zvuk" };
 
 // ---- CS:GO hit zvukovi (covert/hits + CS:GO player pack) ----
 #define SOUND_HIT    "covert/hits/helmet.wav"    // CS:GO hitmarker tick
 #define SOUND_HS     "covert/hits/headshot.wav"  // CS:GO headshot ding
 #define SOUND_KILL   "player/headshot2.wav"      // CS:GO kill confirm
+#define SOUND_BOMB   "covert/weapons/c4_initiate.wav"
+#define SOUND_ROUND_COUNT 5
+#define SAVE_VERSION_BIT  (1 << 7)
+
+new const g_szRoundSounds[SOUND_ROUND_COUNT][] = {
+    "covert/roundstart/roundstart_1.wav",
+    "covert/roundstart/roundstart_2.wav",
+    "covert/roundstart/roundstart_3.wav",
+    "covert/roundstart/roundstart_4.wav",
+    "covert/roundstart/roundstart_5.wav"
+};
 
 // CS hitgroup (nije u amx include-ima)
 #define HITGROUP_HEAD 1
@@ -33,6 +44,8 @@ new g_pEnabled;
 new g_pHit;
 new g_pHs;
 new g_pKill;
+new g_pRound;
+new g_pBomb;
 new g_pVolume;
 
 // ---- Per-igraca stanje ----
@@ -46,6 +59,10 @@ public plugin_precache()
     precache_sound(SOUND_HIT);
     precache_sound(SOUND_HS);
     precache_sound(SOUND_KILL);
+    precache_sound(SOUND_BOMB);
+
+    for (new i = 0; i < SOUND_ROUND_COUNT; i++)
+        precache_sound(g_szRoundSounds[i]);
 }
 
 public plugin_init()
@@ -56,6 +73,8 @@ public plugin_init()
     g_pHit      = register_cvar("csgo_sounds_hit", "1");
     g_pHs       = register_cvar("csgo_sounds_hs", "1");
     g_pKill     = register_cvar("csgo_sounds_kill", "1");
+    g_pRound    = register_cvar("csgo_sounds_round", "1");
+    g_pBomb     = register_cvar("csgo_sounds_bomb", "1");
     g_pVolume   = register_cvar("csgo_sounds_volume", "0.7");
 
     register_clcmd("say /zvukovi", "CmdSoundsMenu", 0, "- ukljuci/iskljuci zvukove");
@@ -66,6 +85,10 @@ public plugin_init()
 
     // DeathMsg — kill confirm + headshot kill (engine vec svira svoj hs zvuk)
     register_event("DeathMsg", "EvDeathMsg", "ae", "2>0");
+
+    // CS:GO round start cue + bomb planted cue
+    register_logevent("EvRoundStart", 2, "0=World triggered", "1=Round_Start");
+    register_logevent("EvBombPlanted", 3, "2=Planted_The_Bomb");
 
     g_vault = nvault_open("csgo_sounds");
 
@@ -122,6 +145,11 @@ public client_putinserver(id)
     if (nvault_get(g_vault, key, value, charsmax(value)))
     {
         new flags = str_to_num(value);
+
+        // Stariji nvault zapisi nemaju nove kategorije (round/bomb) - upali ih
+        // po defaultu i oznaci novi format.
+        if (!(flags & SAVE_VERSION_BIT))
+            flags |= (1 << CAT_ROUND) | (1 << CAT_BOMB) | SAVE_VERSION_BIT;
 
         for (new i = 0; i < CAT_MAX; i++)
             g_catOn[id][i] = bool:(flags & (1 << i));
@@ -199,6 +227,45 @@ PlaySound(id, const sound[], pitch)
     emit_sound(id, CHAN_ITEM, sound, get_pcvar_float(g_pVolume), ATTN_NONE, 0, pitch);
 }
 
+PlayCue(id, const sound[], pitch)
+{
+    emit_sound(id, CHAN_AUTO, sound, get_pcvar_float(g_pVolume), ATTN_NONE, 0, pitch);
+}
+
+// ---------- CS:GO round / bomb cue zvukovi ----------
+public EvRoundStart()
+{
+    if (!get_pcvar_num(g_pEnabled) || !get_pcvar_num(g_pRound))
+        return;
+
+    // Ne sviraj tokom warmupa (beskonacne runde)
+    if (get_cvar_num("csgo_match_warmup_active"))
+        return;
+
+    new sound[64], idx = random_num(0, SOUND_ROUND_COUNT - 1);
+    copy(sound, charsmax(sound), g_szRoundSounds[idx]);
+
+    new pitch = random_num(98, 102);
+
+    for (new i = 1; i <= get_maxplayers(); i++)
+    {
+        if (is_user_connected(i) && !is_user_hltv(i) && g_catOn[i][CAT_ROUND])
+            PlayCue(i, sound, pitch);
+    }
+}
+
+public EvBombPlanted()
+{
+    if (!get_pcvar_num(g_pEnabled) || !get_pcvar_num(g_pBomb))
+        return;
+
+    for (new i = 1; i <= get_maxplayers(); i++)
+    {
+        if (is_user_connected(i) && !is_user_hltv(i) && g_catOn[i][CAT_BOMB])
+            PlayCue(i, SOUND_BOMB, 100);
+    }
+}
+
 fmtKey(id, buffer[], len, const suffix[])
 {
     static szAuth[35];
@@ -218,6 +285,8 @@ SaveSounds(id)
     for (new i = 0; i < CAT_MAX; i++)
         if (g_catOn[id][i])
             flags |= (1 << i);
+
+    flags |= SAVE_VERSION_BIT;
 
     new value[8];
     num_to_str(flags, value, charsmax(value));

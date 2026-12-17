@@ -22,7 +22,9 @@ native csgo_crosshair_open_menu(id);
 // Per-player setovi (bitovi)
 enum { SET_KILLFLASH = 0, SET_RIGHTHAND, SET_FOV_HIGH, SET_MAX }
 
-new const g_szSetNames[SET_MAX][] = { "Kill flash (efekat na ubistvu)", "Leva ruka (off = leva)", "Veliki FOV (68 stepeni)" };
+#define SETTINGS_VERSION_BIT (1 << 7)
+
+new const g_szSetNames[SET_MAX][] = { "Kill flash (bljesak na ubistvu)", "Desna ruka (viewmodel)", "FOV 68 (CS:GO stil)" };
 
 new bool:g_setOn[MAX_PLAYERS + 1][SET_MAX];
 new g_vault;
@@ -91,8 +93,11 @@ public client_disconnected(id)
 
 public client_putinserver(id)
 {
+    // Defaulti: desna ruka (cl_righthand 1), FOV 90, kill flash OFF
     for (new i = 0; i < SET_MAX; i++)
         g_setOn[id][i] = false;
+
+    g_setOn[id][SET_RIGHTHAND] = true;
 
     new key[32], value[16];
 
@@ -102,9 +107,25 @@ public client_putinserver(id)
     {
         new flags = str_to_num(value);
 
+        // Stariji zapisi nisu cuvali desnu ruku kao default (bit je bio 0)
+        if (!(flags & SETTINGS_VERSION_BIT))
+            flags |= (1 << SET_RIGHTHAND) | SETTINGS_VERSION_BIT;
+
         for (new i = 0; i < SET_MAX; i++)
             g_setOn[id][i] = bool:(flags & (1 << i));
     }
+
+    if (!is_user_bot(id) && !is_user_hltv(id))
+        set_task(1.0, "TaskApplySettings", id);
+}
+
+public TaskApplySettings(id)
+{
+    if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+        return;
+
+    client_cmd(id, "cl_righthand %d", g_setOn[id][SET_RIGHTHAND] ? 1 : 0);
+    client_cmd(id, "default_fov %d", g_setOn[id][SET_FOV_HIGH] ? 68 : 90);
 }
 
 GetKey(id, key[], len)
@@ -126,6 +147,8 @@ SaveSettings(id)
     for (new i = 0; i < SET_MAX; i++)
         if (g_setOn[id][i])
             flags |= (1 << i);
+
+    flags |= SETTINGS_VERSION_BIT;
 
     new key[32], value[12];
 
@@ -269,6 +292,11 @@ public MenuSettingsHandler(id, menu, item)
     }
 
     g_setOn[id][choice] = !g_setOn[id][choice];
+
+    if (choice == SET_RIGHTHAND)
+        client_cmd(id, "cl_righthand %d", g_setOn[id][SET_RIGHTHAND] ? 1 : 0);
+    else if (choice == SET_FOV_HIGH)
+        client_cmd(id, "default_fov %d", g_setOn[id][SET_FOV_HIGH] ? 68 : 90);
 
     client_print_color(id, print_chat, "^4[CS:GO]^1 %s: %s",
         g_szSetNames[choice], g_setOn[id][choice] ? "^3ON^1" : "^3OFF");

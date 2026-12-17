@@ -20,15 +20,25 @@ new g_pKillfeed;
 new g_pDamage;
 new g_pScore;
 new g_pDamageReport;
+new g_pBombTimer;
+new g_pMultiKill;
 
 // Custom (Gl): medju-round pracenje stete po (napadac -> zrtva) za damage report
 new g_dmgGiven[MAX_PLAYERS + 1][MAX_PLAYERS + 1];
 
 // ---- Stanje ----
 new g_streak[MAX_PLAYERS + 1];               // streak ubistava po igracu
+new g_iRoundKills[MAX_PLAYERS + 1];          // multi-kill brojac po rundi
 new g_tScore, g_ctScore;         // rezultat timova
 new g_syncDamage;
 new g_syncScore;
+new g_syncBomb;
+new g_syncMulti;
+
+// CS:GO C4 timer HUD
+#define TASK_BOMB_TIMER 8511
+new bool:g_bBombPlanted;
+new g_iBombSeconds;
 
 public plugin_init()
 {
@@ -38,6 +48,8 @@ public plugin_init()
     g_pDamage   = register_cvar("csgo_hud_damage", "1");
     g_pScore    = register_cvar("csgo_hud_score", "1");
     g_pDamageReport = register_cvar("csgo_hud_damage_report", "1");
+    g_pBombTimer = register_cvar("csgo_hud_bombtimer", "1");
+    g_pMultiKill = register_cvar("csgo_hud_multikill", "1");
 
     // DeathMsg: arg1 killer (index), arg2 victim (index), arg3 headshot, arg4 weapon
     register_event("DeathMsg", "EvDeathMsg", "ae", "2>0");
@@ -51,11 +63,19 @@ public plugin_init()
     // Refresh score HUD-a + damage report na kraju runde
     register_logevent("EvRoundStart", 2, "0=World triggered", "1=Round_Start");
     register_logevent("EvRoundEnd", 2, "0=World triggered", "1=Round_End");
+
+    // CS:GO bomb timer HUD
+    register_logevent("EvBombPlanted", 3, "2=Planted_The_Bomb");
+    register_logevent("EvBombDefused", 3, "2=Bomb_Defused");
+    register_logevent("EvBombExploded", 3, "2=Target_Bombed");
+
     RegisterHam(Ham_Killed, "player", "FwdKilled", 0);
     RegisterHam(Ham_Spawn, "player", "FwdSpawn", 1);
 
     g_syncDamage = CreateHudSyncObj();
     g_syncScore = CreateHudSyncObj();
+    g_syncBomb = CreateHudSyncObj();
+    g_syncMulti = CreateHudSyncObj();
 
     server_print("[CS:GO HUD] v%s inicijalizovan", VERSION);
 }
@@ -63,15 +83,35 @@ public plugin_init()
 // ---------- KILLFEED (CS:GO stil) ----------
 public EvDeathMsg()
 {
-    if (!get_pcvar_num(g_pKillfeed))
-        return PLUGIN_CONTINUE;
-
     new killer = read_data(1);
     new victim = read_data(2);
     new headshot = read_data(3);
     new weapon[32];
 
     read_data(4, weapon, charsmax(weapon));
+
+    // CS:GO multi-kill najave (samo za ljudske igrace, po rundi)
+    if (killer >= 1 && killer <= MAX_PLAYERS)
+    {
+        if (killer != victim && victim >= 1 && victim <= MAX_PLAYERS)
+            g_iRoundKills[victim] = 0;
+
+        if (killer != victim && is_user_connected(killer) && !is_user_bot(killer) && get_pcvar_num(g_pMultiKill))
+        {
+            g_iRoundKills[killer]++;
+
+            switch (g_iRoundKills[killer])
+            {
+                case 2: ShowMultiKill(killer, "DOUBLE KILL");
+                case 3: ShowMultiKill(killer, "TRIPLE KILL");
+                case 4: ShowMultiKill(killer, "QUADRA KILL");
+                case 5: ShowMultiKill(killer, "ACE!");
+            }
+        }
+    }
+
+    if (!get_pcvar_num(g_pKillfeed))
+        return PLUGIN_CONTINUE;
 
     // Samoubistvo / svet — preskoci feed
     if (!killer || killer == victim)
@@ -208,14 +248,124 @@ public FwdTakeDamage(victim, inflictor, attacker, Float:damage, damagebits)
 // ---------- SCORE HUD ----------
 public EvRoundStart()
 {
+    g_bBombPlanted = false;
+    remove_task(TASK_BOMB_TIMER);
+
+    for (new i = 1; i <= MAX_PLAYERS; i++)
+        g_iRoundKills[i] = 0;
+
     if (get_pcvar_num(g_pScore))
         set_task(1.5, "TaskScoreHud");
 }
 
 public EvRoundEnd()
 {
+    g_bBombPlanted = false;
+    remove_task(TASK_BOMB_TIMER);
+
     if (get_pcvar_num(g_pDamageReport))
         set_task(0.5, "TaskDamageReport");
+}
+
+// ---------- CS:GO MULTI-KILL ----------
+stock ShowMultiKill(id, const label[])
+{
+    new name[32];
+    get_user_name(id, name, charsmax(name));
+
+    set_hudmessage(255, 205, 70, -1.0, 0.30, 0, 0.1, 1.8, 0.3, 0.3, -1);
+    ShowSyncHudMsg(0, g_syncMulti, "%s^n%s", name, label);
+}
+
+// ---------- CS:GO BOMB TIMER ----------
+public EvBombPlanted()
+{
+    if (!get_pcvar_num(g_pBombTimer))
+        return;
+
+    g_bBombPlanted = true;
+    g_iBombSeconds = get_cvar_num("mp_c4timer");
+
+    if (g_iBombSeconds <= 0)
+        g_iBombSeconds = 35;
+
+    remove_task(TASK_BOMB_TIMER);
+    ShowBombTimer(true);
+    set_task(1.0, "TaskBombTimer", TASK_BOMB_TIMER, .flags = "b");
+}
+
+public TaskBombTimer()
+{
+    if (!g_bBombPlanted)
+    {
+        remove_task(TASK_BOMB_TIMER);
+        return;
+    }
+
+    g_iBombSeconds--;
+
+    if (g_iBombSeconds <= 0)
+    {
+        g_bBombPlanted = false;
+        remove_task(TASK_BOMB_TIMER);
+        return;
+    }
+
+    ShowBombTimer(false);
+}
+
+stock ShowBombTimer(bool:justPlanted)
+{
+    new r = 255, g = 90, b = 90;
+
+    if (!justPlanted && g_iBombSeconds <= 10)
+    {
+        // Zadnjih 10 sekundi: brzo treperenje crveno/belo
+        g = (g_iBombSeconds % 2) ? 45 : 235;
+        b = (g_iBombSeconds % 2) ? 45 : 235;
+    }
+
+    set_hudmessage(r, g, b, -1.0, 0.20, 0, 0.0, 1.15, 0.0, 0.0, -1);
+
+    for (new i = 1; i <= get_maxplayers(); i++)
+    {
+        if (!is_user_connected(i) || !csgo_get_hud(i))
+            continue;
+
+        if (justPlanted)
+            ShowSyncHudMsg(i, g_syncBomb, "C4 POSTAVLJENA^n%d s", g_iBombSeconds);
+        else
+            ShowSyncHudMsg(i, g_syncBomb, "C4: %d s", g_iBombSeconds);
+    }
+}
+
+stock ShowBombResult(const text[], r, g, b)
+{
+    set_hudmessage(r, g, b, -1.0, 0.20, 0, 0.0, 2.0, 0.2, 0.2, -1);
+
+    for (new i = 1; i <= get_maxplayers(); i++)
+    {
+        if (is_user_connected(i) && csgo_get_hud(i))
+            ShowSyncHudMsg(i, g_syncBomb, "%s", text);
+    }
+}
+
+public EvBombDefused()
+{
+    g_bBombPlanted = false;
+    remove_task(TASK_BOMB_TIMER);
+
+    if (get_pcvar_num(g_pBombTimer))
+        ShowBombResult("BOMBA DEFUSED", 90, 255, 130);
+}
+
+public EvBombExploded()
+{
+    g_bBombPlanted = false;
+    remove_task(TASK_BOMB_TIMER);
+
+    if (get_pcvar_num(g_pBombTimer))
+        ShowBombResult("BOMBA EKSPLODIRALA", 255, 60, 60);
 }
 
 public TaskDamageReport()
