@@ -48,7 +48,9 @@ new const g_szPrecache[][] = {
     "models/csgo_hd/nades/v_c4.mdl"
 };
 
-new const g_szDeployWeapons[][] = { "weapon_hegrenade", "weapon_flashbang", "weapon_smokegrenade", "weapon_c4" };
+// weapon_hegrenade viewmodel (HE/Molotov) postavlja csgo_molotov plugin jer
+// deli entitet za oba tipa; ovde samo ostale granate i C4.
+new const g_szDeployWeapons[][] = { "weapon_flashbang", "weapon_smokegrenade", "weapon_c4" };
 
 new g_iChoiceCt[MAX_PLAYERS + 1];
 new g_iChoiceT[MAX_PLAYERS + 1];

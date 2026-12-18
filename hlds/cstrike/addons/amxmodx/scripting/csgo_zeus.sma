@@ -37,7 +37,7 @@ new const worldModel[] = "models/w_p228.mdl";
 
 new const commandBuy[][] = { "say /zeus", "say_team /zeus", "say /z", "say_team /z", "zeus" };
 
-new Float:gameTime, bool:restarted, zeus, zeusEnabled, zeusPrice, mapBuyBlock, boltSprite;
+new Float:gameTime, zeus, zeusEnabled, zeusPrice, mapBuyBlock, boltSprite;
 
 public plugin_init()
 {
@@ -52,19 +52,19 @@ public plugin_init()
 	RegisterHam(Ham_Item_Deploy, zeusWeaponName, "weapon_item_deploy", 1);
 	RegisterHam(Ham_Weapon_PrimaryAttack, zeusWeaponName, "weapon_primary_attack", 0);
 	RegisterHam(Ham_CS_Item_CanDrop, zeusWeaponName, "weapon_item_can_drop", 0);
-	RegisterHam(Ham_Spawn, "player", "player_spawned", 1);
 
 	register_forward(FM_SetModel, "set_model", 0);
 	register_forward(FM_KeyValue, "key_value", 1);
 
 	register_event("DeathMsg", "event_deathmsg", "a", "2>0");
 	register_event("HLTV", "event_new_round", "a", "1=0", "2=0");
-	register_logevent("event_round_start", 2, "1=Round_Start");
-	register_event("TextMsg", "event_game_restart", "a", "2=#Game_Commencing", "2=#Game_will_restart_in");
 }
 
 public plugin_natives()
+{
 	register_native("csgo_get_user_zeus", "_csgo_get_user_zeus", 1);
+	register_native("csgo_buy_zeus", "_csgo_buy_zeus", 1);
+}
 
 public plugin_precache()
 {
@@ -125,96 +125,98 @@ public client_putinserver(id)
 public client_disconnected(id)
 	rem_bit(id, zeus);
 
-public buy_zeus(id)
+stock PurchaseZeus(id, bool:silent = false)
 {
-	if (!zeusEnabled || !pev_valid(id) || !cs_get_user_buyzone(id) || !is_user_alive(id)) return PLUGIN_HANDLED;
+	if (!zeusEnabled || !is_user_connected(id) || !pev_valid(id) || !is_user_alive(id))
+		return 0;
 
-	new Float:cvarBuyTime = get_cvar_float("mp_buytime"), Float:buyTime;
-
-	static msgText;
-
-	if (!msgText) msgText = get_user_msgid("TextMsg");
-
-	if (cvarBuyTime != -1.0 && !(get_gametime() < gameTime + (buyTime = cvarBuyTime * 60.0))) {
-		new buyTimeText[8];
-
-		num_to_str(floatround(buyTime), buyTimeText, charsmax(buyTimeText));
-
-		message_begin(MSG_ONE, msgText, _, id);
-		write_byte(print_center);
-		write_string("#Cant_buy");
-		write_string(buyTimeText);
-		message_end();
-
-		return PLUGIN_HANDLED;
+	if (get_cvar_num("csgo_mode") != 0)
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Kupovina Zeusa je dostupna samo u Classic rezimu.");
+		return 0;
 	}
 
-	if ((mapBuyBlock == 1 && cs_get_user_team(id) == CS_TEAM_CT) || (mapBuyBlock == 2 && cs_get_user_team(id) == CS_TEAM_T) || mapBuyBlock == 3) {
-		message_begin(MSG_ONE, msgText, _, id);
-		write_byte(print_center);
-
-		if (cs_get_user_team(id) == CS_TEAM_T) write_string("#Cstrike_TitlesTXT_Terrorist_cant_buy");
-		else if (cs_get_user_team(id) == CS_TEAM_CT) write_string("#Cstrike_TitlesTXT_CT_cant_buy");
-
-		message_end();
-
-		return PLUGIN_HANDLED;
+	if (get_cvar_num("csgo_match_warmup_active") || get_cvar_num("csgo_round_knife_active"))
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Kupovina je trenutno iskljucena.");
+		return 0;
 	}
+
+	if (!cs_get_user_buyzone(id))
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Moras biti u buy zoni.");
+		return 0;
+	}
+
+	new Float:cvarBuyTime = get_cvar_float("mp_buytime");
+
+	if (cvarBuyTime != -1.0 && !(get_gametime() < gameTime + cvarBuyTime * 60.0))
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Vreme za kupovinu je isteklo.");
+		return 0;
+	}
+
+	if ((mapBuyBlock == 1 && cs_get_user_team(id) == CS_TEAM_CT) ||
+		(mapBuyBlock == 2 && cs_get_user_team(id) == CS_TEAM_T) ||
+		mapBuyBlock == 3)
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Na ovoj mapi tvoj tim ne moze da kupuje.");
+		return 0;
+	}
+
+	if (get_bit(id, zeus) && user_has_weapon(id, CSW_P228))
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Vec imas Zeus.");
+		return 0;
+	}
+
+	// Stale bit bez entiteta (npr. posle stripa) ne sme da blokira kupovinu.
+	rem_bit(id, zeus);
 
 	new money = cs_get_user_money(id);
 
-	if (money < zeusPrice) {
-		message_begin(MSG_ONE, msgText, _, id);
-		write_byte(print_center);
-		write_string("#Not_Enough_Money");
-		message_end();
-
-		return PLUGIN_HANDLED;
+	if (money < zeusPrice)
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Nemas dovoljno novca: potrebno ^3$%d^1, imas ^3$%d^1.", zeusPrice, money);
+		return 0;
 	}
 
-	if (get_bit(id, zeus)) {
-		message_begin(MSG_ONE, msgText, _, id);
-		write_byte(print_center);
-		write_string("#Already_Have_One");
-		message_end();
+	// Zeus deli weapon_p228 entitet sa P228 pistoljem; ako igrac vec ima
+	// P228, zameni ga Zeusom da ne bi ostao zaglavljen obican P228.
+	if (user_has_weapon(id, CSW_P228))
+		ham_strip_weapon(id, zeusWeaponName);
 
-		return PLUGIN_HANDLED;
-	}
+	cs_set_user_money(id, money - zeusPrice, 1);
 
 	set_bit(id, zeus);
-
-	cs_set_user_money(id, money - zeusPrice);
 
 	fm_give_item(id, zeusWeaponName);
 
 	emit_sound(id, CHAN_AUTO, "items/9mmclip1.wav", VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
 
+	if (!silent)
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Kupljeno: ^3Zeus^1 ($%d).", zeusPrice);
+
+	return 1;
+}
+
+public buy_zeus(id)
+{
+	PurchaseZeus(id, false);
 	return PLUGIN_HANDLED;
 }
 
 public event_deathmsg()
 	rem_bit(read_data(2), zeus);
 
-public event_game_restart()
-	restarted = true;
-
-public event_round_start()
-{
-	// Custom (Gl): zeus bit se resetuje na svakoj rundi — inace igrac koji
-	// je kupio zeus u prethodnoj rundi dobija besplatan zeus svake runde.
-	for (new i = 1; i <= MAX_PLAYERS; i++) rem_bit(i, zeus);
-	gameTime = get_gametime();
-}
-
 public event_new_round()
 {
-	if (restarted) {
-		for (new i; i <= MAX_PLAYERS; i++) {
-			rem_bit(i, zeus);
-		}
+	// HLTV (pocetak nove runde): ocisti zeus pre spawna da igrac koji je
+	// preziveo rundu ne bi dobijao besplatan Zeus svake runde.
+	gameTime = get_gametime();
 
-		restarted = false;
-	}
+	for (new i = 1; i <= MAX_PLAYERS; i++)
+		rem_bit(i, zeus);
 
 	return PLUGIN_CONTINUE;
 }
@@ -265,6 +267,8 @@ public weapon_primary_attack(weapon)
 	FVecIVec(origin, end);
 	FVecIVec(vector, targetOrigin);
 
+	new bool:blocked;
+
 	if (is_user_alive(target) && distance <= ZEUS_DISTANCE) {
 		get_user_origin(target, targetOrigin, 0);
 
@@ -284,14 +288,15 @@ public weapon_primary_attack(weapon)
 			// zid između — prazan hit
 			emit_sound(id, CHAN_WEAPON, sounds[Shoot], VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
 
-			return PLUGIN_CONTINUE;
+			blocked = true;
 		}
 
-		if (get_user_team(id) != get_user_team(target)) {
-			ExecuteHam(Ham_TakeDamage, target, 0, id, 999.0, DMG_SHOCK);
+		if (!blocked && get_user_team(id) != get_user_team(target)) {
+			ExecuteHamB(Ham_TakeDamage, target, 0, id, 999.0, DMG_SHOCK);
 		}
 
-		emit_sound(id, CHAN_WEAPON, sounds[Hit], VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+		if (!blocked)
+			emit_sound(id, CHAN_WEAPON, sounds[Hit], VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
 	} else {
 		emit_sound(id, CHAN_WEAPON, sounds[Shoot], VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
 	}
@@ -318,12 +323,6 @@ public weapon_item_can_drop(weapon)
 	return HAM_SUPERCEDE;
 }
 
-public player_spawned(id)
-	if (get_bit(id, zeus)) set_task(0.1, "player_spawned_post", id);
-
-public player_spawned_post(id)
-	fm_give_item(id, zeusWeaponName);
-
 public set_model(ent, model[])
 {
 	if (!pev_valid(ent) || !zeusEnabled) return FMRES_IGNORED;
@@ -348,7 +347,10 @@ public set_model(ent, model[])
 }
 
 public _csgo_get_user_zeus(id)
-	return get_bit(id, zeus);
+	return (id >= 1 && id <= MAX_PLAYERS && get_bit(id, zeus)) ? 1 : 0;
+
+public _csgo_buy_zeus(id, silent)
+	return PurchaseZeus(id, silent != 0) ? 1 : 0;
 
 stock send_weapon_animation(const id, const animation)
 {

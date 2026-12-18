@@ -202,9 +202,9 @@ GetItemPrice(id, csw)
 		case CSW_SMOKEGRENADE: return 300;
 		case CSW_DEFUSEKIT: return 200;
 		case CSW_MOLOTOV:
-			return (cvar_exists("csgo_molotov_price") && get_cvar_num("csgo_molotov_price") > 0) ? get_cvar_num("csgo_molotov_price") : 400;
+			return (cvar_exists("csgo_molotov_price") && get_cvar_num("csgo_molotov_price") > 0) ? get_cvar_num("csgo_molotov_price") : 500;
 		case CSW_ZEUS:
-			return (cvar_exists("csgo_zeus_price") && get_cvar_num("csgo_zeus_price") > 0) ? get_cvar_num("csgo_zeus_price") : 200;
+			return (cvar_exists("csgo_zeus_price") && get_cvar_num("csgo_zeus_price") > 0) ? get_cvar_num("csgo_zeus_price") : 300;
 	}
 
 	return 0;
@@ -670,6 +670,35 @@ TryPurchase(id, csw)
 		return;
 	}
 
+	// HE/Molotov/Zeus kupujemo direktno preko njihovih plugina (native).
+	// Engine buy komande ne mogu da ih kupe kada vec postoji weapon_hegrenade
+	// (Molotov) ili weapon_p228 entitet, a engclient_cmd ne stize do njihovih
+	// register_clcmd handlera na svim klijentima.
+	switch (csw)
+	{
+		case CSW_HEGRENADE:
+		{
+			if (csgo_buy_hegrenade(id, false))
+				RecordCurrentBuy(id, csw);
+
+			return;
+		}
+		case CSW_MOLOTOV:
+		{
+			if (csgo_buy_molotov(id, false))
+				RecordCurrentBuy(id, csw);
+
+			return;
+		}
+		case CSW_ZEUS:
+		{
+			if (csgo_buy_zeus(id, false))
+				RecordCurrentBuy(id, csw);
+
+			return;
+		}
+	}
+
 	engclient_cmd(id, weaponCommands[csw]);
 	RecordCurrentBuy(id, csw);
 
@@ -721,6 +750,30 @@ DoRebuy(id)
 			engclient_cmd(id, "secammo");
 			RecordCurrentBuy(id, -2);
 			done++;
+		}
+		else if (code == CSW_HEGRENADE)
+		{
+			if (csgo_buy_hegrenade(id, true))
+			{
+				RecordCurrentBuy(id, code);
+				done++;
+			}
+		}
+		else if (code == CSW_MOLOTOV)
+		{
+			if (csgo_buy_molotov(id, true))
+			{
+				RecordCurrentBuy(id, code);
+				done++;
+			}
+		}
+		else if (code == CSW_ZEUS)
+		{
+			if (csgo_buy_zeus(id, true))
+			{
+				RecordCurrentBuy(id, code);
+				done++;
+			}
 		}
 		else if (code > 0 && code <= MAX_BUY_CSW && weaponCommands[code][0])
 		{

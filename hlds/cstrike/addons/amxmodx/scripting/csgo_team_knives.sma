@@ -19,10 +19,11 @@
 #include <csgomod>
 
 #define PLUGIN  "CS:GO Team Knives"
-#define TK_VERSION "1.0"
+#define TK_VERSION "1.1"
 #define AUTHOR  "Gligorije (custom)"
 
-#define TASK_KNIFE 8120
+#define TASK_KNIFE        8120
+#define TASK_KNIFE_DEPLOY 8121
 
 new g_pEnabled;
 new g_pCTName;
@@ -41,7 +42,10 @@ public plugin_init()
     g_pCTName  = register_cvar("csgo_team_knife_ct", "M9 Bayonet | Doppler");
     g_pTName   = register_cvar("csgo_team_knife_t",  "Karambit | Fade");
 
+    register_concmd("csgo_knife_status", "CmdKnifeStatus", ADMIN_ALL, "- prikaz team knife podesavanja i aktivnih nozeva");
+
     RegisterHam(Ham_Spawn, "player", "Ham_Spawn_Post", 1);
+    RegisterHam(Ham_Item_Deploy, "weapon_knife", "Ham_KnifeDeploy_Post", 1);
 }
 
 public plugin_cfg()
@@ -72,6 +76,7 @@ stock ResolveKnifeIds()
 public client_disconnected(id)
 {
     remove_task(id + TASK_KNIFE);
+    remove_task(id + TASK_KNIFE_DEPLOY);
     g_iRetry[id] = 0;
 }
 
@@ -84,7 +89,26 @@ public Ham_Spawn_Post(id)
         return HAM_IGNORED;
 
     g_iRetry[id] = 0;
-    set_task(0.8, "Task_ApplyTeamKnife", id + TASK_KNIFE);
+    remove_task(id + TASK_KNIFE);
+    set_task(0.3, "Task_ApplyTeamKnife", id + TASK_KNIFE);
+
+    return HAM_IGNORED;
+}
+
+// Svaki put kada se knife entitet deployuje (spawn, prelazak na noz, nova
+// nozeva runda, team switch), proveri da li je team default noz ispravan.
+public Ham_KnifeDeploy_Post(ent)
+{
+    new id = pev(ent, pev_owner);
+
+    if (id < 1 || id > MAX_PLAYERS || !is_user_alive(id) || is_user_bot(id) || is_user_hltv(id))
+        return HAM_IGNORED;
+
+    if (!get_pcvar_num(g_pEnabled))
+        return HAM_IGNORED;
+
+    remove_task(id + TASK_KNIFE_DEPLOY);
+    set_task(0.05, "Task_ApplyTeamKnifeDeploy", id + TASK_KNIFE_DEPLOY);
 
     return HAM_IGNORED;
 }
@@ -92,8 +116,21 @@ public Ham_Spawn_Post(id)
 public Task_ApplyTeamKnife(taskid)
 {
     new id = taskid - TASK_KNIFE;
+    ApplyTeamKnife(id);
+}
 
+public Task_ApplyTeamKnifeDeploy(taskid)
+{
+    new id = taskid - TASK_KNIFE_DEPLOY;
+    ApplyTeamKnife(id);
+}
+
+stock ApplyTeamKnife(id)
+{
     if (!is_user_connected(id) || !is_user_alive(id) || is_user_bot(id) || is_user_hltv(id))
+        return;
+
+    if (!get_pcvar_num(g_pEnabled))
         return;
 
     new CsTeams:team = cs_get_user_team(id);
@@ -113,16 +150,56 @@ public Task_ApplyTeamKnife(taskid)
         return;
 
     // Team noz je session-only default: ne upisuje se u inventar/bazu, pa se
-    // ne moze prodati, trejdovati ni ponovo dobiti kroz give_skin (ranije je
-    // svaki spawn trajno dodavao M9 Sapphire / Karambit Fade u csgo_skins).
-    // Ako nalog/skinovi jos nisu ucitani, sacekaj i probaj ponovo.
+    // ne moze prodati, trejdovati ni ponovo dobiti kroz give_skin.
+    // Ako nalog/skinovi jos nisu ucitani, sacekaj i probaj ponovo (do ~10s).
     if (!csgo_apply_default_knife(id, skinId))
     {
-        if (g_iRetry[id]++ < 5)
-            set_task(1.0, "Task_ApplyTeamKnife", id + TASK_KNIFE);
+        if (g_iRetry[id]++ < 20)
+        {
+            remove_task(id + TASK_KNIFE);
+            set_task(0.5, "Task_ApplyTeamKnife", id + TASK_KNIFE);
+        }
 
         return;
     }
 
     g_iRetry[id] = 0;
+
+    new name[32], authid[35];
+    get_user_name(id, name, charsmax(name));
+    get_user_authid(id, authid, charsmax(authid));
+
+    log_to_file("csgo-team-knives.log", "[apply] %s <%s> team=%d active=%d -> skin=%d", name, authid, _:team, active, skinId);
+}
+
+public CmdKnifeStatus(id, level, cid)
+{
+    new ctName[64], tName[64];
+
+    get_pcvar_string(g_pCTName, ctName, charsmax(ctName));
+    get_pcvar_string(g_pTName, tName, charsmax(tName));
+
+    console_print(id, "[TeamKnives] v%s | enabled=%d | CT='%s' (id %d) | T='%s' (id %d)",
+        TK_VERSION, get_pcvar_num(g_pEnabled), ctName, g_iCTSkin, tName, g_iTSkin);
+
+    for (new i = 1; i <= get_maxplayers(); i++)
+    {
+        if (!is_user_connected(i) || is_user_bot(i) || is_user_hltv(i))
+            continue;
+
+        new name[32], active = csgo_get_weapon_skin(i, CSW_KNIFE);
+        new skinName[64];
+        new CsTeams:team = cs_get_user_team(i);
+
+        get_user_name(i, name, charsmax(name));
+
+        if (active > -1)
+            csgo_get_skin_name(i, active, skinName, charsmax(skinName));
+        else
+            copy(skinName, charsmax(skinName), "NONE");
+
+        console_print(id, "  #%d %s team=%d active=%d (%s)", i, name, _:team, active, skinName);
+    }
+
+    return PLUGIN_HANDLED;
 }

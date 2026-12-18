@@ -9,7 +9,7 @@ Glavni folder: `C:\cs16_server` · Server: `192.168.0.22:27015` · Web panel: `h
 - **Custom pluginovi** 67 učitano iz `addons/amxmodx/configs/plugins.ini`; izvori su `scripting/csgo_*.sma` (+ `modules/` include fajlovi za core/ranks/clans/accounts/cases/craft/trade)
 - **MySQL** baza `csgo_mod` (XAMPP). Plugin koristi dedicated `csgo` user (u gitignored `hlds/cstrike/secret.cfg`), web panel SELECT-only `csgo_web` user (gitignored `web/config.php` / `C:\xampp\htdocs\csgo\config.php`)
 - **FastDL**: `sv_downloadurl "http://192.168.0.22/cstrike/"`, `C:\xampp\htdocs\cstrike` se sync-uje iz `hlds\cstrike` kroz `tools/deploy-local.ps1`
-- **Botovi**: YaPB 4.4; `mp_maxplayers 16`, public default 10 botova (Mix fill quota 10)
+- **Botovi**: YaPB 4.4; `mp_maxplayers 16`, public default **12 botova = 6v6** (`yb_quota 12`, `yb_quota_mode normal`), bots se slobodno kreću i igraju (`yb_freeze_bots 0`); tokom aktivnog Mix 5v5 meča quota se privremeno prebacuje na `fill 10`, a posle mix-a se vraća na 12 botova. `yb_autovacate 1` čuva slotove za ljude.
 
 ## Rezimi igre
 Menja se u igri: **M → Igraj i režim → Promeni režim igre** (admin), ili `amx_rezim <0|1|2>`; pamti se u nVault (`csgo_mode.vault`).
@@ -35,7 +35,8 @@ Menja se u igri: **M → Igraj i režim → Promeni režim igre** (admin), ili `
 ## CS:GO feel / UX (novo 2026-12-17)
 - **Jedinstveni meni**: `M` (bind `menu`), `/meni`, `/menu` otvaraju centralni hijerarhijski meni (`csgo_server_menu`): Igraj/Režim, Profil/Napredak, Kupovina/Oprema, Inventar/Trgovina, Klan/Zajednica, Podešavanja, Info/Pomoć, Admin. Svaka kategorija ima `Nazad`; `0` izlazi. Stari duplikat `/meni` iz `csgo_mode` uklonjen.
 - **`/help` / `/pomoc`**: kratak pregled svih komandi u chatu po kategorijama; `csgo_core` više ne otima `/help` za stari skins MOTD.
-- **Buy meni v2** (`csgo_buymenu`): srpski meni sa kategorijama (Pištolji, Sačmarice, SMG, Puške, Oprema, Municija), cenama, trenutnim novcem i buy timerom; **Rebuy** pamti prethodnu kupovinu po igraču (`buy` meni stavka + `rebuy` komanda + `/rebuy` / `/ponovi`); kupovina blokirana u DM/Retakes. `/buy` i `/shop` sada otvaraju weapon buy meni (skin shop je `/skinshop`).
+- **Buy meni v2** (`csgo_buymenu`): srpski meni sa kategorijama (Pištolji, Sačmarice, SMG, Puške, Oprema, Municija), cenama, trenutnim novcem i buy timerom; **Rebuy** pamti prethodnu kupovinu po igraču (`buy` meni stavka + `rebuy` komanda + `/rebuy` / `/ponovi`); kupovina blokirana u DM/Retakes. `/buy` i `/shop` sada otvaraju weapon buy meni (skin shop je `/skinshop`). HE/Molotov/Zeus kupovina ide direktno preko native-a (`csgo_buy_hegrenade`, `csgo_buy_molotov`, `csgo_buy_zeus`) umesto preko `engclient_cmd`, pa radi i kad igrač već ima `weapon_hegrenade`/`weapon_p228` entitet.
+- **Granate (CS:GO 4-slot osećaj)**: HE, Molotov, flash i smoke mogu sve četiri istovremeno. Pošto CS 1.6 klijent/engine ima samo 3 grenade klase, HE i Molotov dele `weapon_hegrenade` entitet uz odvojeno stanje (ammo 2 = oba); dok držiš granatu **`R` menja HE ↔ Molotov**, a kupovina Molotova prvo ili HE prvo određuje koji je podrazumevano izabran. Molotov ima posebnu HUD ikonicu i ime preko `sprites/csgo_hud/molo_w*.spr` + `sprites/csgo_xh/*_molo.txt` manifesta (crosshair v6.2). Zeus se kupuje direktno (native), zamenjuje P228 pistolj ako već postoji; popravljeno je i pucanje kroz zid (Zeus se uvek potroši i ne ispaljuje P228 metak).
 - **Floating damage brojevi** (`csgo_hud`, cvar `csgo_hud_floatdamage`): agregirani brojevi štete (-27, -100 HS) kao `env_sprite` digiti na mestu pogotka, vidljivi samo napadaču (AddToFullPack filter), penju se i fade-uju 0.65s; individualni toggle u `/postavke` → „Floating damage brojevi“ (nVault, default ON). Sprites: `sprites/csgo_dmg/d0..9.spr`, `hs.spr` (generiše `tools/gen-dmg-sprites.py`).
 - **MVP muzika** (`csgo_sounds`): `kit_*.wav` na kraju runde svira samo stvarnom MVP-u runde (najviše fragova među ljudima, bez TK/botova), ne svima.
 - **Prevedeno na srpski**: `data/lang/csgomod.txt` `[en]` blok (506 ključeva: core/ranks/clans/accounts/operations/vip/transfer/assist), hardcoded poruke u `csgo_levels`, `csgo_daily`, `csgo_inventory`, `csgo_transfer`, `csgo_dm` menijima, `csgo_buymenu`, `csgo_server_menu`, kao i MOTD fajlovi `motd/vip_en.txt`, `svip_en.txt`, `ranks_en.txt`, `skins_en.txt`. `amx_client_languages 0` (svi vide srpski), stock scroll/center poruke zamenjene srpskim.
@@ -62,6 +63,7 @@ Plugin `csgo_anticheat.amxx` (v1.0), log detekcija u `addons/amxmodx/logs/csgo-a
 ## Ostali aktivni modovi i sistemi
 - **Ekonomija** (`csgo_economy`): escalating loss bonus, kill rewards, plant/defuse bonus, halftime swap, overtime MR3
 - **Warmup / Match flow** (`csgo_match`): `/ready`, match point najava, top-3 summary na kraju mape
+- **Knife runda** (`csgo_roundinfo` v1.1): posle noževe runde uvek ide kompletan engine reset (`sv_restart 1` / `swapteams`) — timski skor **0:0**, novac na `mp_startmoney` ($800), fragovi/deaths se resetuju; noževa runda se ne računa u ekonomiju, match history ni statistiku (`csgo_round_knife_active` ostaje 1 do prve prave runde). Pobednik bira stranu (ostani/promeni) sa timeoutom 3 s; timeout, ESC ili disconnect = ostani + reset.
 - **Map vote** (`csgo_mapvote`): `/rtv` (60% glasova) i glasanje na kraju mape, `engine_changelevel`
 - **Match history** (`csgo_matchhistory`): tabele `csgo_matches` / `csgo_match_players`, samo računati mečevi (Klasika/Mix/Retakes; bez warmupa, noževe runde, DM-a, botova/HLTV-a); čuva i diskonektovane učesnike preko snapshot-a i na `server_changelevel`; `/lastmatch`, `/matchhistory`, `/mecevi`
 - **Fair-play** (`csgo_fairplay`): lični `/mute` meni (nVault), `amx_gag`/`amx_ungag`, admin `/kazni` meni (gag/slay/kick/ban + istorija), `csgo_punishments` tabela, spam/CAPS filter, team damage/TK slay/kick, i **`csgo_web_punish`** console komanda za web admin panel (target `#userid` ili ime, akcije gag/ungag/slay/kick/ban, upis admin imena)
@@ -69,6 +71,7 @@ Plugin `csgo_anticheat.amxx` (v1.0), log detekcija u `addons/amxmodx/logs/csgo-a
 - **Klanovi**: `/clan` meni, banka (atomski `clan_bank_commit`), nivoi, aplikacije, ratovi (progres killova automatski u igri)
 - **Skinovi / kutije / craft / trade / market**: 390-415 zvaničnih CS:GO skinova, kutije/ključevi, scrap crafting/trade-up, P2P trejd (atomski commit + ledger), market; agent modeli (`/agent`, samo realni CS:GO agenti), team noževi
 - **HD assets**: CS:GO zvukovi (`csgo_hd_sounds`), agent modeli i granate/C4 viewmodeli (`csgo_hd_assets`), clean sniper scope spriteovi, CS2 smoke v2
+- **Team noževi** (`csgo_team_knives` v1.1): CT dobija `M9 Bayonet | Doppler` (skin id 94), T dobija `Karambit | Fade` (skin id 84); session-only default (ne upisuje se u inventar/bazu), poštuje ručno opremljen custom nož. Proverava se na spawn-u **i na svakom deploy-u `weapon_knife`** (novi igrač, team switch, knife runda, `swapteams`), sa retry dok se skinovi ne učitaju; log u `logs/csgo-team-knives.log`, RCON `csgo_knife_status`.
 - **Agent modeli**: CT `csgohd_sas`, `csgohd_urban`; T `csgohd_arctic`, `csgohd_leet`, `csgohd_terror`
 
 ## Web panel (`http://192.168.0.22/csgo/`)
@@ -90,7 +93,7 @@ Stranice:
 - `tools/backup-db.ps1` — mysqldump `csgo_mod` + kopija `secret.cfg` u `backups/` (rotacija 14); scheduled task `CS16-DailyBackup` u 05:00 (trenutno Interactive only — ne radi ako niko nije prijavljen; za SYSTEM treba admin)
 - `tools/send-rcon.ps1` — RCON komande lokalnom serveru (challenge handshake)
 - `tools/rotate-logs.ps1` — arhivira velike logove pre starta
-- `tools/gen-sprites.py`, `tools/gen-dmg-sprites.py` — generatori crosshair/smoke i damage-digit spriteova (GoldSrc SPR v2, pure Python)
+- `tools/gen-sprites.py`, `tools/gen-dmg-sprites.py` — generatori crosshair/smoke, Molotov HUD ikonica (`sprites/csgo_hud/molo_w*.spr`, `_molo` manifesti) i damage-digit spriteova (GoldSrc SPR v2, pure Python)
 - `hlds/cstrike/addons/amxmodx/scripting/compile_all.bat` — kompajlira sve `.sma` u `plugins/*.amxx` (73/73, 0 warning; AMXX compiler 1.10.0.5490)
 - `hlds/start_public.bat` / `start_local.bat` — čekaju MySQL (3306) i Apache (80), rotiraju logove, HLDS se vrti u watchdog petlji (`/HIGH`, `-heapsize 131072`, `+sys_ticrate 1000`, default `csgo_mirage`)
 
@@ -105,7 +108,7 @@ Raniji `bench.log` “spike ~90 ms” nalaz je bio **merenje AMXX repeating task
 - **Dnevni backup**: scheduled task `CS16-DailyBackup` radi samo dok je korisnik prijavljen (Interactive); za non-interactive/SYSTEM je potreban admin privilegije.
 - **XAMPP hardening (opciono)**: MySQL `root` nalog bez lozinke i XAMPP dashboard/phpMyAdmin su dostupni lokalno; preporuka je postaviti root lozinku i ograničiti dashboard/phpMyAdmin na `127.0.0.1`.
 - **CRC mismatch warningi** za engine/server su normalni uz ReHLDS/ReGameDLL.
-- **Testiranje sa ljudskim klijentom**: Mix leave kazna, Retakes loadout meni, buy/rebuy, floating damage brojevi, MVP muzika i web admin kazne su kompajlirani, boot-ovani i DB/RCON testirani; preporučen je kratak live test sa 2+ ljudska klijenta pre javnog puštanja.
+- **Testiranje sa ljudskim klijentom**: Mix leave kazna, Retakes loadout meni, buy/rebuy, floating damage brojevi, MVP muzika, web admin kazne, HE/Molotov/Zeus native kupovina (4 granate) i knife-round reset su kompajlirani, boot-ovani i DB/RCON/bot testirani; preporučen je kratak live test sa 2+ ljudska klijenta (posebno Molotov HUD ikonica + `R` zamena HE ↔ Molotov, team noževi i buy meni) pre javnog puštanja.
 - **FastDL IP**: `sv_downloadurl` i web link koriste LAN IP `192.168.0.22`; za javni server ažurirati u `server.cfg`/`secret.cfg` i `config.php`.
 - **Mape**: `csgo_cobblestone` je uklonjena iz `maps/` (precache limit); velike CS:GO mape zahtevaju `-heapsize 131072`.
 - **`tools/jhlmv/`**: lokalni HLMV alat je gitignored (nije deo server repo-a).

@@ -41,13 +41,33 @@ new const molotovWeaponName[] = "weapon_hegrenade", molotovClassName[] = "moloto
 
 new const commandBuy[][] = { "say /molotov", "say_team /molotov", "say /m", "say_team /m", "molotov" };
 
-new molotovEnabled, molotovPrice, molotov, mapBuyBlock, fireSprite, smokeSprite[2], bool:restarted,
+#define AMMOID_HEGRENADE 12
+#define HE_PRICE 300
+#define TASK_GRENADE_VIEW 8615
+
+new const heViewModel[] = "models/csgo_hd/nades/v_he.mdl";
+new const hePlayerModel[] = "models/p_hegrenade.mdl";
+
+new molotovEnabled, molotovPrice, mapBuyBlock, fireSprite, smokeSprite[2],
 	Float:molotovRadius, Float:molotovFireTime, Float:molotovFireDamage, Float:gameTime;
 new Float:fireDamageTime[MAX_PLAYERS + 1];
+
+// Kombinovani HE + Molotov slot (oba koriste weapon_hegrenade entitet).
+// Engine dozvoljava samo jedan entitet po classname-u, pa ammo broj (1 ili 2)
+// cuva koliko ih igrac jos ima, a ove zastavice cuvaju koji je koji.
+new bool:g_bHasMolotov[MAX_PLAYERS + 1];
+new bool:g_bHasHE[MAX_PLAYERS + 1];
+new bool:g_bSelectMolotov[MAX_PLAYERS + 1];
+new bool:g_bThrowMolotov[MAX_PLAYERS + 1];
+new bool:g_bThrowIntent[MAX_PLAYERS + 1];
+new g_iLastButtons[MAX_PLAYERS + 1];
+new g_fwdSelectedChanged;
 
 public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
+
+	g_fwdSelectedChanged = CreateMultiForward("csgo_molotov_selected_changed", ET_IGNORE, FP_CELL);
 
 	for (new i; i < sizeof commandBuy; i++) register_clcmd(commandBuy[i], "buy_molotov");
 
@@ -60,20 +80,34 @@ public plugin_init()
 	register_event("DeathMsg", "event_deathmsg", "a", "2>0");
 	register_event("HLTV", "event_new_round", "a", "1=0", "2=0");
 	register_logevent("event_round_end", 2, "0=World triggered", "1=Round_End");
-	register_event("TextMsg", "event_game_restart", "a", "2=#Game_Commencing", "2=#Game_will_restart_in");
 
 	register_think(molotovClassName, "think_molotov");
 
 	RegisterHam(Ham_Item_Deploy, molotovWeaponName, "molotov_deploy_model", 1);
-	RegisterHam(Ham_Spawn, "player", "player_spawned", 1);
+	RegisterHam(Ham_Weapon_PrimaryAttack, molotovWeaponName, "molotov_primary_attack", 0);
 
 	register_forward(FM_EmitSound, "sound_emit");
 	register_forward(FM_KeyValue, "key_value", 1);
 	register_forward(FM_SetModel, "set_model", 0);
+	register_forward(FM_CmdStart, "FwdCmdStart", 0);
 }
 
 public plugin_natives()
+{
 	register_native("csgo_get_user_molotov", "_csgo_get_user_molotov", 1);
+	register_native("csgo_is_molotov_selected", "_csgo_is_molotov_selected", 1);
+	register_native("csgo_buy_molotov", "_csgo_buy_molotov", 1);
+	register_native("csgo_buy_hegrenade", "_csgo_buy_hegrenade", 1);
+}
+
+stock NotifyMolotovSelectedChanged(id)
+{
+	if (g_fwdSelectedChanged != INVALID_HANDLE)
+	{
+		new ret;
+		ExecuteForward(g_fwdSelectedChanged, ret, id);
+	}
+}
 
 public plugin_precache()
 {
@@ -132,12 +166,281 @@ public key_value(ent, keyValueId)
 	}
 }
 
+stock GetHEGrenadeAmmo(id)
+	return get_pdata_int(id, OFFSET_AMMO + AMMOID_HEGRENADE, OFFSET_PLAYER_LINUX);
+
+stock SetHEGrenadeAmmo(id, amount)
+	set_pdata_int(id, OFFSET_AMMO + AMMOID_HEGRENADE, amount, OFFSET_PLAYER_LINUX);
+
+stock bool:IsMolotovSelected(id)
+{
+	if (!g_bHasMolotov[id])
+		return false;
+
+	if (!g_bHasHE[id])
+		return true;
+
+	return g_bSelectMolotov[id];
+}
+
+stock ApplyGrenadeViewModel(id)
+{
+	if (IsMolotovSelected(id))
+	{
+		set_pev(id, pev_viewmodel2, models[ViewModel]);
+		set_pev(id, pev_weaponmodel2, models[PlayerModel]);
+	}
+	else
+	{
+		set_pev(id, pev_viewmodel2, heViewModel);
+		set_pev(id, pev_weaponmodel2, hePlayerModel);
+	}
+}
+
+stock RefreshActiveGrenadeView(id)
+{
+	if (!is_user_alive(id))
+		return;
+
+	new ent = get_pdata_cbase(id, OFFSET_ACTIVE_ITEM, OFFSET_PLAYER_LINUX);
+
+	if (ent <= 0 || !pev_valid(ent) || weapon_entity(ent) != CSW_HEGRENADE)
+		return;
+
+	ApplyGrenadeViewModel(id);
+}
+
+stock SyncNadeState(id)
+{
+	if (!is_user_connected(id) || !pev_valid(id) || !is_user_alive(id))
+		return;
+
+	new hasEntity = user_has_weapon(id, CSW_HEGRENADE);
+	new ammo = GetHEGrenadeAmmo(id);
+
+	if (!hasEntity || ammo <= 0)
+	{
+		g_bHasMolotov[id] = false;
+		g_bHasHE[id] = false;
+		g_bSelectMolotov[id] = false;
+		g_bThrowMolotov[id] = false;
+		g_bThrowIntent[id] = false;
+		return;
+	}
+
+	// Spoljno dobijen HE (VIP, pickup, bot autobuy) nije prosao kroz nase
+	// buy funkcije - prepoznaj ga kao HE.
+	if (!g_bHasMolotov[id] && !g_bHasHE[id])
+	{
+		g_bHasHE[id] = true;
+		g_bSelectMolotov[id] = false;
+	}
+
+	// Ako se broj ammo-a i zastavice razisli, zadrzi tip koji je selektovan.
+	if (ammo == 1 && g_bHasMolotov[id] && g_bHasHE[id])
+	{
+		if (g_bSelectMolotov[id])
+			g_bHasHE[id] = false;
+		else
+			g_bHasMolotov[id] = false;
+	}
+
+	if (g_bSelectMolotov[id] && !g_bHasMolotov[id])
+		g_bSelectMolotov[id] = false;
+
+	if (!g_bSelectMolotov[id] && !g_bHasHE[id] && g_bHasMolotov[id])
+		g_bSelectMolotov[id] = true;
+}
+
+stock bool:CanBuyNade(id)
+{
+	if (!is_user_connected(id) || !pev_valid(id) || !is_user_alive(id))
+		return false;
+
+	if (get_cvar_num("csgo_mode") != 0)
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Kupovina granata je dostupna samo u Classic rezimu.");
+		return false;
+	}
+
+	if (get_cvar_num("csgo_match_warmup_active") || get_cvar_num("csgo_round_knife_active"))
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Kupovina je trenutno iskljucena.");
+		return false;
+	}
+
+	if (!cs_get_user_buyzone(id))
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Moras biti u buy zoni.");
+		return false;
+	}
+
+	new Float:cvarBuyTime = get_cvar_float("mp_buytime");
+
+	if (cvarBuyTime != -1.0 && !(get_gametime() < gameTime + cvarBuyTime * 60.0))
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Vreme za kupovinu je isteklo.");
+		return false;
+	}
+
+	if ((mapBuyBlock == 1 && cs_get_user_team(id) == CS_TEAM_CT) ||
+		(mapBuyBlock == 2 && cs_get_user_team(id) == CS_TEAM_T) ||
+		mapBuyBlock == 3)
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Na ovoj mapi tvoj tim ne moze da kupuje.");
+		return false;
+	}
+
+	return true;
+}
+
+stock PurchaseMolotov(id, bool:silent = false)
+{
+	if (!molotovEnabled)
+		return 0;
+
+	if (!CanBuyNade(id))
+		return 0;
+
+	SyncNadeState(id);
+
+	if (g_bHasMolotov[id])
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Vec imas Molotov.");
+		return 0;
+	}
+
+	new money = cs_get_user_money(id);
+	new price = molotovPrice;
+
+	if (money < price)
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Nemas dovoljno novca: potrebno ^3$%d^1, imas ^3$%d^1.", price, money);
+		return 0;
+	}
+
+	cs_set_user_money(id, money - price, 1);
+
+	// Ako vec ima HE entitet, samo povecaj ammo sa 1 na 2.
+	if (g_bHasHE[id] && user_has_weapon(id, CSW_HEGRENADE))
+	{
+		g_bHasMolotov[id] = true;
+		SetHEGrenadeAmmo(id, 2);
+	}
+	else
+	{
+		// Zastavice postavi PRE give_item: Deploy hook moze da se izvrsi
+		// sinhrono tokom dodavanja oruzja i inace bi Molotov prepoznao kao HE.
+		g_bHasHE[id] = false;
+		g_bHasMolotov[id] = true;
+		g_bSelectMolotov[id] = true;
+
+		give_item(id, molotovWeaponName);
+		SetHEGrenadeAmmo(id, 1);
+	}
+
+	// Ako je ranije imao samo HE, zadrzi HE kao izabran (R menja na Molotov);
+	// ako je kupio Molotov prvi, on je automatski izabran.
+	if (!g_bHasHE[id])
+		g_bSelectMolotov[id] = true;
+
+	RefreshActiveGrenadeView(id);
+	NotifyMolotovSelectedChanged(id);
+	emit_sound(id, CHAN_AUTO, "items/9mmclip1.wav", VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+
+	if (!silent)
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Kupljeno: ^3Molotov^1 ($%d).", price);
+
+		if (g_bHasHE[id])
+			client_print_color(id, print_chat, "^4[CS:GO]^1 Imas HE i Molotov - dok drzis granatu pritisni ^3R^1 da zamenis.");
+		else
+			client_print_color(id, print_chat, "^4[CS:GO]^1 Savet: dok drzis granatu, ^3R^1 menja HE/Molotov ako imas oba.");
+	}
+
+	return 1;
+}
+
+stock PurchaseHE(id, bool:silent = false)
+{
+	if (!CanBuyNade(id))
+		return 0;
+
+	SyncNadeState(id);
+
+	if (g_bHasHE[id])
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Vec imas HE granatu.");
+		return 0;
+	}
+
+	new money = cs_get_user_money(id);
+	new price = HE_PRICE;
+
+	if (money < price)
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Nemas dovoljno novca: potrebno ^3$%d^1, imas ^3$%d^1.", price, money);
+		return 0;
+	}
+
+	cs_set_user_money(id, money - price, 1);
+
+	if (g_bHasMolotov[id] && user_has_weapon(id, CSW_HEGRENADE))
+	{
+		g_bHasHE[id] = true;
+		SetHEGrenadeAmmo(id, 2);
+	}
+	else
+	{
+		// Zastavice pre give_item (isti razlog kao kod Molotova).
+		g_bHasMolotov[id] = false;
+		g_bHasHE[id] = true;
+		g_bSelectMolotov[id] = false;
+
+		give_item(id, molotovWeaponName);
+		SetHEGrenadeAmmo(id, 1);
+	}
+
+	g_bHasHE[id] = true;
+
+	if (!g_bHasMolotov[id])
+		g_bSelectMolotov[id] = false;
+
+	RefreshActiveGrenadeView(id);
+	NotifyMolotovSelectedChanged(id);
+	emit_sound(id, CHAN_AUTO, "items/9mmclip1.wav", VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+
+	if (!silent)
+	{
+		client_print_color(id, print_chat, "^4[CS:GO]^1 Kupljeno: ^3HE granata^1 ($%d).", price);
+
+		if (g_bHasMolotov[id])
+			client_print_color(id, print_chat, "^4[CS:GO]^1 Imas HE i Molotov - dok drzis granatu pritisni ^3R^1 da zamenis.");
+	}
+
+	return 1;
+}
+
 public client_putinserver(id)
-	rem_bit(id, molotov);
+{
+	g_bHasMolotov[id] = false;
+	g_bHasHE[id] = false;
+	g_bSelectMolotov[id] = false;
+	g_bThrowMolotov[id] = false;
+	g_bThrowIntent[id] = false;
+	g_iLastButtons[id] = 0;
+	remove_task(id + TASK_GRENADE_VIEW);
+}
 
 public client_disconnected(id)
 {
-	rem_bit(id, molotov);
+	g_bHasMolotov[id] = false;
+	g_bHasHE[id] = false;
+	g_bSelectMolotov[id] = false;
+	g_bThrowMolotov[id] = false;
+	g_bThrowIntent[id] = false;
+	g_iLastButtons[id] = 0;
+	remove_task(id + TASK_GRENADE_VIEW);
 
 	remove_molotovs(id);
 	remove_fires(id);
@@ -147,68 +450,7 @@ public client_disconnected(id)
 
 public buy_molotov(id)
 {
-	if (!molotovEnabled || !pev_valid(id) || !cs_get_user_buyzone(id) || !is_user_alive(id)) return PLUGIN_HANDLED;
-
-	new Float:cvarBuyTime = get_cvar_float("mp_buytime"), Float:buyTime;
-
-	static msgText;
-
-	if (!msgText) msgText = get_user_msgid("TextMsg");
-
-	if (cvarBuyTime != -1.0 && !(get_gametime() < gameTime + (buyTime = cvarBuyTime * 60.0))) {
-		new buyTimeText[8];
-
-		num_to_str(floatround(buyTime), buyTimeText, charsmax(buyTimeText));
-
-		message_begin(MSG_ONE, msgText, _, id);
-		write_byte(print_center);
-		write_string("#Cant_buy");
-		write_string(buyTimeText);
-		message_end();
-
-		return PLUGIN_HANDLED;
-	}
-
-	if ((mapBuyBlock == 1 && cs_get_user_team(id) == CS_TEAM_CT) || (mapBuyBlock == 2 && cs_get_user_team(id) == CS_TEAM_T) || mapBuyBlock == 3) {
-		message_begin(MSG_ONE, msgText, _, id);
-		write_byte(print_center);
-
-		if (cs_get_user_team(id) == CS_TEAM_T) write_string("#Cstrike_TitlesTXT_Terrorist_cant_buy");
-		else if (cs_get_user_team(id) == CS_TEAM_CT) write_string("#Cstrike_TitlesTXT_CT_cant_buy");
-
-		message_end();
-
-		return PLUGIN_HANDLED;
-	}
-
-	new money = cs_get_user_money(id);
-
-	if (money < molotovPrice) {
-		message_begin(MSG_ONE, msgText, _, id);
-		write_byte(print_center);
-		write_string("#Not_Enough_Money");
-		message_end();
-
-		return PLUGIN_HANDLED;
-	}
-
-	if (get_bit(id, molotov)) {
-		message_begin(MSG_ONE, msgText, _, id);
-		write_byte(print_center);
-		write_string("#Cannot_Carry_Anymore");
-		message_end();
-
-		return PLUGIN_HANDLED;
-	}
-
-	cs_set_user_money(id, cs_get_user_money(id) - molotovPrice);
-
-	set_bit(id, molotov);
-
-	give_item(id, molotovWeaponName);
-
-	emit_sound(id, CHAN_AUTO, "items/9mmclip1.wav", VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
-
+	PurchaseMolotov(id, false);
 	return PLUGIN_HANDLED;
 }
 
@@ -216,25 +458,32 @@ public event_deathmsg()
 {
 	new victim = read_data(2);
 
-	if (is_user_connected(victim)) {
-		rem_bit(victim, molotov);
+	if (victim >= 1 && victim <= MAX_PLAYERS)
+	{
+		g_bHasMolotov[victim] = false;
+		g_bHasHE[victim] = false;
+		g_bSelectMolotov[victim] = false;
+		g_bThrowMolotov[victim] = false;
+		g_bThrowIntent[victim] = false;
+		remove_task(victim + TASK_GRENADE_VIEW);
 	}
 }
-
-public event_game_restart()
-	restarted = true;
 
 public event_new_round()
 {
 	gameTime = get_gametime();
 
-	if (!molotovEnabled) return PLUGIN_CONTINUE;
-
-	if (restarted) {
-		for (new i; i <= MAX_PLAYERS; i++) rem_bit(i, molotov);
-
-		restarted = false;
+	for (new i = 1; i <= MAX_PLAYERS; i++)
+	{
+		g_bHasMolotov[i] = false;
+		g_bHasHE[i] = false;
+		g_bSelectMolotov[i] = false;
+		g_bThrowMolotov[i] = false;
+		g_bThrowIntent[i] = false;
+		remove_task(i + TASK_GRENADE_VIEW);
 	}
+
+	if (!molotovEnabled) return PLUGIN_CONTINUE;
 
 	remove_molotovs();
 	remove_fires();
@@ -264,31 +513,87 @@ public molotov_deploy_model(weapon)
 
 	new id = get_pdata_cbase(weapon, OFFSET_PLAYER, OFFSET_ITEM_LINUX);
 
-	if (!molotovEnabled || !pev_valid(id) || !is_user_alive(id) || !get_bit(id, molotov)) return HAM_IGNORED;
+	if (!pev_valid(id) || !is_user_alive(id)) return HAM_IGNORED;
 
-	set_pev(id, pev_viewmodel2, models[ViewModel]);
-	set_pev(id, pev_weaponmodel2, models[PlayerModel]);
+	SyncNadeState(id);
+	ApplyGrenadeViewModel(id);
 
 	return HAM_IGNORED;
 }
 
-public player_spawned(id)
+// Zapamti koji se tip granate (HE ili Molotov) trenutno baca. Engine
+// weapon_hegrenade entitet je zajednicki za oba tipa.
+public molotov_primary_attack(weapon)
 {
-	if (!get_bit(id, molotov)) return;
+	if (pev_valid(weapon) != VALID_PDATA) return HAM_IGNORED;
 
-	set_task(0.1, "player_spawned_post", id);
+	new id = get_pdata_cbase(weapon, OFFSET_PLAYER, OFFSET_ITEM_LINUX);
+
+	if (!pev_valid(id) || !is_user_alive(id)) return HAM_IGNORED;
+
+	SyncNadeState(id);
+
+	if (GetHEGrenadeAmmo(id) <= 0)
+	{
+		g_bThrowMolotov[id] = false;
+		return HAM_IGNORED;
+	}
+
+	g_bThrowMolotov[id] = IsMolotovSelected(id);
+	g_bThrowIntent[id] = true;
+
+	return HAM_IGNORED;
 }
 
-public player_spawned_post(id)
+// Toggle HE <-> Molotov dok igrac drzi granatu i ima oba tipa (R / reload).
+public FwdCmdStart(id, uc_handle, seed)
 {
-	if (!is_user_alive(id)) return;
+	new buttons = get_uc(uc_handle, UC_Buttons);
+	new oldButtons = g_iLastButtons[id];
+	g_iLastButtons[id] = buttons;
 
-	give_item(id, molotovWeaponName);
+	if (!(buttons & IN_RELOAD) || (oldButtons & IN_RELOAD))
+		return FMRES_IGNORED;
+
+	if (!is_user_alive(id))
+		return FMRES_IGNORED;
+
+	SyncNadeState(id);
+
+	if (!g_bHasMolotov[id] || !g_bHasHE[id])
+		return FMRES_IGNORED;
+
+	new ent = get_pdata_cbase(id, OFFSET_ACTIVE_ITEM, OFFSET_PLAYER_LINUX);
+
+	if (ent <= 0 || !pev_valid(ent) || weapon_entity(ent) != CSW_HEGRENADE)
+		return FMRES_IGNORED;
+
+	g_bSelectMolotov[id] = !g_bSelectMolotov[id];
+
+	ApplyGrenadeViewModel(id);
+	NotifyMolotovSelectedChanged(id);
+
+	client_print_color(id, print_chat, "^4[CS:GO]^1 Izabrana granata: ^3%s^1 (R za zamenu).",
+		g_bSelectMolotov[id] ? "Molotov" : "HE");
+
+	return FMRES_IGNORED;
+}
+
+public TaskRefreshGrenadeView(taskid)
+{
+	new id = taskid - TASK_GRENADE_VIEW;
+
+	if (!is_user_alive(id))
+		return;
+
+	SyncNadeState(id);
+	RefreshActiveGrenadeView(id);
+	NotifyMolotovSelectedChanged(id);
 }
 
 public set_model(ent, model[])
 {
-	if (!pev_valid(ent) || !molotovEnabled) return FMRES_IGNORED;
+	if (!pev_valid(ent)) return FMRES_IGNORED;
 
 	static className[9];
 
@@ -298,7 +603,47 @@ public set_model(ent, model[])
 
 	new id = pev(ent, pev_owner);
 
-	if (!is_user_connected(id) || !pev_valid(id) || !get_bit(id, molotov)) return FMRES_IGNORED;
+	if (!is_user_connected(id) || !pev_valid(id)) return FMRES_IGNORED;
+
+	// Ako Hook PrimaryAttack nije stigao (npr. direktan execute), padni na
+	// trenutno selektovani tip.
+	new bool:throwMolotov = molotovEnabled && (g_bThrowIntent[id] ? g_bThrowMolotov[id] : IsMolotovSelected(id));
+	g_bThrowIntent[id] = false;
+
+	// HE granata (ili spoljni throw bez naseg molotov stanja): samo skini HE.
+	if (!throwMolotov)
+	{
+		if (g_bHasHE[id])
+		{
+			g_bHasHE[id] = false;
+
+			if (g_bHasMolotov[id])
+			{
+				g_bSelectMolotov[id] = true;
+				set_task(0.75, "TaskRefreshGrenadeView", id + TASK_GRENADE_VIEW);
+			}
+			else
+			{
+				g_bSelectMolotov[id] = false;
+			}
+		}
+
+		return FMRES_IGNORED;
+	}
+
+	// Bacen je Molotov: skini ga iz inventara i pretvori letecu granatu.
+	g_bThrowMolotov[id] = false;
+	g_bHasMolotov[id] = false;
+
+	if (g_bHasHE[id])
+	{
+		g_bSelectMolotov[id] = false;
+		set_task(0.75, "TaskRefreshGrenadeView", id + TASK_GRENADE_VIEW);
+	}
+	else
+	{
+		g_bSelectMolotov[id] = false;
+	}
 
 	set_pev(ent, pev_dmgtime, 9999.0);
 	set_pev(ent, pev_team, get_user_team(id));
@@ -338,8 +683,6 @@ stock molotov_explode(entMolotov)
 	new owner = pev(entMolotov, pev_owner);
 
 	if (!pev_valid(owner)) return;
-
-	rem_bit(owner, molotov);
 
 	new Float:origin[3];
 
@@ -691,4 +1034,13 @@ stock Float:distance_to_floor(Float:start[3], ignoremonsters = 1)
 
 
 public _csgo_get_user_molotov(id)
-	return get_bit(id, molotov);
+	return (id >= 1 && id <= MAX_PLAYERS && g_bHasMolotov[id]) ? 1 : 0;
+
+public _csgo_is_molotov_selected(id)
+	return (id >= 1 && id <= MAX_PLAYERS && IsMolotovSelected(id)) ? 1 : 0;
+
+public _csgo_buy_molotov(id, silent)
+	return PurchaseMolotov(id, silent != 0) ? 1 : 0;
+
+public _csgo_buy_hegrenade(id, silent)
+	return PurchaseHE(id, silent != 0) ? 1 : 0;

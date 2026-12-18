@@ -175,9 +175,9 @@ public plugin_cfg()
         g_iResUntil[i] = 0;
     }
 
-    // Vrati YaPB na default public quota (mix koristi fill 10 dok traje)
+    // Vrati YaPB na default public quota (6v6 = 12 botova; mix koristi fill 10 dok traje)
     server_cmd("yb_quota_mode normal");
-    server_cmd("yb_quota 10");
+    server_cmd("yb_quota 12");
     server_cmd("yb_autovacate 1");
 }
 
@@ -437,7 +437,7 @@ stock RestoreMixCvars()
     set_cvar_num("mp_autoteambalance", 1);
     set_cvar_num("mp_limitteams", 2);
     server_cmd("yb_quota_mode normal");
-    server_cmd("yb_quota 10");
+    server_cmd("yb_quota 12");
     server_cmd("yb_autovacate 1");
 }
 

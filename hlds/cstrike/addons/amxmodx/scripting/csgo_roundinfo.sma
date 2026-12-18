@@ -11,7 +11,7 @@
 #include <hamsandwich>
 
 #define PLUGIN "CS:GO Round Info"
-#define VERSION "1.0"
+#define VERSION "1.1"
 #define AUTHOR "Gligorije (custom)"
 
 new g_pKnifeRound, g_pMvp, g_pDamageInfo;
@@ -21,11 +21,15 @@ new bool:g_bKnifeRound, g_bBlockBuy;
 new g_iRound;
 
 // Knife round side-choice state (winning team decides stay/switch)
-#define KNIFE_CHOICE_TIMEOUT 12
+// Timeout mora biti kraci od round_restart_delay (5s) da kompletan reset
+// (0:0, $mp_startmoney) stigne pre prirodnog pocetka prve prave runde.
+#define KNIFE_CHOICE_TIMEOUT 3
 #define TASK_WARMUP_WATCH 7688
 #define TASK_KNIFE_ENFORCE 7691
+#define TASK_KNIFE_AUTORESOLVE 7692
 new g_iKnifeWinnerId;
 new bool:g_bKnifeChoicePending;
+new bool:g_bKnifeAwaitingReset;
 new g_knifeMenu;
 
 // Warmup: csgo_match upali csgo_match_warmup_active ~6s posle cfg-a, pa prave
@@ -110,7 +114,11 @@ public OnConfigsExecuted()
     g_iRound = 0;
     g_bKnifeRound = false;
     g_bBlockBuy = false;
+    g_bKnifeAwaitingReset = false;
     g_bWarmupSeen = false;
+
+    remove_task(TASK_KNIFE_ENFORCE);
+    remove_task(TASK_KNIFE_AUTORESOLVE);
 
     ClearKnifeChoice(false);
 
@@ -170,24 +178,52 @@ FindTeamRepresentative(team)
     return bestId;
 }
 
-// Izvrsi izbor strane. swap=true -> swapteams (jedan restart);
-// defaulted=true -> bez restarta (runda vec ide dalje).
+// Izvrsi izbor strane. Uvek ide kompletan engine reset (m_bCompleteReset):
+// swapteams -> sv_restartround 1, "ostani" -> sv_restart 1. To resetuje
+// timski skor na 0:0, statistiku igraca i novac na mp_startmoney (800).
 ApplyKnifeChoice(bool:swap, bool:defaulted)
 {
+    remove_task(TASK_KNIFE_AUTORESOLVE);
+
+    g_bKnifeChoicePending = false;
+    g_bKnifeAwaitingReset = false;
+    g_knifeMenu = 0;
+
     if (swap)
     {
         server_cmd("swapteams");
-        client_print(0, print_chat, "[CS:GO] Pobednik je izabrao promenu strana.");
-    }
-    else if (defaulted)
-    {
-        client_print(0, print_chat, "[CS:GO] Nema izbora strane - ostaje ista.");
+        client_print(0, print_chat, "[CS:GO] Pobednik je izabrao promenu strana. Rezultat je resetovan na 0:0.");
     }
     else
     {
         server_cmd("sv_restart 1");
-        client_print(0, print_chat, "[CS:GO] Pobednik ostaje na istoj strani.");
+
+        if (defaulted)
+            client_print(0, print_chat, "[CS:GO] Nema izbora strane - ostaje ista. Rezultat je resetovan na 0:0.");
+        else
+            client_print(0, print_chat, "[CS:GO] Pobednik ostaje na istoj strani. Rezultat je resetovan na 0:0.");
     }
+}
+
+// Prinudni default "ostani" + kompletan reset ako pobednik nije izabrao na
+// vreme, ako je izasao, ili ako je prirodna nova runda vec pocela.
+ResolveKnifeDefault()
+{
+    remove_task(TASK_KNIFE_AUTORESOLVE);
+
+    if (g_bKnifeChoicePending || g_knifeMenu)
+        ClearKnifeChoice(false);
+
+    if (g_bKnifeAwaitingReset)
+        ApplyKnifeChoice(false, true);
+}
+
+public TaskKnifeAutoResolve()
+{
+    if (!g_bKnifeAwaitingReset)
+        return;
+
+    ResolveKnifeDefault();
 }
 
 // Zatvori/zaboravi otvoreni meni za izbor strane.
@@ -218,7 +254,13 @@ public evGameStarting()
     g_bKnifeRound = false;
     g_bBlockBuy = false;
 
-    ClearKnifeChoice(false);
+    if (!g_bKnifeAwaitingReset)
+        ClearKnifeChoice(false);
+    else if (g_bKnifeChoicePending || g_knifeMenu)
+    {
+        // Meni vise nije validan posle Game_Commencinga - task resava default.
+        ClearKnifeChoice(false);
+    }
 }
 
 public BlockBuy(id)
@@ -290,8 +332,16 @@ public FwdKilled(victim, attacker, shouldgib)
 
 public EvRoundStart()
 {
-    // Ako je izbor strane ostao otvoren a nova runda je vec pocela, default je
-    // "ostani" (bez dodatnog restarta - runda vec traje).
+    // Ako je izbor strane ostao otvoren a nova runda je vec pocela, moramo
+    // prinudno "ostani" + kompletan reset; inace bi prirodna runda zadrzala
+    // knife skor i novac. Ovaj RoundStart preskacemo - cistu rundu restartuje
+    // sv_restart 1 iz ResolveKnifeDefault().
+    if (g_bKnifeAwaitingReset)
+    {
+        ResolveKnifeDefault();
+        return;
+    }
+
     if (g_bKnifeChoicePending)
         ClearKnifeChoice(true);
 
@@ -430,10 +480,15 @@ public EvRoundEnd()
         return;
     }
 
+    new bool:wasKnifeRound = g_bKnifeRound;
+
     if (g_bKnifeRound)
     {
         g_bKnifeRound = false;
         g_bBlockBuy = false;
+        g_bKnifeAwaitingReset = true;
+
+        remove_task(TASK_KNIFE_ENFORCE);
 
         new winTeam = GetKnifeRoundWinnerTeam();
         new bestId = winTeam ? FindTeamRepresentative(winTeam) : 0;
@@ -447,21 +502,33 @@ public EvRoundEnd()
                 winTeam == 1 ? "T" : "CT", szName);
 
             ShowKnifeWinnerMenu(bestId);
+
+            // Safety-net ako menu timeout callback ne stigne na vreme.
+            set_task(float(KNIFE_CHOICE_TIMEOUT) + 0.3, "TaskKnifeAutoResolve", TASK_KNIFE_AUTORESOLVE);
         }
         else
         {
-            client_print(0, print_chat, "[CS:GO] Nozeva runda gotova bez izbora strane. Sledi obicna runda.");
+            client_print(0, print_chat, "[CS:GO] Nozeva runda gotova bez izbora strane. Sledi cista runda (0:0, $%d).",
+                get_cvar_num("mp_startmoney"));
+
+            set_task(0.2, "TaskKnifeAutoResolve", TASK_KNIFE_AUTORESOLVE);
         }
     }
 
     // Knife runda je zavrsena — nagrade su opet dozvoljene
-    set_cvar_num("csgo_round_knife_active", 0);
+    // NAPOMENA: csgo_round_knife_active se NE gasi ovde. Ostaje 1 do prvog
+    // EvRoundStart prave runde (posle kompletnog reseta), da bi svi pluginovi
+    // koji slusaju Round_End (ekonomija, match history, statistika) sigurno
+    // preskocili knife rundu bez obzira na redosled izvrsavanja.
 
-    if (get_pcvar_num(g_pMvp))
-        ReportMvp();
+    if (!wasKnifeRound)
+    {
+        if (get_pcvar_num(g_pMvp))
+            ReportMvp();
 
-    if (get_pcvar_num(g_pDamageInfo))
-        ReportDamage();
+        if (get_pcvar_num(g_pDamageInfo))
+            ReportDamage();
+    }
 
     ResetRoundStats();
 }
@@ -570,5 +637,8 @@ public client_disconnected(id)
 {
     // Pobednik je izasao pre izbora strane — default "ostani".
     if (g_bKnifeChoicePending && id == g_iKnifeWinnerId)
-        ClearKnifeChoice(true);
+    {
+        ClearKnifeChoice(false);
+        ApplyKnifeChoice(false, true);
+    }
 }

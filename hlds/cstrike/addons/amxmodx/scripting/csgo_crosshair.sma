@@ -27,8 +27,10 @@
 #include <cstrike>
 #include <nvault>
 
+native csgo_is_molotov_selected(id);
+
 #define PLUGIN  "CS:GO Crosshair"
-#define VERSION "6.1"
+#define VERSION "6.2"
 #define AUTHOR  "Gligorije (custom)"
 
 #define TASK_SYNC   8400
@@ -173,8 +175,15 @@ public plugin_precache()
         {
             formatex(path, charsmax(path), "sprites/csgo_xh/m%02d_%s.txt", s + 1, g_szSpriteColor[c]);
             precache_generic(path);
+
+            formatex(path, charsmax(path), "sprites/csgo_xh/m%02d_%s_molo.txt", s + 1, g_szSpriteColor[c]);
+            precache_generic(path);
         }
     }
+
+    // Custom Molotov HUD weapon ikonica (320 + 640) za molotov manifeste.
+    precache_generic("sprites/csgo_hud/molo_w.spr");
+    precache_generic("sprites/csgo_hud/molo_w_hd.spr");
 }
 
 public plugin_natives()
@@ -252,6 +261,17 @@ public Event_CurWeapon(id)
     }
 }
 
+// csgo_molotov plugin javi kad se promeni izabrana granata (HE <-> Molotov),
+// da odmah ucitamo Molotov HUD manifest sa posebnom ikonicom.
+public csgo_molotov_selected_changed(id)
+{
+    if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+        return;
+
+    if (get_user_weapon(id) == CSW_HEGRENADE)
+        SyncWeapon(id, false);
+}
+
 stock SetDefaults(id)
 {
     g_iStyle[id]    = 0;                        // ZywOo
@@ -269,9 +289,20 @@ stock bool:IsSniperName(const name[])
          || equal(name, "weapon_g3sg1") || equal(name, "weapon_sg550"));
 }
 
+stock bool:IsActiveMolotov(id)
+{
+    if (!is_user_connected(id) || get_user_weapon(id) != CSW_HEGRENADE)
+        return false;
+
+    return csgo_is_molotov_selected(id) ? true : false;
+}
+
 stock GetManifestName(id, buf[], len)
 {
-    formatex(buf, len, "csgo_xh/m%02d_%s", g_iStyle[id] + 1, g_szSpriteColor[g_iColorIdx[id]]);
+    if (IsActiveMolotov(id))
+        formatex(buf, len, "csgo_xh/m%02d_%s_molo", g_iStyle[id] + 1, g_szSpriteColor[g_iColorIdx[id]]);
+    else
+        formatex(buf, len, "csgo_xh/m%02d_%s", g_iStyle[id] + 1, g_szSpriteColor[g_iColorIdx[id]]);
 }
 
 stock Msg_SetFOV(id, fovDeg)

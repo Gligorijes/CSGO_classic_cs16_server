@@ -36,6 +36,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPRITES = os.path.join(ROOT, "hlds", "cstrike", "sprites")
 XH_DIR = os.path.join(SPRITES, "csgo_xh")
+HUD_DIR = os.path.join(SPRITES, "csgo_hud")
 
 # GoldSrc texFormat
 FMT_ADDITIVE = 1
@@ -171,13 +172,154 @@ autoaim\t\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
 zoom\t\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
 zoom_autoaim\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
 weapon\t\t\t640 640hud2\t0\t90  170\t45
-weapon_s\t\t640 640hud5\t0\t90  170\t45
+weapon_s\t\t\t640 640hud5\t0\t90  170\t45
 ammo\t\t\t640 640hud7\t120\t72\t24\t24
 crosshair\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
 autoaim\t\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
 zoom\t\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
 zoom_autoaim\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
 """
+
+
+HUD_MANIFEST_MOLO_TEMPLATE = """\
+14
+weapon\t\t\t320 csgo_hud/molo_w\t0\t0\t80\t20
+weapon_s\t\t320 csgo_hud/molo_w\t0\t0\t80\t20
+ammo\t\t\t320 640hud7\t120\t72\t24\t24
+crosshair\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
+autoaim\t\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
+zoom\t\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
+zoom_autoaim\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
+weapon\t\t\t640 csgo_hud/molo_w_hd\t0\t0\t170\t45
+weapon_s\t\t640 csgo_hud/molo_w_hd\t0\t0\t170\t45
+ammo\t\t\t640 640hud7\t120\t72\t24\t24
+crosshair\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
+autoaim\t\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
+zoom\t\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
+zoom_autoaim\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
+"""
+
+
+def gen_molotov_icon_pixels(w, h):
+    """Pixel-art Molotov bottle (tilted horizontal bottle + rag + flame) for HUD."""
+    # colors are palette indices; 255 = transparent (ALPHATEST)
+    OUTLINE = 1
+    BOTTLE = 2
+    BOTTLE_HI = 3
+    BOTTLE_DK = 10
+    LABEL = 4
+    LABEL_RED = 5
+    RAG = 6
+    RAG_DK = 11
+    FLAME_OUT = 7
+    FLAME_MID = 8
+    FLAME_CORE = 9
+
+    def in_rrect(lx, ly, x0, y0, x1, y1, r, grow=0.0):
+        x0 -= grow; y0 -= grow; x1 += grow; y1 += grow; r += grow
+        if r < 0.01:
+            r = 0.01
+        cx = (x0 + x1) * 0.5; cy = (y0 + y1) * 0.5
+        hx = (x1 - x0) * 0.5 - r; hy = (y1 - y0) * 0.5 - r
+        if hx < 0.0: hx = 0.0
+        if hy < 0.0: hy = 0.0
+        dx = abs(lx - cx) - hx
+        dy = abs(ly - cy) - hy
+        if dx < 0.0: dx = 0.0
+        if dy < 0.0: dy = 0.0
+        return dx * dx + dy * dy <= r * r
+
+    def in_circle(lx, ly, cx, cy, r, grow=0.0):
+        rr = r + grow
+        dx = lx - cx; dy = ly - cy
+        return dx * dx + dy * dy <= rr * rr
+
+    flame_out = ((64.0, 10.0, 4.4), (67.5, 7.6, 3.5), (69.0, 12.1, 3.4),
+                 (72.0, 9.6, 2.8), (66.0, 5.2, 2.2), (73.2, 13.0, 2.1))
+    flame_mid = ((64.2, 10.1, 2.9), (67.8, 8.0, 2.3), (69.0, 11.8, 2.1),
+                 (71.6, 9.8, 1.6))
+    flame_core = ((64.2, 10.1, 1.5), (66.4, 8.7, 1.0))
+
+    def shape(lx, ly, grow=0.0):
+        if in_rrect(lx, ly, 11.0, 4.6, 47.5, 15.4, 2.6, grow):
+            return "body"
+        if in_rrect(lx, ly, 46.5, 7.2, 55.5, 12.8, 1.3, grow):
+            return "neck"
+        if in_rrect(lx, ly, 53.8, 5.0, 61.0, 15.0, 1.6, grow):
+            return "rag"
+        for (cx, cy, r) in flame_out:
+            if in_circle(lx, ly, cx, cy, r, grow):
+                return "flame"
+        return None
+
+    px = bytearray([255]) * (w * h)
+    for y in range(h):
+        for x in range(w):
+            lx = (x + 0.5) * 80.0 / w
+            ly = (y + 0.5) * 20.0 / h
+            kind = shape(lx, ly, 0.0)
+            if kind is None:
+                if shape(lx, ly, 0.85) is not None:
+                    px[y * w + x] = OUTLINE
+                continue
+
+            col = None
+            # flame layers (drawn on top of rag/neck)
+            if any(in_circle(lx, ly, cx, cy, r) for (cx, cy, r) in flame_core):
+                col = FLAME_CORE
+            elif any(in_circle(lx, ly, cx, cy, r) for (cx, cy, r) in flame_mid):
+                col = FLAME_MID
+            elif kind == "flame":
+                col = FLAME_OUT
+
+            if col is None and kind == "rag":
+                col = RAG_DK if (int(ly * 2) % 2 == 0 or lx > 59.4) else RAG
+            elif col is None and kind == "neck":
+                col = BOTTLE_DK if ly < 8.6 or ly > 11.6 else BOTTLE
+            elif col is None and kind == "body":
+                # label + red stripe on bottle
+                if in_rrect(lx, ly, 19.5, 6.8, 35.5, 13.8, 1.1):
+                    if 26.0 <= lx <= 29.2:
+                        col = LABEL_RED
+                    elif 30.4 <= lx <= 33.8 and 9.0 <= ly <= 11.4:
+                        col = LABEL_RED
+                    else:
+                        col = LABEL
+                elif ly <= 6.8 and lx <= 43.5:
+                    col = BOTTLE_HI
+                elif ly >= 13.8:
+                    col = BOTTLE_DK
+                else:
+                    col = BOTTLE
+
+            if col is None:
+                col = FLAME_OUT
+            px[y * w + x] = col
+    return bytes(px)
+
+
+def gen_molotov_hud():
+    """Generate custom Molotov HUD weapon icons (320 + 640 resolution)."""
+    os.makedirs(HUD_DIR, exist_ok=True)
+    pal = [(0, 0, 0)] * 256
+    pal[1] = (18, 14, 10)
+    pal[2] = (112, 64, 28)
+    pal[3] = (170, 118, 62)
+    pal[4] = (232, 216, 178)
+    pal[5] = (176, 46, 34)
+    pal[6] = (154, 152, 162)
+    pal[7] = (255, 118, 28)
+    pal[8] = (255, 205, 62)
+    pal[9] = (255, 247, 200)
+    pal[10] = (74, 40, 18)
+    pal[11] = (98, 96, 108)
+    paths = []
+    for (name, w, h) in (("molo_w.spr", 80, 20), ("molo_w_hd.spr", 170, 45)):
+        px = gen_molotov_icon_pixels(w, h)
+        path = os.path.join(HUD_DIR, name)
+        write_spr(path, w, h, [(-w // 2, h // 2, w, h, px)], FMT_ALPHATEST, pal, spr_type=2)
+        paths.append(path)
+    return paths
 
 
 def gen_crosshairs():
@@ -220,11 +362,14 @@ def gen_crosshairs():
                   FMT_ALPHATEST, pal)
         # manifests for every style in this color
         for si, (cx, cy, _cell) in enumerate(style_cells):
-            txt = HUD_MANIFEST_TEMPLATE.format(spr="csgo_xh/sheet_%s" % col,
-                                               x=cx, y=cy, w=CELL, h=CELL)
+            params = dict(spr="csgo_xh/sheet_%s" % col, x=cx, y=cy, w=CELL, h=CELL)
             mpath = os.path.join(XH_DIR, "m%02d_%s.txt" % (si + 1, col))
             with open(mpath, "w", encoding="ascii", newline="\r\n") as f:
-                f.write(txt)
+                f.write(HUD_MANIFEST_TEMPLATE.format(**params))
+            # Molotov HUD manifest (isti crosshair + posebna slika Molotova)
+            mpath_molo = os.path.join(XH_DIR, "m%02d_%s_molo.txt" % (si + 1, col))
+            with open(mpath_molo, "w", encoding="ascii", newline="\r\n") as f:
+                f.write(HUD_MANIFEST_MOLO_TEMPLATE.format(**params))
     return len(COLORS) * len(STYLES)
 
 
@@ -528,6 +673,7 @@ def main():
 
     removed = cleanup_legacy()
     n = gen_crosshairs()
+    molo_icons = gen_molotov_hud()
     smoke_path = gen_smoke()
     hole_path = gen_hole()
     dot_path = gen_dot()
@@ -537,6 +683,8 @@ def main():
             os.remove(p)
     print("removed legacy files:", removed)
     print("HUD crosshair manifests written:", n, "(%d colors x %d styles) ->" % (len(COLORS), len(STYLES)), XH_DIR)
+    print("HUD Molotov manifests written:", n, "(__molo variants)")
+    print("Molotov HUD sprites:", ", ".join(molo_icons))
     print("smoke sprite:", smoke_path)
     print("hole sprite:", hole_path)
     if args.preview:

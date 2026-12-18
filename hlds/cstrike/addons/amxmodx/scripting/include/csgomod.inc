@@ -465,6 +465,16 @@ native csgo_get_user_svip(id);
 native csgo_get_user_zeus(id);
 
 /**
+ * Direct server-side Zeus purchase (same rules/cena kao /zeus).
+ *
+ * @param id        Player index
+ * @param silent    If true, ne stampa poruku o uspehu
+ *
+ * @return          1 if bought, 0 otherwise
+ */
+native csgo_buy_zeus(id, bool:silent = false);
+
+/**
  * Checks if player has molotov.
  *
  * @param id        Player index
@@ -472,6 +482,37 @@ native csgo_get_user_zeus(id);
  * @return          1 if player has molotov 0 otherwise
  */
 native csgo_get_user_molotov(id);
+
+/**
+ * Checks if the player's currently selected throwable in the combined
+ * HE/Molotov slot is Molotov (affects HUD manifest / viewmodel).
+ *
+ * @param id        Player index
+ *
+ * @return          1 if Molotov is selected, 0 otherwise
+ */
+native csgo_is_molotov_selected(id);
+
+/**
+ * Direct server-side Molotov purchase (same rules/cena kao /molotov).
+ *
+ * @param id        Player index
+ * @param silent    If true, ne stampa poruku o uspehu
+ *
+ * @return          1 if bought, 0 otherwise
+ */
+native csgo_buy_molotov(id, bool:silent = false);
+
+/**
+ * Direct server-side HE grenade purchase koja radi i kada igrac vec ima
+ * Molotov (kombinovani weapon_hegrenade slot, do 4 granate ukupno).
+ *
+ * @param id        Player index
+ * @param silent    If true, ne stampa poruku o uspehu
+ *
+ * @return          1 if bought, 0 otherwise
+ */
+native csgo_buy_hegrenade(id, bool:silent = false);
 
 /**
  * Checks if player count meets the required number
