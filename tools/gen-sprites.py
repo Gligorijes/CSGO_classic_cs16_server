@@ -185,14 +185,33 @@ HUD_MANIFEST_MOLO_TEMPLATE = """\
 14
 weapon\t\t\t320 csgo_hud/molo_w\t0\t0\t80\t20
 weapon_s\t\t320 csgo_hud/molo_w\t0\t0\t80\t20
-ammo\t\t\t320 640hud7\t120\t72\t24\t24
+ammo\t\t\t320 640hud7\t72\t96\t24\t24
 crosshair\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
 autoaim\t\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
 zoom\t\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
 zoom_autoaim\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
 weapon\t\t\t640 csgo_hud/molo_w_hd\t0\t0\t170\t45
 weapon_s\t\t640 csgo_hud/molo_w_hd\t0\t0\t170\t45
-ammo\t\t\t640 640hud7\t120\t72\t24\t24
+ammo\t\t\t640 640hud7\t72\t96\t24\t24
+crosshair\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
+autoaim\t\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
+zoom\t\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
+zoom_autoaim\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
+"""
+
+
+HUD_MANIFEST_HE_TEMPLATE = """\
+14
+weapon\t\t\t320 320hud1\t80\t200\t80\t20
+weapon_s\t\t320 320hud1\t80\t220\t80\t20
+ammo\t\t\t320 640hud7\t72\t96\t24\t24
+crosshair\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
+autoaim\t\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
+zoom\t\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
+zoom_autoaim\t\t320 {spr}\t{x}\t{y}\t{w}\t{h}
+weapon\t\t\t640 640hud3\t0\t45\t170\t45
+weapon_s\t\t640 640hud6\t0\t45\t170\t45
+ammo\t\t\t640 640hud7\t72\t96\t24\t24
 crosshair\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
 autoaim\t\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
 zoom\t\t\t640 {spr}\t{x}\t{y}\t{w}\t{h}
@@ -363,13 +382,19 @@ def gen_crosshairs():
         # manifests for every style in this color
         for si, (cx, cy, _cell) in enumerate(style_cells):
             params = dict(spr="csgo_xh/sheet_%s" % col, x=cx, y=cy, w=CELL, h=CELL)
-            mpath = os.path.join(XH_DIR, "m%02d_%s.txt" % (si + 1, col))
+            # v7 sufiks forsira klijente da skinu novu (14-line, 320+640 zoom)
+            # verziju manifesta umesto starog kesiranog fajla iz cstrike_downloads.
+            mpath = os.path.join(XH_DIR, "m%02d_%s_v7.txt" % (si + 1, col))
             with open(mpath, "w", encoding="ascii", newline="\r\n") as f:
                 f.write(HUD_MANIFEST_TEMPLATE.format(**params))
             # Molotov HUD manifest (isti crosshair + posebna slika Molotova)
-            mpath_molo = os.path.join(XH_DIR, "m%02d_%s_molo.txt" % (si + 1, col))
+            mpath_molo = os.path.join(XH_DIR, "m%02d_%s_v7_molo.txt" % (si + 1, col))
             with open(mpath_molo, "w", encoding="ascii", newline="\r\n") as f:
                 f.write(HUD_MANIFEST_MOLO_TEMPLATE.format(**params))
+            # HE manifest (stock HE GRENADE panel umesto generic PRIMARY)
+            mpath_he = os.path.join(XH_DIR, "m%02d_%s_v7_he.txt" % (si + 1, col))
+            with open(mpath_he, "w", encoding="ascii", newline="\r\n") as f:
+                f.write(HUD_MANIFEST_HE_TEMPLATE.format(**params))
     return len(COLORS) * len(STYLES)
 
 

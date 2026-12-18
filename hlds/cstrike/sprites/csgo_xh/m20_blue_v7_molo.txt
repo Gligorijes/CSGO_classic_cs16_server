@@ -1,0 +1,15 @@
+14
+weapon			320 csgo_hud/molo_w	0	0	80	20
+weapon_s		320 csgo_hud/molo_w	0	0	80	20
+ammo			320 640hud7	72	96	24	24
+crosshair		320 csgo_xh/sheet_blue	192	144	48	48
+autoaim			320 csgo_xh/sheet_blue	192	144	48	48
+zoom			320 csgo_xh/sheet_blue	192	144	48	48
+zoom_autoaim		320 csgo_xh/sheet_blue	192	144	48	48
+weapon			640 csgo_hud/molo_w_hd	0	0	170	45
+weapon_s		640 csgo_hud/molo_w_hd	0	0	170	45
+ammo			640 640hud7	72	96	24	24
+crosshair		640 csgo_xh/sheet_blue	192	144	48	48
+autoaim			640 csgo_xh/sheet_blue	192	144	48	48
+zoom			640 csgo_xh/sheet_blue	192	144	48	48
+zoom_autoaim		640 csgo_xh/sheet_blue	192	144	48	48

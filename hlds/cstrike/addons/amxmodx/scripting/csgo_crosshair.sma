@@ -4,20 +4,20 @@
 // Original upstream authors/credits are preserved below and in register_plugin().
 // ===========================================================================
 
-// CS:GO Crosshair v6.0 — 20 pro stilova (HLTV Top 20) x 8 boja + native fallback.
+// CS:GO Crosshair v7.3 - 20 pro stilova (HLTV Top 20) x 8 boja + native fallback.
 //
-// Tehnika je ista kao na CSGO Classy Covert serverima (radi na vanilla CS 1.6
-// klijentu, bez ikakvog client moda):
-//   - assets: sprites/csgo_xh/sheet_<boja>.spr (240x192 ALPHATEST, 5x4 grid
-//     48x48 celija = 20 stilova) + 160 HUD manifesta sprites/csgo_xh/mNN_boja.txt
-//     (weapon_*.txt format; "zoom" i "zoom_autoaim" pokazuju na celiju stila).
-//     Manifesti i sheetovi se salju klijentu preko FastDL-a (precache_generic).
-//   - plugin hvata odlaznu WeaponList poruku i menja ime oruzja u ime naseg
+// Radi na vanilla CS 1.6 klijentu, bez ikakvog client moda:
+//   - assets: sprites/csgo_xh/sheet_<boja>.spr (256x256 ALPHATEST, 5x4 grid
+//     48x48 celija = 20 stilova) + HUD manifesti sprites/csgo_xh/mNN_boja_v7.txt
+//     (+ _he i _molo varijante; weapon_*.txt format; "zoom" i "zoom_autoaim"
+//     pokazuju na celiju stila, _he nosi HE GRENADE ikonicu, _molo nosi
+//     custom Molotov ikonicu). Sve ide preko FastDL-a (precache_generic).
+//   - plugin salje WeaponList poruku sa stvarnim weapon id-om i imenom naseg
 //     manifesta (osim za snajpere: awp/scout/g3sg1/sg550 zadrzavaju standardni
-//     scope). Klijent tada ucita nas HUD layout.
-//   - FOV se drzi na 89 (za ne-snajpere) pa klijent crta "zoom" HUD sprite
-//     (nas crosshair) na centru ekrana; native crosshair je ugasen sa
-//     "crosshair 0". Na snajperima vraca se FOV 90 i standardni scope.
+//     scope). Klijent tada ucita nas HUD layout za aktivno oruzje.
+//   - FOV se drzi na 89 (za ne-snajpere) + HIDEHUD_CROSSHAIR sklanja CS
+//     proceduralni crosshair, pa klijent crta "zoom" HUD sprite (nas crosshair)
+//     na centru ekrana. Odlozena CurWeapon poruka postavlja zoom sprite.
 //   - "Native CS 1.6" stavka vraca standardni HUD + cl_crosshair_* cvari.
 //
 // nVault format: "v6 <style> <color>"
@@ -30,10 +30,13 @@
 native csgo_is_molotov_selected(id);
 
 #define PLUGIN  "CS:GO Crosshair"
-#define VERSION "6.2"
+#define VERSION "7.4"
 #define AUTHOR  "Gligorije (custom)"
 
 #define TASK_SYNC   8400
+#define TASK_MOLO_WATCH 8401
+#define TASK_CW 8402
+#define CW_REFRESH_DELAY 0.15
 
 #define STYLE_MAX    20
 #define STYLE_NATIVE STYLE_MAX
@@ -124,9 +127,12 @@ new g_iStyle[33];
 new g_iColorIdx[33];
 new g_iLastWpn[33];
 new bool:g_bApplied[33];     // custom HUD manifest + FOV 89 trenutno aktivni
+new bool:g_bMolotovHud[33];  // poslednje stanje Molotov HUD manifesta
 
 new g_msgWeaponList;
 new g_msgSetFOV;
+new g_msgCurWeapon;
+new g_msgHideWeapon;
 
 new g_Vault;
 new g_pEnabled;
@@ -140,14 +146,32 @@ public plugin_init()
     register_clcmd("say /ch", "CmdMenu");
     register_clcmd("say /cross", "CmdMenu");
 
+    // HE/Molotov HUD manifest imena su istovremeno i ime oruzja u WeaponList
+    // poruci, pa klijent pri izboru granate iz HUD liste salje to ime kao
+    // komandu - preusmeri ga na standardnu weapon_hegrenade komandu.
+    new cmdname[64];
+
+    for (new c = 0; c < COLOR_MAX; c++)
+    {
+        for (new s = 0; s < STYLE_MAX; s++)
+        {
+            formatex(cmdname, charsmax(cmdname), "csgo_xh/m%02d_%s_v7_he", s + 1, g_szSpriteColor[c]);
+            register_clcmd(cmdname, "CmdSelectGrenade");
+            formatex(cmdname, charsmax(cmdname), "csgo_xh/m%02d_%s_v7_molo", s + 1, g_szSpriteColor[c]);
+            register_clcmd(cmdname, "CmdSelectGrenade");
+        }
+    }
+
     g_Vault = nvault_open("csgo_crosshair_sprite");
     g_pEnabled = register_cvar("csgo_crosshair_enabled", "1");
 
     g_msgWeaponList = get_user_msgid("WeaponList");
     g_msgSetFOV = get_user_msgid("SetFOV");
+    g_msgCurWeapon = get_user_msgid("CurWeapon");
+    g_msgHideWeapon = get_user_msgid("HideWeapon");
 
-    register_message(g_msgWeaponList, "Hook_WeaponList");
     register_message(g_msgSetFOV, "Hook_SetFOV");
+    register_message(g_msgHideWeapon, "Hook_HideWeapon");
 
     register_event("CurWeapon", "Event_CurWeapon", "be", "1=1");
     register_event("ResetHUD", "Event_ResetHUD", "be");
@@ -157,7 +181,12 @@ public plugin_init()
         SetDefaults(i);
         g_iLastWpn[i] = -1;
         g_bApplied[i] = false;
+        g_bMolotovHud[i] = false;
     }
+
+    // HE <-> Molotov zamena (R) ne menja weapon id, pa CurWeapon event ne
+    // stize; lagani watchdog osvezi HUD manifest cim se promeni izbor.
+    set_task(0.25, "TaskMolotovHudWatch", TASK_MOLO_WATCH, .flags = "b");
 
     server_print("[Crosshair] v%s loaded (HUD manifest: %d pro stilova x %d boja + native fallback)", VERSION, STYLE_MAX, COLOR_MAX);
 }
@@ -173,10 +202,13 @@ public plugin_precache()
 
         for (new s = 0; s < STYLE_MAX; s++)
         {
-            formatex(path, charsmax(path), "sprites/csgo_xh/m%02d_%s.txt", s + 1, g_szSpriteColor[c]);
+            formatex(path, charsmax(path), "sprites/csgo_xh/m%02d_%s_v7.txt", s + 1, g_szSpriteColor[c]);
             precache_generic(path);
 
-            formatex(path, charsmax(path), "sprites/csgo_xh/m%02d_%s_molo.txt", s + 1, g_szSpriteColor[c]);
+            formatex(path, charsmax(path), "sprites/csgo_xh/m%02d_%s_v7_molo.txt", s + 1, g_szSpriteColor[c]);
+            precache_generic(path);
+
+            formatex(path, charsmax(path), "sprites/csgo_xh/m%02d_%s_v7_he.txt", s + 1, g_szSpriteColor[c]);
             precache_generic(path);
         }
     }
@@ -211,6 +243,7 @@ public client_putinserver(id)
 {
     g_iLastWpn[id] = -1;
     g_bApplied[id] = false;
+    g_bMolotovHud[id] = false;
 
     if (is_user_bot(id) || is_user_hltv(id))
         return;
@@ -226,6 +259,7 @@ public client_disconnected(id)
     remove_task(id + TASK_SYNC);
     g_iLastWpn[id] = -1;
     g_bApplied[id] = false;
+    g_bMolotovHud[id] = false;
 }
 
 public Task_Sync(taskid)
@@ -236,13 +270,32 @@ public Task_Sync(taskid)
         SyncWeapon(id, true);
 }
 
+public TaskMolotovHudWatch()
+{
+    for (new id = 1; id <= MAX_PLAYERS; id++)
+    {
+        if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+            continue;
+
+        new w = get_user_weapon(id);
+
+        if (w < 1 || w > MAX_WPN)
+            continue;
+
+        new bool:nowMolo = (w == CSW_HEGRENADE && csgo_is_molotov_selected(id)) ? true : false;
+
+        if (w != g_iLastWpn[id] || nowMolo != g_bMolotovHud[id])
+            SyncWeapon(id, true);
+    }
+}
+
 public Event_ResetHUD(id)
 {
     if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
         return;
 
-    g_iLastWpn[id] = -1;
-    g_bApplied[id] = false;
+    // Ne resetuj g_iLastWpn/g_bApplied: SyncWeapon na osnovu njih vraca
+    // standardno ime prethodno aktivnom oruzju ako je bilo preimenovano.
     remove_task(id + TASK_SYNC);
     set_task(0.3, "Task_Sync", id + TASK_SYNC);
 }
@@ -252,13 +305,8 @@ public Event_CurWeapon(id)
     if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
         return;
 
-    new w = get_user_weapon(id);
-
-    if (w != g_iLastWpn[id])
-    {
-        g_iLastWpn[id] = w;
+    if (get_user_weapon(id) != g_iLastWpn[id])
         SyncWeapon(id, false);
-    }
 }
 
 // csgo_molotov plugin javi kad se promeni izabrana granata (HE <-> Molotov),
@@ -270,6 +318,17 @@ public csgo_molotov_selected_changed(id)
 
     if (get_user_weapon(id) == CSW_HEGRENADE)
         SyncWeapon(id, false);
+    else
+        RefreshGrenadeHud(id);
+}
+
+public CmdSelectGrenade(id)
+{
+    if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+        return PLUGIN_HANDLED;
+
+    engclient_cmd(id, "weapon_hegrenade");
+    return PLUGIN_HANDLED;
 }
 
 stock SetDefaults(id)
@@ -283,12 +342,6 @@ stock bool:IsSniperWeapon(w)
     return (w == CSW_AWP || w == CSW_SCOUT || w == CSW_G3SG1 || w == CSW_SG550);
 }
 
-stock bool:IsSniperName(const name[])
-{
-    return (equal(name, "weapon_awp") || equal(name, "weapon_scout")
-         || equal(name, "weapon_g3sg1") || equal(name, "weapon_sg550"));
-}
-
 stock bool:IsActiveMolotov(id)
 {
     if (!is_user_connected(id) || get_user_weapon(id) != CSW_HEGRENADE)
@@ -300,9 +353,11 @@ stock bool:IsActiveMolotov(id)
 stock GetManifestName(id, buf[], len)
 {
     if (IsActiveMolotov(id))
-        formatex(buf, len, "csgo_xh/m%02d_%s_molo", g_iStyle[id] + 1, g_szSpriteColor[g_iColorIdx[id]]);
+        formatex(buf, len, "csgo_xh/m%02d_%s_v7_molo", g_iStyle[id] + 1, g_szSpriteColor[g_iColorIdx[id]]);
+    else if (get_user_weapon(id) == CSW_HEGRENADE)
+        formatex(buf, len, "csgo_xh/m%02d_%s_v7_he", g_iStyle[id] + 1, g_szSpriteColor[g_iColorIdx[id]]);
     else
-        formatex(buf, len, "csgo_xh/m%02d_%s", g_iStyle[id] + 1, g_szSpriteColor[g_iColorIdx[id]]);
+        formatex(buf, len, "csgo_xh/m%02d_%s_v7", g_iStyle[id] + 1, g_szSpriteColor[g_iColorIdx[id]]);
 }
 
 stock Msg_SetFOV(id, fovDeg)
@@ -312,41 +367,91 @@ stock Msg_SetFOV(id, fovDeg)
     message_end();
 }
 
-stock SendWeaponList(id, const name[])
+stock Msg_SetHideCrosshair(id, bool:hide)
 {
-    new w = get_user_weapon(id);
+    message_begin(MSG_ONE, g_msgHideWeapon, _, id);
+    write_byte(hide ? 64 : 0);      // HIDEHUD_CROSSHAIR (1<<6)
+    message_end();
+}
 
-    if (w < 1 || w > MAX_WPN)
+stock Msg_SendCurWeapon(id, w)
+{
+    new clip, ammo;
+    get_user_weapon(id, clip, ammo);
+
+    message_begin(MSG_ONE, g_msgCurWeapon, _, id);
+    write_byte(1);                  // state = active
+    write_byte(w);
+    write_byte(clip);
+    message_end();
+}
+
+// Salje WeaponList za tacno zadato oruzje (wpn) sa HUD podacima iz tabele i
+// zadatim imenom manifesta (stock weapon_* ili nas csgo_xh/mNN_*_v7[_molo]).
+stock SendWeaponList(id, wpn, const name[])
+{
+    if (wpn < 1 || wpn > MAX_WPN)
         return;
 
     message_begin(MSG_ONE, g_msgWeaponList, _, id);
     write_string(name);
-    write_byte(g_iWpnHud[w][0]);
-    write_byte(g_iWpnHud[w][1]);
-    write_byte(g_iWpnHud[w][2]);
-    write_byte(g_iWpnHud[w][3]);
-    write_byte(g_iWpnHud[w][4]);
-    write_byte(0);
-    write_byte(2);      // CSW_SHIELD placeholder (kao u Covert-u)
-    write_byte(g_iWpnHud[w][7]);
+    write_byte(g_iWpnHud[wpn][0]);
+    write_byte(g_iWpnHud[wpn][1]);
+    write_byte(g_iWpnHud[wpn][2]);
+    write_byte(g_iWpnHud[wpn][3]);
+    write_byte(g_iWpnHud[wpn][4]);
+    write_byte(g_iWpnHud[wpn][5]);
+    write_byte(g_iWpnHud[wpn][6]);
+    write_byte(g_iWpnHud[wpn][7]);
     message_end();
 }
 
-// Vrati standardni HUD manifest + normalan FOV (za native rezim, disable, snajpere).
-stock RestoreStandardHud(id, w, bool:force)
+stock QueueCurWeaponRefresh(id, w)
 {
-    if (!g_bApplied[id] && !force)
+    // Odmah + kratko odlozeno: klijent u istom frejmu mozda jos nije primenio
+    // novi FOV, pa druga poruka posle CW_REFRESH_DELAY osigurava zoom sprite.
+    Msg_SendCurWeapon(id, w);
+    remove_task(id + TASK_CW);
+    set_task(CW_REFRESH_DELAY, "Task_RefreshCW", id + TASK_CW);
+}
+
+// Odrzava HUD manifest za grenade slot (HE / Molotov ikonica) u skladu sa
+// trenutnim stilom, bojom i izabranom granatom (i dok granata nije aktivna).
+stock RefreshGrenadeHud(id)
+{
+    new buf[64];
+
+    if (!get_pcvar_num(g_pEnabled) || g_iStyle[id] == STYLE_NATIVE)
+    {
+        SendWeaponList(id, CSW_HEGRENADE, g_szWpnName[CSW_HEGRENADE]);
+        return;
+    }
+
+    if (csgo_is_molotov_selected(id))
+        formatex(buf, charsmax(buf), "csgo_xh/m%02d_%s_v7_molo", g_iStyle[id] + 1, g_szSpriteColor[g_iColorIdx[id]]);
+    else
+        formatex(buf, charsmax(buf), "csgo_xh/m%02d_%s_v7_he", g_iStyle[id] + 1, g_szSpriteColor[g_iColorIdx[id]]);
+
+    SendWeaponList(id, CSW_HEGRENADE, buf);
+}
+
+// Vrati standardni HUD manifest + normalan FOV (za native rezim, disable, snajpere).
+stock RestoreStandardHud(id, w)
+{
+    if (w < 1 || w > MAX_WPN)
         return;
 
-    if (w >= 1 && w <= MAX_WPN)
-        SendWeaponList(id, g_szWpnName[w]);
-
+    SendWeaponList(id, w, g_szWpnName[w]);
+    Msg_SetHideCrosshair(id, false);
     Msg_SetFOV(id, 90);
+    QueueCurWeaponRefresh(id, w);
     g_bApplied[id] = false;
 }
 
 stock SyncWeapon(id, bool:force)
 {
+    #pragma unused force
+
     if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
         return;
 
@@ -355,18 +460,31 @@ stock SyncWeapon(id, bool:force)
     if (w < 1 || w > MAX_WPN)
         return;
 
+    // Ako je prethodno aktivno oruzje bilo preimenovano u nas manifest, vrati
+    // mu standardno ime da klijentski izbor oruzja (slot tasteri / HUD meni)
+    // i dalje salje ispravnu weapon_* komandu serveru.
+    new prev = g_iLastWpn[id];
+
+    if (prev >= 1 && prev <= MAX_WPN && prev != w && prev != CSW_HEGRENADE && g_bApplied[id])
+        SendWeaponList(id, prev, g_szWpnName[prev]);
+
     g_iLastWpn[id] = w;
+    g_bMolotovHud[id] = (w == CSW_HEGRENADE && csgo_is_molotov_selected(id)) ? true : false;
+
+    // Grenade slot uvek nosi aktuelni HE/Molotov HUD manifest (i kad nije aktiv).
+    if (w != CSW_HEGRENADE)
+        RefreshGrenadeHud(id);
 
     if (!get_pcvar_num(g_pEnabled))
     {
-        RestoreStandardHud(id, w, force);
+        RestoreStandardHud(id, w);
         client_cmd(id, "crosshair 1");
         return;
     }
 
     if (g_iStyle[id] == STYLE_NATIVE)
     {
-        RestoreStandardHud(id, w, force);
+        RestoreStandardHud(id, w);
 
         client_cmd(id, "crosshair 1");
         client_cmd(id, "cl_crosshair_color ^"%d %d %d^"",
@@ -380,52 +498,37 @@ stock SyncWeapon(id, bool:force)
         return;
     }
 
-    // Sprite (HUD manifest) crosshair: ugasi native proceduralni crosshair.
-    client_cmd(id, "crosshair 0");
-
     if (IsSniperWeapon(w))
     {
-        // Snajperi: standardni scope; samo skini FOV 89 ako je bio aktivan.
-        if (g_bApplied[id] || force)
-        {
-            SendWeaponList(id, g_szWpnName[w]);
-            Msg_SetFOV(id, 90);
-        }
-
-        g_bApplied[id] = false;
+        // Snajperi zadrzavaju standardni scope i proceduralni crosshair.
+        RestoreStandardHud(id, w);
+        client_cmd(id, "crosshair 1");
         return;
     }
 
-    // Ne-snajper: nas HUD manifest + FOV 89 -> klijent crta "zoom" sprite
-    // (nas crosshair) na centru ekrana.
+    // Ne-snajper: nas HUD manifest sa "zoom" celijom + FOV 89 -> klijent
+    // crta nas crosshair sprite na centru ekrana. HIDEHUD_CROSSHAIR sklanja
+    // CS proceduralni crosshair (a "crosshair 1" drzi static/zoom sprite
+    // ukljucenim), pa QueueCurWeaponRefresh postavlja nas zoom sprite.
     new manifest[64];
     GetManifestName(id, manifest, charsmax(manifest));
 
-    SendWeaponList(id, manifest);
+    SendWeaponList(id, w, manifest);
+    Msg_SetHideCrosshair(id, true);
     Msg_SetFOV(id, 89);
+    client_cmd(id, "crosshair 1");
+    QueueCurWeaponRefresh(id, w);
     g_bApplied[id] = true;
 }
 
-// Hvata odlaznu WeaponList poruku i menja ime oruzja u ime naseg HUD manifesta.
-public Hook_WeaponList(msgid, dest, id)
+public Task_RefreshCW(taskid)
 {
+    new id = taskid - TASK_CW;
+
     if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
-        return PLUGIN_CONTINUE;
+        return;
 
-    if (!get_pcvar_num(g_pEnabled) || g_iStyle[id] == STYLE_NATIVE)
-        return PLUGIN_CONTINUE;
-
-    new name[64];
-    get_msg_arg_string(1, name, charsmax(name));
-
-    if (IsSniperName(name) || containi(name, "csgo_xh/") == 0)
-        return PLUGIN_CONTINUE;
-
-    new manifest[64];
-    GetManifestName(id, manifest, charsmax(manifest));
-    set_msg_arg_string(1, manifest);
-
-    return PLUGIN_CONTINUE;
+    Msg_SendCurWeapon(id, get_user_weapon(id));
 }
 
 // Sprjecava da engine vrati FOV na 90 dok je aktivan HUD crosshair na ne-snajperu
@@ -442,6 +545,26 @@ public Hook_SetFOV(msgid, dest, id)
 
     if (fov == 90 && !IsSniperWeapon(get_user_weapon(id)))
         set_msg_arg_int(1, get_msg_argtype(1), 89);
+
+    return PLUGIN_CONTINUE;
+}
+
+// Sacuvaj HIDEHUD_CROSSHAIR bit i u serverovim HideWeapon porukama dok je
+// aktivan nas crosshair (npr. kada server posalje HideWeapon zbog blica).
+public Hook_HideWeapon(msgid, dest, id)
+{
+    if (id < 1 || id > 32 || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+        return PLUGIN_CONTINUE;
+
+    if (!g_bApplied[id] || !is_user_alive(id))
+        return PLUGIN_CONTINUE;
+
+    if (!get_pcvar_num(g_pEnabled) || g_iStyle[id] == STYLE_NATIVE || IsSniperWeapon(get_user_weapon(id)))
+        return PLUGIN_CONTINUE;
+
+    new flags = get_msg_arg_int(1);
+    if (!(flags & 64))
+        set_msg_arg_int(1, get_msg_argtype(1), flags | 64);
 
     return PLUGIN_CONTINUE;
 }
