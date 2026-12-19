@@ -60,6 +60,7 @@ new bool:g_bHasHE[MAX_PLAYERS + 1];
 new bool:g_bSelectMolotov[MAX_PLAYERS + 1];
 new bool:g_bThrowMolotov[MAX_PLAYERS + 1];
 new bool:g_bThrowIntent[MAX_PLAYERS + 1];
+new bool:g_bLastThrowMolotov[MAX_PLAYERS + 1];
 new g_iLastButtons[MAX_PLAYERS + 1];
 new g_fwdSelectedChanged;
 
@@ -96,6 +97,7 @@ public plugin_natives()
 {
 	register_native("csgo_get_user_molotov", "_csgo_get_user_molotov", 1);
 	register_native("csgo_is_molotov_selected", "_csgo_is_molotov_selected", 1);
+	register_native("csgo_was_molotov_throw", "_csgo_was_molotov_throw", 1);
 	register_native("csgo_buy_molotov", "_csgo_buy_molotov", 1);
 	register_native("csgo_buy_hegrenade", "_csgo_buy_hegrenade", 1);
 }
@@ -609,6 +611,7 @@ public set_model(ent, model[])
 	// trenutno selektovani tip.
 	new bool:throwMolotov = molotovEnabled && (g_bThrowIntent[id] ? g_bThrowMolotov[id] : IsMolotovSelected(id));
 	g_bThrowIntent[id] = false;
+	g_bLastThrowMolotov[id] = throwMolotov;
 
 	// HE granata (ili spoljni throw bez naseg molotov stanja): samo skini HE.
 	if (!throwMolotov)
@@ -1038,6 +1041,19 @@ public _csgo_get_user_molotov(id)
 
 public _csgo_is_molotov_selected(id)
 	return (id >= 1 && id <= MAX_PLAYERS && IsMolotovSelected(id)) ? 1 : 0;
+
+// Za callout forward (grenade_throw): vraca 1 ako je ovaj throw Molotov.
+// radi i ako forward stigne pre i posle FM_SetModel hooka.
+public _csgo_was_molotov_throw(id)
+{
+	if (id < 1 || id > MAX_PLAYERS)
+		return 0;
+
+	if (g_bThrowIntent[id])
+		return g_bThrowMolotov[id] ? 1 : 0;
+
+	return g_bLastThrowMolotov[id] ? 1 : 0;
+}
 
 public _csgo_buy_molotov(id, silent)
 	return PurchaseMolotov(id, silent != 0) ? 1 : 0;

@@ -1,3 +1,6 @@
+awp_india_nav72_go
+csg_office
+csg_office_night
 csgo_assault
 csgo_aztec
 csgo_cache
@@ -20,3 +23,11 @@ csgo_nuke_old
 csgo_overpass
 csgo_port
 csgo_train
+css_dust2winter_go
+css_train_go
+de_cpl_fire
+de_cpl_mill
+de_cpl_strike
+de_safehouse_csgo
+de_vertigo_go
+fy_pool_day_go

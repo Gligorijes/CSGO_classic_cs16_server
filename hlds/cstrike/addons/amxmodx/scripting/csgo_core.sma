@@ -325,8 +325,6 @@ public plugin_precache()
 
 				error = true;
 			} else {
-				precache_model(skin[SKIN_MODEL]);
-
 				new bool:found;
 
 				for (new i = 0; i < ArraySize(files); i++) {
@@ -335,7 +333,12 @@ public plugin_precache()
 					if (equal(file, skin[SKIN_MODEL])) found = true;
 				}
 
-				if (!found) ArrayPushString(files, skin[SKIN_MODEL]);
+				// GoldSrc precache lista broji svaki poziv (i duplikate) prema
+				// limitu od 512 modela - precache-uj samo prvi put po modelu.
+				if (!found) {
+					precache_model(skin[SKIN_MODEL]);
+					ArrayPushString(files, skin[SKIN_MODEL]);
+				}
 
 				skinsCount++;
 			}

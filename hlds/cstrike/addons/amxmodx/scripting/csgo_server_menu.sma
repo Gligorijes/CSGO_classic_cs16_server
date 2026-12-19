@@ -570,7 +570,7 @@ ShowServerStatus(id)
         default: copy(modeName, charsmax(modeName), "Klasika");
     }
 
-    client_print_color(id, print_chat, "^4[CS:GO]^1 Mapa: ^3%s^1 | Rezim: ^3%s^1 | Igraca: ^3%d^1 (ljudi: ^3%d^1) | Web: ^3http://192.168.0.22/csgo/",
+    client_print_color(id, print_chat, "^4[CS:GO]^1 Mapa: ^3%s^1 | Rezim: ^3%s^1 | Igraca: ^3%d^1 (ljudi: ^3%d^1) | Web: ^3http://192.168.0.21/csgo/",
         mapName, modeName, num, humans);
 }
 
@@ -591,7 +591,7 @@ PrintHelpChat(id)
     client_print_color(id, print_chat, "^4Napredak:^1 /misije /daily /level /xp /statsmenu /operation");
     client_print_color(id, print_chat, "^4Inventar:^1 /skins /inv /cases /opencase /buycase /craft /market /trade");
     client_print_color(id, print_chat, "^4Klan i mix:^1 /clan /mix /mixready /mixstatus /leave");
-    client_print_color(id, print_chat, "^4Statistika:^1 /lastmatch /mecevi | Web panel: ^3http://192.168.0.22/csgo/");
+    client_print_color(id, print_chat, "^4Statistika:^1 /lastmatch /mecevi | Web panel: ^3http://192.168.0.21/csgo/");
     client_print_color(id, print_chat, "^4Podesavanja:^1 /postavke /crosshair /zvukovi /hud /sprayguide /spray /hitreg");
     client_print_color(id, print_chat, "^4Fair-play:^1 /mute <igrac> (licno) | /kazni <igrac> (admin)");
 }

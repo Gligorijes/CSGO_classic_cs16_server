@@ -8,7 +8,7 @@ return [
     'db_pass' => 'CHANGE_ME',
     'server_host' => '127.0.0.1',
     'server_port' => 27015,
-    'server_public_ip' => '192.168.0.22',
+    'server_public_ip' => '192.168.0.21',
     'site_title' => 'CS:GO Remake 1.6',
 
     // RCON lozinka (ista kao rcon_password u hlds/cstrike/secret.cfg).

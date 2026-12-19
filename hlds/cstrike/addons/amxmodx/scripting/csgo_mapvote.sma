@@ -12,10 +12,11 @@
 #include <amxmisc>
 
 #define PLUGIN  "CS:GO Map Vote"
-#define VERSION "1.0"
+#define VERSION "1.2"
 #define AUTHOR  "Gligorije (custom)"
 
-#define MAP_COUNT 8
+#define MAP_COUNT 19
+#define VOTE_CHOICES 7
 #define TASK_VOTE_TIMEOUT 8530
 #define TASK_CHANGE_LEVEL 8531
 
@@ -28,7 +29,18 @@ new const g_szMaps[MAP_COUNT][] =
     "csgo_overpass",
     "csgo_train",
     "csgo_cache",
-    "csgo_militia"
+    "csgo_militia",
+    "de_safehouse_csgo",
+    "de_vertigo_go",
+    "css_train_go",
+    "csg_office",
+    "csg_office_night",
+    "css_dust2winter_go",
+    "de_cpl_fire",
+    "de_cpl_mill",
+    "de_cpl_strike",
+    "fy_pool_day_go",
+    "awp_india_nav72_go"
 };
 
 new g_pEnabled;
@@ -40,6 +52,8 @@ new bool:g_bRtvVoted[MAX_PLAYERS + 1];
 new bool:g_bVoteCast[MAX_PLAYERS + 1];
 new g_iVoteMenu[MAX_PLAYERS + 1];
 new g_iVotes[MAP_COUNT];
+new g_iVoteChoices[VOTE_CHOICES];
+new g_iVoteChoiceCount;
 new g_iVoteCount;
 new g_szNextMap[32];
 
@@ -224,7 +238,21 @@ StartVote(bool:endVote)
     new currentMap[32];
     get_mapname(currentMap, charsmax(currentMap));
 
-    // Ako u pool-u nema druge mape, uzmi sve
+    // Nasumicno izaberi do VOTE_CHOICES mapa iz poola (bez trenutne mape)
+    new pool[MAP_COUNT], poolCount = 0;
+    for (new i = 0; i < MAP_COUNT; i++)
+    {
+        if (!equali(g_szMaps[i], currentMap))
+            pool[poolCount++] = i;
+    }
+    g_iVoteChoiceCount = min(VOTE_CHOICES, poolCount);
+    for (new c = 0; c < g_iVoteChoiceCount; c++)
+    {
+        new pick = random(poolCount);
+        g_iVoteChoices[c] = pool[pick];
+        pool[pick] = pool[--poolCount];
+    }
+
     for (new i = 1; i <= get_maxplayers(); i++)
     {
         if (!is_user_connected(i) || is_user_bot(i) || is_user_hltv(i))
@@ -252,13 +280,14 @@ CreateVoteMenu(const currentMap[])
     new num[4];
     new added = 0;
 
-    for (new i = 0; i < MAP_COUNT; i++)
+    for (new c = 0; c < g_iVoteChoiceCount; c++)
     {
-        if (equali(g_szMaps[i], currentMap))
+        new idx = g_iVoteChoices[c];
+        if (equali(g_szMaps[idx], currentMap))
             continue;
 
-        num_to_str(i, num, charsmax(num));
-        menu_additem(menu, g_szMaps[i], num);
+        num_to_str(idx, num, charsmax(num));
+        menu_additem(menu, g_szMaps[idx], num);
         added++;
     }
 
@@ -267,6 +296,8 @@ CreateVoteMenu(const currentMap[])
         // fallback: ponudi sve mape
         for (new i = 0; i < MAP_COUNT; i++)
         {
+            if (equali(g_szMaps[i], currentMap))
+                continue;
             num_to_str(i, num, charsmax(num));
             menu_additem(menu, g_szMaps[i], num);
         }
@@ -360,8 +391,9 @@ FinishVote()
 
     new best = -1, bestVotes = 0, tieCount = 0;
 
-    for (new i = 0; i < MAP_COUNT; i++)
+    for (new c = 0; c < g_iVoteChoiceCount; c++)
     {
+        new i = g_iVoteChoices[c];
         if (equali(g_szMaps[i], currentMap))
             continue;
 

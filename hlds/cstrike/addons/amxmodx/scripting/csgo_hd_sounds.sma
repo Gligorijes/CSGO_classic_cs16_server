@@ -5,7 +5,7 @@
 #include <fakemeta>
 
 #define PLUGIN "CS:GO HD Sounds"
-#define VERSION "1.0"
+#define VERSION "1.1"
 #define AUTHOR "Gligorije (custom)"
 
 new const g_szOld[][] = {
@@ -286,6 +286,129 @@ new const g_szNew[][] = {
 	"csgohd/player/sprayer.wav",
 };
 
+new const g_szExtra[][] =
+{
+	"sound/weapons/cs2_awp/boltback.wav",
+	"sound/weapons/cs2_awp/boltforward.wav",
+	"sound/weapons/cs2_awp/cliphit.wav",
+	"sound/weapons/cs2_awp/clipin.wav",
+	"sound/weapons/cs2_awp/clipout.wav",
+	"sound/weapons/cs2_awp/draw.wav",
+	"sound/weapons/cs2_butterfly/backstab.wav",
+	"sound/weapons/cs2_butterfly/draw1.wav",
+	"sound/weapons/cs2_butterfly/draw2.wav",
+	"sound/weapons/cs2_butterfly/insp1a.wav",
+	"sound/weapons/cs2_butterfly/insp1b.wav",
+	"sound/weapons/cs2_butterfly/insp1c.wav",
+	"sound/weapons/cs2_butterfly/insp2a.wav",
+	"sound/weapons/cs2_butterfly/insp2b.wav",
+	"sound/weapons/cs2_butterfly/insp2c.wav",
+	"sound/weapons/cs2_c4/c4_draw.wav",
+	"sound/weapons/cs2_c4/c4_initiate.wav",
+	"sound/weapons/cs2_c4/key_press1.wav",
+	"sound/weapons/cs2_c4/key_press2.wav",
+	"sound/weapons/cs2_c4/key_press3.wav",
+	"sound/weapons/cs2_c4/key_press4.wav",
+	"sound/weapons/cs2_c4/key_press5.wav",
+	"sound/weapons/cs2_c4/key_press6.wav",
+	"sound/weapons/cs2_c4/key_press7.wav",
+	"sound/weapons/cs2_deagle/clipin.wav",
+	"sound/weapons/cs2_deagle/clipout.wav",
+	"sound/weapons/cs2_deagle/draw.wav",
+	"sound/weapons/cs2_deagle/lookat_f009.wav",
+	"sound/weapons/cs2_deagle/lookat_f036.wav",
+	"sound/weapons/cs2_deagle/lookat_f057.wav",
+	"sound/weapons/cs2_deagle/lookat_f081.wav",
+	"sound/weapons/cs2_deagle/lookat_f111.wav",
+	"sound/weapons/cs2_deagle/lookat_f133.wav",
+	"sound/weapons/cs2_deagle/lookat_f166.wav",
+	"sound/weapons/cs2_deagle/lookat_f193.wav",
+	"sound/weapons/cs2_deagle/lookat_f228.wav",
+	"sound/weapons/cs2_deagle/slideback.wav",
+	"sound/weapons/cs2_deagle/slideforward.wav",
+	"sound/weapons/cs2_famas/boltback.wav",
+	"sound/weapons/cs2_famas/boltforward.wav",
+	"sound/weapons/cs2_famas/cliphit.wav",
+	"sound/weapons/cs2_famas/clipin.wav",
+	"sound/weapons/cs2_famas/clipout.wav",
+	"sound/weapons/cs2_famas/draw.wav",
+	"sound/weapons/cs2_galilar/boltback.wav",
+	"sound/weapons/cs2_galilar/boltforward.wav",
+	"sound/weapons/cs2_galilar/clipin.wav",
+	"sound/weapons/cs2_galilar/clipout.wav",
+	"sound/weapons/cs2_galilar/draw.wav",
+	"sound/weapons/cs2_glock18/clipin.wav",
+	"sound/weapons/cs2_glock18/clipout.wav",
+	"sound/weapons/cs2_glock18/draw.wav",
+	"sound/weapons/cs2_glock18/slideback.wav",
+	"sound/weapons/cs2_glock18/sliderelease.wav",
+	"sound/weapons/cs2_hegren/he_draw.wav",
+	"sound/weapons/cs2_hegren/pinpull.wav",
+	"sound/weapons/cs2_hegren/pinpull_start.wav",
+	"sound/weapons/cs2_inspect/movement1.wav",
+	"sound/weapons/cs2_inspect/movement2.wav",
+	"sound/weapons/cs2_inspect/movement3.wav",
+	"sound/weapons/cs2_inspect/movement4.wav",
+	"sound/weapons/cs2_knife/knife_deploy.wav",
+	"sound/weapons/cs2_m4a1s/boltback.wav",
+	"sound/weapons/cs2_m4a1s/boltforward.wav",
+	"sound/weapons/cs2_m4a1s/cliphit.wav",
+	"sound/weapons/cs2_m4a1s/clipin.wav",
+	"sound/weapons/cs2_m4a1s/clipout.wav",
+	"sound/weapons/cs2_m4a1s/draw.wav",
+	"sound/weapons/cs2_m4a1s/sil_screw_1.wav",
+	"sound/weapons/cs2_m4a1s/sil_screw_2.wav",
+	"sound/weapons/cs2_m4a1s/sil_screw_3.wav",
+	"sound/weapons/cs2_m4a1s/sil_screw_4.wav",
+	"sound/weapons/cs2_m4a1s/sil_screw_5.wav",
+	"sound/weapons/cs2_m4a1s/sil_screw_off_end.wav",
+	"sound/weapons/cs2_m4a1s/sil_screw_on_start.wav",
+	"sound/weapons/cs2_molotov/draw.wav",
+	"sound/weapons/cs2_ssg08/boltback.wav",
+	"sound/weapons/cs2_ssg08/boltforward.wav",
+	"sound/weapons/cs2_ssg08/cliphit.wav",
+	"sound/weapons/cs2_ssg08/clipin.wav",
+	"sound/weapons/cs2_ssg08/clipout.wav",
+	"sound/weapons/cs2_ssg08/draw.wav",
+	"sound/weapons/cs2_talon/widow_deploy_01.wav",
+	"sound/weapons/cs2_talon/widow_lookat2_end.wav",
+	"sound/weapons/cs2_talon/widow_lookat2_loop_02.wav",
+	"sound/weapons/cs2_talon/widow_lookat2_loop_03.wav",
+	"sound/weapons/cs2_talon/widow_lookat2_loop_04.wav",
+	"sound/weapons/cs2_talon/widow_lookat2_loop_05.wav",
+	"sound/weapons/cs2_talon/widow_lookat2_start.wav",
+	"sound/weapons/cs2_taser/charging.wav",
+	"sound/weapons/cs2_taser/draw.wav",
+	"sound/weapons/cs2_ursus/knife_deploy.wav",
+	"sound/weapons/cs2_ursus/ursus_catch_01.wav",
+	"sound/weapons/cs2_ursus/ursus_flip_01.wav",
+	"sound/weapons/cs2_ursus/ursus_flip_02.wav",
+	"sound/weapons/cs2_ursus/ursus_flip_03.wav",
+	"sound/weapons/cs2_ursus/ursus_flip_04.wav",
+	"sound/weapons/cs2_ursus/ursus_flip_05.wav",
+	"sound/weapons/cs2_usps/clipin.wav",
+	"sound/weapons/cs2_usps/clipout.wav",
+	"sound/weapons/cs2_usps/draw.wav",
+	"sound/weapons/cs2_usps/sil_screw1.wav",
+	"sound/weapons/cs2_usps/sil_screw2.wav",
+	"sound/weapons/cs2_usps/sil_screw3.wav",
+	"sound/weapons/cs2_usps/sil_screw4.wav",
+	"sound/weapons/cs2_usps/sil_screw5.wav",
+	"sound/weapons/cs2_usps/sil_screw_on_start.wav",
+	"sound/weapons/cs2_usps/slideback.wav",
+	"sound/weapons/cs2_usps/sliderelease.wav",
+	"sound/weapons/csgo/awp/awp_boltdown.wav",
+	"sound/weapons/csgo/awp/awp_boltpull1.wav",
+	"sound/weapons/csgo/awp/awp_boltup.wav",
+	"sound/weapons/csgo/awp/awp_clipin.wav",
+	"sound/weapons/csgo/awp/awp_clipout.wav",
+	"sound/weapons/csgo/awp/awp_draw.wav",
+	"sound/weapons/csgo/movement3.wav",
+	"sound/weapons/g3sg1_draw.wav",
+	"sound/weapons/g3sg1_slideforward.wav",
+	"sound/weapons/sg550_boltrelease.wav",
+};
+
 new bool:g_bLogged;
 
 public plugin_init()
@@ -298,6 +421,11 @@ public plugin_precache()
 {
 	for (new i = 0; i < sizeof g_szNew; i++)
 		precache_sound(g_szNew[i]);
+
+	// CS2/CS:GO HD viewmodel animacijski zvukovi (client-side model eventi):
+	// generic precache samo za FastDL download (ne trosi 512 precache sound slotova).
+	for (new i = 0; i < sizeof g_szExtra; i++)
+		precache_generic(g_szExtra[i]);
 }
 
 public fw_EmitSound(id, channel, const sample[], Float:volume, Float:attn, flags, pitch)
