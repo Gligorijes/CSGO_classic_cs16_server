@@ -57,6 +57,10 @@ public load_data_handle(failState, Handle:query, error[], errorNum, playerId[], 
 			playerData[id][SAFE_NAME], playerData[id][STEAM_ID]);
 
 		SQL_ThreadQuery(sql, "ignore_handle", queryData);
+
+		// Custom (Gl): novi igrac - csgo_welcome plugin daje welcome pack
+		// (5 EUR + 2 kutije + 2 kljuca + 50 scrap) nakon sto se svi moduli ucitaju.
+		g_bNewAccount[id] = true;
 	}
 
 	playerData[id][DATA_LOADED] = true;

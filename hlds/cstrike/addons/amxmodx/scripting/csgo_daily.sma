@@ -25,8 +25,7 @@ enum _:playerDaily { DAILY_LAST, DAILY_STREAK };
 new const commandDaily[][] = { "say /daily", "say_team /daily", "say /nagrada", "say_team /nagrada", "say /bonus", "say_team /bonus" };
 
 new playerData[MAX_PLAYERS + 1][playerDaily], playerName[MAX_PLAYERS + 1][64], playerSteamId[MAX_PLAYERS + 1][35],
-	Handle:sql, bool:sqlConnected, dataLoaded, saveType, dailyEnabled, Float:dailyReward,
-	Float:streakBonus, streakCap, Float:weekBonus, hintShown, saveTypePointer;
+	Handle:sql, bool:sqlConnected, dataLoaded, saveType, dailyEnabled, dailyMinReward, dailyMaxReward, hintShown, saveTypePointer;
 
 // Custom (Gl): generacija sesije — async rezultati za napusten slot se odbacuju.
 new playerSession[MAX_PLAYERS + 1];
@@ -38,10 +37,8 @@ public plugin_init()
 	saveTypePointer = get_cvar_pointer("csgo_save_type");
 	bind_pcvar_num(saveTypePointer ? saveTypePointer : create_cvar("csgo_save_type", "0"), saveType);
 	bind_pcvar_num(create_cvar("csgo_daily_enabled", "1"), dailyEnabled);
-	bind_pcvar_float(create_cvar("csgo_daily_reward", "1.00"), dailyReward);
-	bind_pcvar_float(create_cvar("csgo_daily_streak_bonus", "0.25"), streakBonus);
-	bind_pcvar_num(create_cvar("csgo_daily_streak_cap", "7"), streakCap);
-	bind_pcvar_float(create_cvar("csgo_daily_week_bonus", "5.00"), weekBonus);
+	bind_pcvar_num(create_cvar("csgo_daily_min_reward", "1"), dailyMinReward);
+	bind_pcvar_num(create_cvar("csgo_daily_max_reward", "100"), dailyMaxReward);
 
 	for (new i = 0; i < sizeof commandDaily; i++) register_clcmd(commandDaily[i], "daily_command");
 
@@ -177,40 +174,37 @@ public daily_command(id)
 	if (lastDaily && elapsed < 2 * SECONDS_IN_DAY) playerData[id][DAILY_STREAK]++;
 	else playerData[id][DAILY_STREAK] = 1;
 
-	new streak = playerData[id][DAILY_STREAK], week = streak % 7 == 0,
-		Float:reward = dailyReward + streakBonus * float(min(streak, streakCap));
+	new streak = playerData[id][DAILY_STREAK];
 
-	// Custom (Gl): adaptivna ekonomija — nagrada zavisi od broja aktivnih
-	// igrača (botovi i HLTV se ne racunaju).
-	new players[32], playersCount, Float:adaptive = 1.0;
+	// Custom (Gl) LAN balance: daily je random iznos izmedju min i max EUR (1-100),
+	// bez adaptive mnozitelja i bez streak novcanog bonusa.
+	new minReward = dailyMinReward, maxReward = dailyMaxReward;
 
-	get_players(players, playersCount, "ch");
+	if (minReward < 0) minReward = 0;
+	if (maxReward < minReward) maxReward = minReward;
 
-	if (playersCount >= 8) adaptive = 1.5;
-	else if (playersCount >= 4) adaptive = 1.0;
-	else if (playersCount >= 2) adaptive = 0.75;
-	else adaptive = 0.5;
+	new reward = random_num(minReward, maxReward);
+	new cases = 0;
 
-	reward *= adaptive;
-
-	// Bonus is paid for every finished seven day streak
-	if (week) reward += weekBonus;
+	// Kutije za streak: svaki 2. dan 1 kutija, svaki 7. dan dodatna kutija.
+	if (streak % 2 == 0) cases++;
+	if (streak % 7 == 0) cases++;
 
 	playerData[id][DAILY_LAST] = now;
 
-	csgo_add_money(id, reward);
+	csgo_add_money(id, float(reward));
 
-	// Custom (Gl): svaki treci dan streak-a donosi jednu kutiju (type 1)
-	if (streak % 3 == 0) csgo_give_case(id, 0, 1);
+	if (cases > 0) csgo_give_case(id, 0, cases);
 
-	client_print_color(id, id, "%s Preuzeo si dnevnu nagradu od %.2f EUR (x%.2f igraca). Streak: %d dan(a).", CHAT_PREFIX, reward, adaptive, streak);
+	client_print_color(id, id, "%s Preuzeo si dnevnu nagradu od ^3%d EUR^1. Streak: ^3%d^1 dan(a).", CHAT_PREFIX, reward, streak);
 
-	if (week) client_print_color(id, id, "%s CESTITAMO! %d dana streak! Nedeljni bonus od %.2f EUR je dodat!", CHAT_PREFIX, streak, weekBonus);
+	if (cases > 0)
+		client_print_color(id, id, "%s Nagrada za streak: ^3+%d kutija^1 (say /cases).", CHAT_PREFIX, cases);
 
 	emit_sound(id, CHAN_ITEM, "items/gunpickup2.wav", VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
 
 	set_hudmessage(0, 255, 0, -1.0, 0.35, 0, 6.0, 6.0, 0.1, 0.1, -1);
-	show_hudmessage(id, "Dnevna nagrada preuzeta!^n+%.2f EUR | Streak: %d dan(a)", reward, streak);
+	show_hudmessage(id, "Dnevna nagrada: +%d EUR^nStreak: %d dan(a)", reward, streak);
 
 	save_daily(id);
 

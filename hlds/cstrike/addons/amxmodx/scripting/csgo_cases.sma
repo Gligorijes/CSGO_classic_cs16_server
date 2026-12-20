@@ -31,9 +31,9 @@
 #define RARITY_EXCEEDINGLY_RARE	7
 #define RARITY_IMMORTAL		8
 
-// Per-mille rarity drop odds per case open (index = rarity): Common 79.9%, Uncommon 15.9%, Rare 3.2%,
-// Mythical 0.64%, Knife/Glove-tier (Legendary/Ancient/Exceedingly Rare) 0.26% split between those tiers
-new const Float:rarityOdds[] = { 0.0, 799.0, 159.0, 32.0, 6.4, 0.87, 0.87, 0.86, 0.0 };
+// Per-mille rarity drop odds per case open (index = rarity) - LAN balance 2026-12-20:
+// Common 72%, Uncommon 20%, Rare 6%, Mythical 1.5%, Legendary 0.25%, Ancient 0.15%, Exceedingly Rare 0.10%
+new const Float:rarityOdds[] = { 0.0, 720.0, 200.0, 60.0, 15.0, 2.5, 1.5, 1.0, 0.0 };
 
 // Rarity colors for chat announcements (index = rarity - 1): white, gray-blue, light blue, dark blue, purple, pink, red, gold
 new const rarityColors[][] = { "", "^1", "^1", "^3", "^3", "^4", "^4", "^4" };
@@ -67,6 +67,7 @@ public plugin_natives()
 	// Custom (Gl): csgo_cases je JEDINI vlasnik case inventory-ja. Moduli
 	// (ranks/daily/levels) zovu ovaj native; nema vise nVault queue-a u core-u.
 	register_native("csgo_give_case", "_csgo_give_case", 1);
+	register_native("csgo_give_key", "_csgo_give_key", 1);
 }
 
 public plugin_init()
@@ -87,7 +88,7 @@ public plugin_init()
 		bind_pcvar_float(create_cvar(caseTypes[i][CASE_CVAR], caseTypes[i][CASE_DEFVAL]), caseTypes[i][CASE_PRICE_POINTER]);
 	}
 
-	bind_pcvar_float(create_cvar("csgo_case_key_price", "2.20"), caseKeyPrice);
+	bind_pcvar_float(create_cvar("csgo_case_key_price", "1.00"), caseKeyPrice);
 
 	new saveTypePointer = get_cvar_pointer("csgo_save_type"), statTrakPointer = get_cvar_pointer("csgo_stattrak_chance");
 
@@ -106,6 +107,17 @@ public _csgo_give_case(id, caseType, count)
 	save_inventory(id);
 
 	client_print_color(id, print_chat, "%s Dobio si ^3%i^1x kutiju ^3%s^1!", CHAT_PREFIX, count, caseTypes[caseType][CASE_NAME]);
+
+	return count;
+}
+
+public _csgo_give_key(id, caseType, count)
+{
+	if (!is_user_connected(id) || caseType < 0 || caseType >= sizeof caseTypes || count <= 0) return 0;
+
+	playerData[id][PCASE_KEY][caseType] += count;
+
+	save_inventory(id);
 
 	return count;
 }

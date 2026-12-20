@@ -70,6 +70,7 @@ public client_putinserver(id)
 	playerData[id][MONEY] = 0.0;
 	playerData[id][SKIN] = NONE;
 	playerData[id][SUBMODEL] = 0;
+	g_bNewAccount[id] = false;
 
 	rem_bit(id, force);
 

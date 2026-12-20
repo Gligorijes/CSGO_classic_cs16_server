@@ -22,11 +22,11 @@
 #define TASK_LOAD_MISSIONS 8630
 
 // Targets
-#define DAILY_KILLS_TARGET 25
-#define DAILY_HS_TARGET    8
-#define DAILY_BOMB_TARGET  3
-#define WEEKLY_KILLS_TARGET 150
-#define WEEKLY_HS_TARGET    40
+#define DAILY_KILLS_TARGET 15
+#define DAILY_HS_TARGET    5
+#define DAILY_BOMB_TARGET  2
+#define WEEKLY_KILLS_TARGET 75
+#define WEEKLY_HS_TARGET    25
 
 // Reward bits
 enum
@@ -344,35 +344,35 @@ CheckMissions(id)
     if (g_iDKills[id] >= DAILY_KILLS_TARGET && !(g_iClaimMask[id] & (1 << CLAIM_DKILLS)))
     {
         g_iClaimMask[id] |= (1 << CLAIM_DKILLS);
-        GrantReward(id, 15, 25, 0, "Dnevni: 25 killova");
+        GrantReward(id, 20, 40, 1, "Dnevni: 15 killova");
     }
 
     // Daily headshots
     if (g_iDHS[id] >= DAILY_HS_TARGET && !(g_iClaimMask[id] & (1 << CLAIM_DHS)))
     {
         g_iClaimMask[id] |= (1 << CLAIM_DHS);
-        GrantReward(id, 10, 20, 0, "Dnevni: 8 headshotova");
+        GrantReward(id, 15, 30, 0, "Dnevni: 5 headshotova");
     }
 
     // Daily bomb actions
     if (g_iDBomb[id] >= DAILY_BOMB_TARGET && !(g_iClaimMask[id] & (1 << CLAIM_DBOMB)))
     {
         g_iClaimMask[id] |= (1 << CLAIM_DBOMB);
-        GrantReward(id, 10, 20, 0, "Dnevni: 3 bomb akcije");
+        GrantReward(id, 15, 30, 0, "Dnevni: 2 bomb akcije");
     }
 
     // Weekly kills
     if (g_iWKills[id] >= WEEKLY_KILLS_TARGET && !(g_iClaimMask[id] & (1 << CLAIM_WKILLS)))
     {
         g_iClaimMask[id] |= (1 << CLAIM_WKILLS);
-        GrantReward(id, 75, 100, 1, "Nedeljni: 150 killova");
+        GrantReward(id, 100, 150, 2, "Nedeljni: 75 killova");
     }
 
     // Weekly headshots
     if (g_iWHS[id] >= WEEKLY_HS_TARGET && !(g_iClaimMask[id] & (1 << CLAIM_WHS)))
     {
         g_iClaimMask[id] |= (1 << CLAIM_WHS);
-        GrantReward(id, 50, 75, 0, "Nedeljni: 40 headshotova");
+        GrantReward(id, 75, 100, 1, "Nedeljni: 25 headshotova");
     }
 }
 
@@ -387,13 +387,13 @@ public CmdMissions(id)
     EnsureDayRollover(id);
 
     client_print_color(id, print_chat, "^4[CS:GO]^1 ^3DNEVNE MISIJE^1 (reset u ponoc):");
-    client_print_color(id, print_chat, "^4[CS:GO]^1 %s25 killova: ^3%d/%d^1", (g_iClaimMask[id] & (1 << CLAIM_DKILLS)) ? "[ZAVRSENO] " : "", g_iDKills[id], DAILY_KILLS_TARGET);
-    client_print_color(id, print_chat, "^4[CS:GO]^1 %s8 headshotova: ^3%d/%d^1", (g_iClaimMask[id] & (1 << CLAIM_DHS)) ? "[ZAVRSENO] " : "", g_iDHS[id], DAILY_HS_TARGET);
-    client_print_color(id, print_chat, "^4[CS:GO]^1 %s3 bomb akcije: ^3%d/%d^1", (g_iClaimMask[id] & (1 << CLAIM_DBOMB)) ? "[ZAVRSENO] " : "", g_iDBomb[id], DAILY_BOMB_TARGET);
+    client_print_color(id, print_chat, "^4[CS:GO]^1 %s15 killova: ^3%d/%d^1", (g_iClaimMask[id] & (1 << CLAIM_DKILLS)) ? "[ZAVRSENO] " : "", g_iDKills[id], DAILY_KILLS_TARGET);
+    client_print_color(id, print_chat, "^4[CS:GO]^1 %s5 headshotova: ^3%d/%d^1", (g_iClaimMask[id] & (1 << CLAIM_DHS)) ? "[ZAVRSENO] " : "", g_iDHS[id], DAILY_HS_TARGET);
+    client_print_color(id, print_chat, "^4[CS:GO]^1 %s2 bomb akcije: ^3%d/%d^1", (g_iClaimMask[id] & (1 << CLAIM_DBOMB)) ? "[ZAVRSENO] " : "", g_iDBomb[id], DAILY_BOMB_TARGET);
 
     client_print_color(id, print_chat, "^4[CS:GO]^1 ^3NEDELJNE MISIJE^1 (reset u ponedeljak):");
-    client_print_color(id, print_chat, "^4[CS:GO]^1 %s150 killova: ^3%d/%d^1", (g_iClaimMask[id] & (1 << CLAIM_WKILLS)) ? "[ZAVRSENO] " : "", g_iWKills[id], WEEKLY_KILLS_TARGET);
-    client_print_color(id, print_chat, "^4[CS:GO]^1 %s40 headshotova: ^3%d/%d^1", (g_iClaimMask[id] & (1 << CLAIM_WHS)) ? "[ZAVRSENO] " : "", g_iWHS[id], WEEKLY_HS_TARGET);
+    client_print_color(id, print_chat, "^4[CS:GO]^1 %s75 killova: ^3%d/%d^1", (g_iClaimMask[id] & (1 << CLAIM_WKILLS)) ? "[ZAVRSENO] " : "", g_iWKills[id], WEEKLY_KILLS_TARGET);
+    client_print_color(id, print_chat, "^4[CS:GO]^1 %s25 headshotova: ^3%d/%d^1", (g_iClaimMask[id] & (1 << CLAIM_WHS)) ? "[ZAVRSENO] " : "", g_iWHS[id], WEEKLY_HS_TARGET);
 
     return PLUGIN_HANDLED;
 }

@@ -32,7 +32,7 @@
 #define CRAFT_MENU_BUILD   2
 #define CRAFT_MENU_TRADEUP 3
 
-#define TRADEUP_INPUTS 10
+#define TRADEUP_INPUTS 5
 // Custom (Gl): core skin ID-evi idu preko 1200, pa 128 nije dovoljno za
 // per-skin brojanje kopija u trade-up-u.
 #define MAX_SKIN_MAP 2048

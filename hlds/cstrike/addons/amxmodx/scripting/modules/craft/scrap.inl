@@ -61,7 +61,7 @@ show_craft_main(id)
 
     menu_additem(menu, "\wRastavi skin \y(dobijas scrapove)", "0");
     menu_additem(menu, "\wIskraftuj skin \y(trosis scrapove)", "1");
-    menu_additem(menu, "\wTrade-Up ugovor \y(10 -> 1)", "2");
+    menu_additem(menu, "\wTrade-Up ugovor \y(5 -> 1)", "2");
 
     menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
     menu_display(id, menu);
@@ -229,7 +229,7 @@ show_craft_list(id)
 
         rarity_name(skin[SC_RARITY], rarityTxt, charsmax(rarityTxt));
 
-        formatex(menuData, charsmax(menuData), "%s \r[%s] \w- %d scrap", skin[SC_NAME], rarityTxt, scrap_cost(skin[SC_RARITY]) * 4);
+        formatex(menuData, charsmax(menuData), "%s \r[%s] \w- %d scrap", skin[SC_NAME], rarityTxt, scrap_cost(skin[SC_RARITY]) * 3);
 
         new num[12];
         num_to_str(i, num, charsmax(num));
@@ -257,7 +257,7 @@ public craft_list_handle(id, menu, item)
 
     ArrayGetArray(skinConfigs, configId, skin);
 
-    new cost = scrap_cost(skin[SC_RARITY]) * 4;
+    new cost = scrap_cost(skin[SC_RARITY]) * 3;
 
     if (playerData[id][SCRAPS] < cost)
     {

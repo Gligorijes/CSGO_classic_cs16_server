@@ -68,6 +68,15 @@ public _csgo_get_current_skin_name(id, dataReturn[], dataLength)
 	}
 }
 
+public _csgo_was_new_account(id)
+{
+	if (id < 1 || id > MAX_PLAYERS) return 0;
+	if (!g_bNewAccount[id]) return 0;
+
+	g_bNewAccount[id] = false;
+	return 1;
+}
+
 public bool:_csgo_get_min_players()
 {
 	static players[32], playersCount;

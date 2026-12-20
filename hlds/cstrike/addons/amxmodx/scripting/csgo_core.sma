@@ -128,6 +128,7 @@ new playerData[MAX_PLAYERS + 1][playerInfo], Array:playerSkins[MAX_PLAYERS + 1],
 	Float:bombReward, Float:defuseReward, Float:hostageReward, Float:winReward, Float:botMultiplier, Float:vipMultiplier, Float:svipMultiplier, minPlayers,
 	minPlayerFilter, bool:end, bool:sqlConnected, sqlHost[64], sqlUser[64], sqlPassword[64], sqlDatabase[64], skinsPath[64], force, resetHandle, weaponHud,
 	stTrakChance, Array:stattrakSkins[MAX_PLAYERS + 1], bool:stTrakLoaded[MAX_PLAYERS + 1], stattrakKills[MAX_PLAYERS + 1];   // custom (Gl): StatTrak skinovi + kill cache
+new bool:g_bNewAccount[MAX_PLAYERS + 1];   // custom (Gl): tek kreiran red u csgo_data (welcome pack)
 
 // Custom (Gl): zajednicki "aktivan" flagovi koje postavljaju csgo_match i
 // csgo_roundinfo. Reward gate ih samo cita, pa nema zavisnosti od load reda.
@@ -161,24 +162,24 @@ public plugin_init()
 	bind_pcvar_num(create_cvar("csgo_save_type", "1"), saveType);
 	bind_pcvar_num(create_cvar("csgo_multiple_skins", "1"), multipleSkins);
 	bind_pcvar_num(create_cvar("csgo_default_skins", "1"), defaultSkins);
-	bind_pcvar_num(create_cvar("csgo_min_players", "4"), minPlayers);
+	bind_pcvar_num(create_cvar("csgo_min_players", "1"), minPlayers);
 	bind_pcvar_num(create_cvar("csgo_min_player_filter", "0"), minPlayerFilter);
 	bind_pcvar_num(create_cvar("csgo_max_market_skins", "5"), maxMarketSkins);
-	bind_pcvar_num(create_cvar("csgo_skin_chance", "20"), skinChance);
+	bind_pcvar_num(create_cvar("csgo_skin_chance", "40"), skinChance);
 	bind_pcvar_num(create_cvar("csgo_stattrak_chance", "10"), stTrakChance);   // custom (Gl): sansa da skin padne kao StatTrak
-	bind_pcvar_num(create_cvar("csgo_svip_skin_chance", "25"), skinChanceSVIP);
+	bind_pcvar_num(create_cvar("csgo_svip_skin_chance", "45"), skinChanceSVIP);
 	bind_pcvar_num(create_cvar("csgo_silencer_attached", "1"), silencerAttached);
 	bind_pcvar_float(create_cvar("csgo_market_commision", "5"), marketCommision);
 	bind_pcvar_float(create_cvar("csgo_clan_skin_chance_per_member", "1"), skinChancePerMember);
-	bind_pcvar_float(create_cvar("csgo_kill_reward", "0.35"), killReward);
-	bind_pcvar_float(create_cvar("csgo_kill_hs_reward", "0.15"), killHSReward);
-	bind_pcvar_float(create_cvar("csgo_bomb_reward", "2.0"), bombReward);
-	bind_pcvar_float(create_cvar("csgo_defuse_reward", "2.0"), defuseReward);
-	bind_pcvar_float(create_cvar("csgo_hostages_reward", "2.0"), hostageReward);
-	bind_pcvar_float(create_cvar("csgo_round_reward", "0.5"), winReward);
+	bind_pcvar_float(create_cvar("csgo_kill_reward", "1.00"), killReward);
+	bind_pcvar_float(create_cvar("csgo_kill_hs_reward", "0.40"), killHSReward);
+	bind_pcvar_float(create_cvar("csgo_bomb_reward", "4.0"), bombReward);
+	bind_pcvar_float(create_cvar("csgo_defuse_reward", "4.0"), defuseReward);
+	bind_pcvar_float(create_cvar("csgo_hostages_reward", "4.0"), hostageReward);
+	bind_pcvar_float(create_cvar("csgo_round_reward", "1.50"), winReward);
 	bind_pcvar_float(create_cvar("csgo_multiplier_vip", "1.25"), vipMultiplier);
 	bind_pcvar_float(create_cvar("csgo_multiplier_svip", "1.5"), svipMultiplier);
-	bind_pcvar_float(create_cvar("csgo_multiplier_bot", "0.5"), botMultiplier);
+	bind_pcvar_float(create_cvar("csgo_multiplier_bot", "1.0"), botMultiplier);
 
 	for (new i; i < sizeof commandSkins; i++) register_clcmd(commandSkins[i], "skins_menu");
 	for (new i; i < sizeof commandSet; i++) register_clcmd(commandSet[i], "set_skin_menu");
@@ -585,6 +586,7 @@ public plugin_natives()
 	register_native("csgo_get_current_skin_name", "_csgo_get_current_skin_name", 1);
 	register_native("csgo_get_min_players", "_csgo_get_min_players", 0);
 	register_native("csgo_can_reward", "_csgo_can_reward", 1);   // custom (Gl): kapija za nagrade
+	register_native("csgo_was_new_account", "_csgo_was_new_account", 1);   // custom (Gl): welcome pack za novog igraca
 	register_native("csgo_find_skin", "_csgo_find_skin", 1);   // custom (Gl): jedinstveni API za skinove
 	register_native("csgo_get_skin_rarity", "_csgo_get_skin_rarity", 1);   // custom (Gl): raritet skina po indeksu
 	register_native("csgo_give_random_skin", "_csgo_give_random_skin", 1);

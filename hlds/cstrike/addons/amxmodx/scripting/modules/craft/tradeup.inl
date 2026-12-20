@@ -17,7 +17,7 @@ public cmd_tradeup(id)
 
     new title[64];
 
-    formatex(title, charsmax(title), "Trade-Up — dodaj 10 skinova istog rariteta\nDodato: %d / %d", g_tradeCount[id], TRADEUP_INPUTS);
+    formatex(title, charsmax(title), "Trade-Up — dodaj 5 skinova istog rariteta\nDodato: %d / %d", g_tradeCount[id], TRADEUP_INPUTS);
 
     new menu = menu_create(title, "tradeup_weapon_handle");
 

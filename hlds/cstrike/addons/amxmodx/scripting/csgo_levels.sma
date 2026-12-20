@@ -21,13 +21,13 @@
 // points only to REAL players (bots never receive and never feed XP).
 //
 // Level curve (documented):
-//   total XP required to BE level N = 50 * N * (N - 1)
-//   e.g. level 2 = 100 XP, level 3 = 300 XP, level 4 = 600 XP, level 100 = 495000 XP.
-//   The XP cost to go from level N-1 to level N is therefore 100 * (N - 1).
+//   total XP required to BE level N = 25 * N * (N - 1) (LAN balance 2026-12-20)
+//   e.g. level 2 = 50 XP, level 3 = 150 XP, level 4 = 300 XP, level 100 = 247500 XP.
+//   The XP cost to go from level N-1 to level N is therefore 50 * (N - 1).
 //
 // Level-up rewards (GDD):
-//   even level  -> +1 case token (stored in the "cases" column of csgo_levels)
-//   odd level   -> +2.00 EUR via csgo_add_money() and +25 XP bonus
+//   every level -> +1 case (csgo_cases inventory)
+//   odd level   -> also +3.00 EUR via csgo_add_money() and +25 XP bonus
 
 #define MAX_LEVEL		100
 #define PROGRESS_SEGMENTS	20
@@ -58,16 +58,16 @@ public plugin_init()
 	saveTypePointer = get_cvar_pointer("csgo_save_type");
 	bind_pcvar_num(saveTypePointer ? saveTypePointer : create_cvar("csgo_save_type", "0"), saveType);
 	bind_pcvar_num(create_cvar("csgo_levels_enabled", "1"), levelsEnabled);
-	bind_pcvar_num(create_cvar("csgo_levels_xp_kill", "10"), xpKill);
-	bind_pcvar_num(create_cvar("csgo_levels_xp_headshot", "5"), xpHeadshot);
-	bind_pcvar_num(create_cvar("csgo_levels_xp_bomb_plant", "15"), xpBombPlant);
-	bind_pcvar_num(create_cvar("csgo_levels_xp_bomb_defuse", "15"), xpBombDefuse);
-	bind_pcvar_num(create_cvar("csgo_levels_xp_round_win", "10"), xpRoundWin);
-	bind_pcvar_num(create_cvar("csgo_levels_xp_mvp", "10"), xpMvp);
-	bind_pcvar_num(create_cvar("csgo_levels_xp_assist", "5"), xpAssist);
+	bind_pcvar_num(create_cvar("csgo_levels_xp_kill", "20"), xpKill);
+	bind_pcvar_num(create_cvar("csgo_levels_xp_headshot", "10"), xpHeadshot);
+	bind_pcvar_num(create_cvar("csgo_levels_xp_bomb_plant", "30"), xpBombPlant);
+	bind_pcvar_num(create_cvar("csgo_levels_xp_bomb_defuse", "30"), xpBombDefuse);
+	bind_pcvar_num(create_cvar("csgo_levels_xp_round_win", "20"), xpRoundWin);
+	bind_pcvar_num(create_cvar("csgo_levels_xp_mvp", "20"), xpMvp);
+	bind_pcvar_num(create_cvar("csgo_levels_xp_assist", "10"), xpAssist);
 	bind_pcvar_num(create_cvar("csgo_levels_assist_damage", "60"), assistDamage);
 	bind_pcvar_num(create_cvar("csgo_levels_xp_bonus", "25"), xpLevelUpBonus);
-	bind_pcvar_float(create_cvar("csgo_levels_money_reward", "2.0"), moneyLevelUpReward);
+	bind_pcvar_float(create_cvar("csgo_levels_money_reward", "3.0"), moneyLevelUpReward);
 
 	register_clcmd("say /level", "show_level_info");
 	register_clcmd("say_team /level", "show_level_info");
@@ -381,7 +381,8 @@ public cmd_levels_give(id, level, cid)
 
 public player_damage(victim)
 {
-	if (!levelsEnabled || !is_user_connected(victim) || is_user_bot(victim)) return PLUGIN_CONTINUE;
+	// Custom (Gl): botovi kao meta daju XP/damage napadacu (na LAN-u su glavni protivnici).
+	if (!levelsEnabled || !is_user_connected(victim)) return PLUGIN_CONTINUE;
 
 	new attacker = get_user_attacker(victim);
 
@@ -412,11 +413,11 @@ public player_damage(victim)
 
 public client_death(killer, victim, weapon, hitPlace, TK)
 {
-	if (!levelsEnabled || !is_user_connected(killer) || !is_user_connected(victim) || killer == victim) return;
+	if (!levelsEnabled || !is_user_connected(killer) || killer == victim) return;
 
-	// Custom (Gl): bots never earn XP and bot kills never feed the system,
-	// team kills are not rewarded either.
-	if (is_user_bot(killer) || is_user_bot(victim) || TK || get_user_team(killer) == get_user_team(victim)) return;
+	// Custom (Gl): botovi ne dobijaju XP, ali HUMAN killer dobija XP i za kill bota
+	// (na LAN-u sa društvom botovi su glavne mete); TK se ne racuna.
+	if (is_user_bot(killer) || TK || get_user_team(killer) == get_user_team(victim)) return;
 
 	new assistant = 0, damage = 0;
 
@@ -529,22 +530,20 @@ give_level_reward(id)
 {
 	new level = playerData[id][PLAYER_LEVEL];
 
-	// Custom (Gl): even level — prava kutija ucsgo_cases inventaru (nije
-	// samo token u csgo_levels tabeli). Ako native nije dostupan, fallback
-	// na stari token da nagrada ne bude izgubljena.
-	if (!(level % 2)) {
-		new given = csgo_give_case(id, 0, 1);
+	// Custom (Gl): svaki nivo daje pravu kutiju u csgo_cases inventaru
+	// (fallback na stari token ako native nije dostupan).
+	new given = csgo_give_case(id, 0, 1);
 
-		if (!given) playerData[id][PLAYER_CASES] += 1;
+	if (!given) playerData[id][PLAYER_CASES] += 1;
 
-		client_print_color(id, id, "%s Novi nivo %d! Nagrada: +1 kutija.", CHAT_PREFIX, level);
-	} else {
-		// Custom (Gl): odd level - money reward and an XP bonus.
+	if (level % 2) {
+		// neparni nivo: dodatno novac + XP bonus (direktno u XP, bez rekurzije)
 		csgo_add_money(id, moneyLevelUpReward);
+		playerData[id][PLAYER_XP] += xpLevelUpBonus;
 
-		client_print_color(id, id, "%s Novi nivo %d! Nagrada: +%.2f EUR i +%d XP.", CHAT_PREFIX, level, moneyLevelUpReward, xpLevelUpBonus);
-
-		add_xp(id, xpLevelUpBonus);
+		client_print_color(id, id, "%s Novi nivo %d! Nagrada: +1 kutija, +%.2f EUR i +%d XP.", CHAT_PREFIX, level, moneyLevelUpReward, xpLevelUpBonus);
+	} else {
+		client_print_color(id, id, "%s Novi nivo %d! Nagrada: +1 kutija.", CHAT_PREFIX, level);
 	}
 
 	client_print_color(id, id, "%s Dostigao si nivo %d / %d!", CHAT_PREFIX, level, MAX_LEVEL);
@@ -553,7 +552,7 @@ give_level_reward(id)
 }
 
 stock get_level_xp(level)
-	return 50 * level * (level - 1);
+	return 25 * level * (level - 1);
 
 stock build_progress_bar(bar[], length, filled)
 {

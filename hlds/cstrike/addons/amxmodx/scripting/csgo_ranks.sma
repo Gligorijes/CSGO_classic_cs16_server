@@ -54,7 +54,7 @@ public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 
-	bind_pcvar_num(create_cvar("csgo_ranks_unranked_kills", "100"), unrankedKills);
+	bind_pcvar_num(create_cvar("csgo_ranks_unranked_kills", "25"), unrankedKills);
 	bind_pcvar_float(create_cvar("csgo_ranks_winner_reward", "10.0"), winnerReward);
 	bind_pcvar_string(create_cvar("csgo_ranks_icon_flags", "abcd"), iconFlags, charsmax(iconFlags));
 
@@ -282,9 +282,9 @@ public message_intermission()
 
 					// Custom (Gl): map MVP gets a case as reward
 					if (!is_user_bot(winnersId[i]))
-						client_print_color(winnersId[i], print_chat, "%s MVP mape! Nagrada: ^3+1 kutija^1 (say /cases).", CHAT_PREFIX);
+						client_print_color(winnersId[i], print_chat, "%s MVP mape! Nagrada: ^3+2 kutije^1 (say /cases).", CHAT_PREFIX);
 
-					csgo_give_case(winnersId[i], 0, 1);
+					csgo_give_case(winnersId[i], 0, 2);
 				}
 			}
 		}
