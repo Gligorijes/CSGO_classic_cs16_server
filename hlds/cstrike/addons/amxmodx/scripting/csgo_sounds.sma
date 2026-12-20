@@ -12,7 +12,7 @@
 #include <nvault>
 
 #define PLUGIN "CS:GO Sounds"
-#define VERSION "1.0"
+#define VERSION "2.0"
 #define AUTHOR "Gligorije (custom)"
 
 // ---- Kategorije (bitovi u nvault po igracu) ----
@@ -20,11 +20,23 @@ enum { CAT_HIT = 0, CAT_HS, CAT_KILL, CAT_ROUND, CAT_BOMB, CAT_WIN, CAT_MAX }
 
 new const g_szCatNames[CAT_MAX][] = { "Hitmarker", "Headshot ding", "Kill confirm", "Round start zvuk", "Bomb zvuk", "MVP muzika (pobednik runde)" };
 
-// ---- CS:GO hit zvukovi (covert/hits + CS:GO player pack) ----
-#define SOUND_HIT    "covert/hits/helmet.wav"    // CS:GO hitmarker tick
-#define SOUND_HS     "covert/hits/headshot.wav"  // CS:GO headshot ding
-#define SOUND_KILL   "player/headshot2.wav"      // CS:GO kill confirm
-#define SOUND_BOMB   "covert/weapons/c4_initiate.wav"
+// ---- CS:GO hit zvukovi (pravi CS:GO 44.1 kHz originali u csgohd2/hits/) ----
+// Telo: CS:GO flesh_impact_bullet (tup udarac, NE zvoni kao headshot)
+new const g_szBodyHits[3][] = {
+    "csgohd2/hits/body1.wav",
+    "csgohd2/hits/body2.wav",
+    "csgohd2/hits/body3.wav"
+};
+// Helmet headshot: CS:GO bhit_helmet-1 "dink"
+#define SOUND_HS_HELMET  "csgohd2/hits/helmet.wav"
+// Headshot bez helma: CS:GO player/headshot1-2
+new const g_szHeadshotHits[2][] = {
+    "csgohd2/hits/headshot1.wav",
+    "csgohd2/hits/headshot2.wav"
+};
+// Kill confirm (za body kill): CS:GO Arms Race kill UI blip (nije headshot zvuk)
+#define SOUND_KILL   "csgohd2/hits/kill.wav"
+#define SOUND_BOMB   "csgohd2/sfx/c4_initiate.wav"
 #define SOUND_ROUND_COUNT 5
 #define SOUND_WIN_COUNT 15
 // bit 7 = stari marker (round/bomb), bit 6 = novi marker (round/bomb/win)
@@ -51,6 +63,7 @@ new g_pRound;
 new g_pBomb;
 new g_pWin;
 new g_pVolume;
+new g_pDebug;
 
 // ---- Per-igraca stanje ----
 new bool:g_catOn[MAX_PLAYERS + 1][CAT_MAX];
@@ -61,8 +74,14 @@ new g_iRoundKills[MAX_PLAYERS + 1];
 
 public plugin_precache()
 {
-    precache_sound(SOUND_HIT);
-    precache_sound(SOUND_HS);
+    for (new i = 0; i < sizeof g_szBodyHits; i++)
+        precache_sound(g_szBodyHits[i]);
+
+    precache_sound(SOUND_HS_HELMET);
+
+    for (new i = 0; i < sizeof g_szHeadshotHits; i++)
+        precache_sound(g_szHeadshotHits[i]);
+
     precache_sound(SOUND_KILL);
     precache_sound(SOUND_BOMB);
 
@@ -90,14 +109,16 @@ public plugin_init()
     g_pBomb     = register_cvar("csgo_sounds_bomb", "1");
     g_pWin      = register_cvar("csgo_sounds_win", "1");
     g_pVolume   = register_cvar("csgo_sounds_volume", "0.7");
+    g_pDebug    = register_cvar("csgo_sounds_debug", "0");
 
     register_clcmd("say /zvukovi", "CmdSoundsMenu", 0, "- ukljuci/iskljuci zvukove");
     register_clcmd("say_team /zvukovi", "CmdSoundsMenu");
 
-    // TraceAttack daje hitgroup (headshot tick bez cekanja na kill)
-    RegisterHam(Ham_TraceAttack, "player", "FwdTraceAttack", 1);
+    // TraceAttack POST hook moze da procita nevalidan tracehandle (ReGameDLL),
+    // zato hvatamo PRE hook i tamo citamo TR_iHitgroup.
+    RegisterHam(Ham_TraceAttack, "player", "FwdTraceAttack", 0);
 
-    // DeathMsg — kill confirm + headshot kill (engine vec svira svoj hs zvuk)
+    // DeathMsg â kill confirm + headshot kill (engine vec svira svoj hs zvuk)
     register_event("DeathMsg", "EvDeathMsg", "ae", "2>0");
 
     // CS:GO round start cue + bomb planted cue + round end / MVP music
@@ -107,7 +128,7 @@ public plugin_init()
 
     g_vault = nvault_open("csgo_sounds");
 
-    server_print("[CS:GO Sounds] v%s inicijalizovan", VERSION);
+    server_print("[CS:GO Sounds] v%s inicijalizovan (CS:GO HQ hit: body/helmet/headshot/kill)", VERSION);
 }
 
 public plugin_end()
@@ -188,32 +209,49 @@ public client_disconnected(id)
 // ---------- Hook: svaki pogodak prvog metka ----------
 public FwdTraceAttack(victim, attacker, Float:damage, Float:direction[3], tracehandle, damagebits)
 {
-    if (!get_pcvar_num(g_pEnabled) || !get_pcvar_num(g_pHit) || !is_user_connected(attacker))
+    if (!get_pcvar_num(g_pEnabled) || !is_user_connected(attacker) || !is_user_alive(attacker))
         return HAM_IGNORED;
 
-    // spam throttle: ne cujemo zvuk na svaki nadošli odmah (min 0.04s)
+    if (victim < 1 || victim > MAX_PLAYERS || !is_user_connected(victim) || !is_user_alive(victim) || attacker == victim)
+        return HAM_IGNORED;
+
+    // ne prikazuj hitmarker za pucanje u saigrace
+    if (cs_get_user_team(attacker) == cs_get_user_team(victim))
+        return HAM_IGNORED;
+
+    // spam throttle: ne cujemo zvuk na svaki nadoÅ¡li odmah (min 0.04s)
     new Float:now = get_gametime();
 
     if (now - g_lastSound[attacker] < 0.04)
         return HAM_IGNORED;
 
-    g_lastSound[attacker] = now;
-
     if (damage <= 0.0)
         return HAM_IGNORED;
 
-    // headshot hit → drugaciji tick; kill posle ide preko DeathMsg
+    g_lastSound[attacker] = now;
+
     new hitgroup = get_tr2(tracehandle, TR_iHitgroup);
+    new CsArmorType:armor;
+
+    cs_get_user_armor(victim, armor);
+
+    if (get_pcvar_num(g_pDebug))
+        log_to_file("hitdebug.log", "TraceAttack attacker=%d victim=%d dmg=%.1f hitgroup=%d armor=%d hp=%d", attacker, victim, damage, hitgroup, _:armor, get_user_health(victim));
 
     if (hitgroup == HITGROUP_HEAD)
     {
         if (get_pcvar_num(g_pHs) && g_catOn[attacker][CAT_HS])
-            PlaySound(attacker, SOUND_HS, 130);
+        {
+            if (armor == CS_ARMOR_VESTHELM)
+                PlaySound(attacker, SOUND_HS_HELMET, 100, 0.65);
+            else
+                PlaySound(attacker, g_szHeadshotHits[random_num(0, sizeof g_szHeadshotHits - 1)], 100, 0.80);
+        }
     }
     else
     {
-        if (g_catOn[attacker][CAT_HIT])
-            PlaySound(attacker, SOUND_HIT, 110);
+        if (get_pcvar_num(g_pHit) && g_catOn[attacker][CAT_HIT])
+            PlaySound(attacker, g_szBodyHits[random_num(0, sizeof g_szBodyHits - 1)], random_num(98, 102), 1.0);
     }
 
     return HAM_IGNORED;
@@ -238,18 +276,23 @@ public EvDeathMsg()
     if (!killer || killer == victim || !is_user_connected(killer))
         return PLUGIN_CONTINUE;
 
-    if (get_pcvar_num(g_pKill) && g_catOn[killer][CAT_KILL])
-        PlaySound(killer, SOUND_KILL, 95);
+    if (get_user_team(killer) == get_user_team(victim))
+        return PLUGIN_CONTINUE;
 
-    // Headshot kill: engine vec svira svoj headshot zvuk — naseg ne dodajemo
+    // Headshot kill: vec je odsviran headshot zvuk na pogodak + engine headshot,
+    // pa ne dodajemo kill confirm (da headshot ne bi zvucao kao obican kill).
+    new headshot = read_data(3);
+
+    if (!headshot && get_pcvar_num(g_pKill) && g_catOn[killer][CAT_KILL])
+        PlaySound(killer, SOUND_KILL, 100, 0.55);
 
     return PLUGIN_CONTINUE;
 }
 
 // ---------- Pomocne ----------
-PlaySound(id, const sound[], pitch)
+PlaySound(id, const sound[], pitch, Float:volMul = 1.0)
 {
-    emit_sound(id, CHAN_ITEM, sound, get_pcvar_float(g_pVolume), ATTN_NONE, 0, pitch);
+    emit_sound(id, CHAN_ITEM, sound, get_pcvar_float(g_pVolume) * volMul, ATTN_NONE, 0, pitch);
 }
 
 PlayCue(id, const sound[], pitch)
@@ -392,7 +435,7 @@ public MenuSoundsHandler(id, menu, item)
 
     if (choice == 0)
     {
-        // master — ako je sve ON, ugasi sve; inace upali sve
+        // master â ako je sve ON, ugasi sve; inace upali sve
         new allOn = true;
 
         for (new i = 0; i < CAT_MAX; i++)
