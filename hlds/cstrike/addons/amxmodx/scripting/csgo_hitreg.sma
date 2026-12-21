@@ -20,9 +20,6 @@ new g_pEnabled;
 new g_pAutoConfig;
 new g_pExInterp;
 new g_pHint;
-new g_pFpsMax;
-new g_pFpsOverride;
-new g_pVsync;
 
 new bool:g_bHinted[MAX_PLAYERS + 1];
 
@@ -34,11 +31,6 @@ public plugin_init()
     g_pAutoConfig = register_cvar("csgo_hitreg_autoconfig", "1");
     g_pExInterp = register_cvar("csgo_hitreg_ex_interp", "0.01");
     g_pHint = register_cvar("csgo_hitreg_hint", "1");
-    // CS 1.6 client: fps_max preko 101 pravi hitreg/movement bugove (preskakanje shot eventa,
-    // cudna predikcija kretanja). Preporuka je 101 FPS + vsync OFF.
-    g_pFpsMax = register_cvar("csgo_hitreg_fps_max", "101");
-    g_pFpsOverride = register_cvar("csgo_hitreg_fps_override", "0");
-    g_pVsync = register_cvar("csgo_hitreg_vsync", "0");
 
     register_clcmd("say /hitreg", "CmdHitreg", 0, "- prikaz hitreg podesavanja");
     register_clcmd("say_team /hitreg", "CmdHitreg", 0, "- prikaz hitreg podesavanja");
@@ -108,7 +100,7 @@ public TaskApplyClientNet(taskid)
 
         if (get_pcvar_num(g_pAutoConfig))
         {
-            client_print_color(id, print_chat, "^4[Hitreg]^1 Automatski su podesena optimalna podesavanja (fps_max 101, vsync OFF, ex_interp 0.01, updaterate 101, cmdrate 101). Detalji: ^3/hitreg");
+            client_print_color(id, print_chat, "^4[Hitreg]^1 Automatski su podesena mrezna podesavanja (rate 100000, updaterate 101, cmdrate 101, ex_interp 0.01, cl_lc/cl_lw 1). Detalji: ^3/hitreg");
         }
         else
         {
@@ -161,18 +153,6 @@ ApplyClientNet(id)
     else if (interp > 0.1)
         interp = 0.1;
 
-    new fpsMax = get_pcvar_num(g_pFpsMax);
-
-    if (fpsMax < 60)
-        fpsMax = 101;
-    else if (fpsMax > 101)
-        fpsMax = 101;
-
-    // Redosled je bitan: fps_override 0 + fps_max 101 sprecava CS 1.6
-    // hitreg bug "weapon skip shot event" i cudnu predikciju na 500-999 FPS.
-    client_cmd(id, "fps_override %d", get_pcvar_num(g_pFpsOverride) ? 1 : 0);
-    client_cmd(id, "fps_max %d", fpsMax);
-    client_cmd(id, "gl_vsync %d", get_pcvar_num(g_pVsync) ? 1 : 0);
     client_cmd(id, "rate %d", maxRate);
     client_cmd(id, "cl_updaterate %d", maxUpdate);
     client_cmd(id, "cl_cmdrate %d", maxCmd);
@@ -220,10 +200,6 @@ public CmdHitreg(id)
     if (interp < 0.01) interp = 0.01;
     else if (interp > 0.1) interp = 0.1;
 
-    new fpsMax = get_pcvar_num(g_pFpsMax);
-    if (fpsMax < 60) fpsMax = 101;
-    else if (fpsMax > 101) fpsMax = 101;
-
     if (id < 1)
     {
         new unlag[8], samples[8], maxunlag[8], unlagpush[8], clampInterp[8], forceHit[8], randSeed[8];
@@ -237,15 +213,15 @@ public CmdHitreg(id)
 
         server_print("[Hitreg] server: sv_unlag=%s samples=%s maxunlag=%s push=%s clamp_interp=%s force_ent_intersection=%s random_seed=%s",
             unlag, samples, maxunlag, unlagpush, clampInterp, forceHit, randSeed);
-        server_print("[Hitreg] klijentski predlog: fps_max %d; gl_vsync %d; rate %d; cl_updaterate %d; cl_cmdrate %d; ex_interp %.3f; cl_lc 1; cl_lw 1",
-            fpsMax, get_pcvar_num(g_pVsync) ? 1 : 0, maxRate, maxUpdate, maxCmd, interp);
+        server_print("[Hitreg] klijentski predlog: rate %d; cl_updaterate %d; cl_cmdrate %d; ex_interp %.3f; cl_lc 1; cl_lw 1",
+            maxRate, maxUpdate, maxCmd, interp);
 
         return PLUGIN_HANDLED;
     }
 
     client_print_color(id, print_chat, "^4[Hitreg]^1 Server: ReHLDS unlag + %dHz snapshots (interp clamp ON, tick 1000, WYSIWYG spread).", maxUpdate);
-    client_print_color(id, print_chat, "^4[Hitreg]^1 Optimalno (auto): fps_max %d; gl_vsync %d; rate %d; cl_updaterate %d; cl_cmdrate %d; ex_interp %.3f.", fpsMax, get_pcvar_num(g_pVsync) ? 1 : 0, maxRate, maxUpdate, maxCmd, interp);
-    client_print_color(id, print_chat, "^4[Hitreg]^1 Rucno u konzoli (~): fps_max %d; gl_vsync %d; rate %d; cl_updaterate %d; cl_cmdrate %d; ex_interp %.3f; cl_lc 1; cl_lw 1", fpsMax, get_pcvar_num(g_pVsync) ? 1 : 0, maxRate, maxUpdate, maxCmd, interp);
+    client_print_color(id, print_chat, "^4[Hitreg]^1 Optimalno (auto): rate %d; cl_updaterate %d; cl_cmdrate %d; ex_interp %.3f.", maxRate, maxUpdate, maxCmd, interp);
+    client_print_color(id, print_chat, "^4[Hitreg]^1 Rucno u konzoli (~): rate %d; cl_updaterate %d; cl_cmdrate %d; ex_interp %.3f; cl_lc 1; cl_lw 1", maxRate, maxUpdate, maxCmd, interp);
 
     return PLUGIN_HANDLED;
 }
