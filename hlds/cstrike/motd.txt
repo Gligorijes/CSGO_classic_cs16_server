@@ -19,7 +19,7 @@ ReHLDS / AMXX 1.10 &middot; 100 tick server (sys_ticrate 1000 FPS) &middot; rezi
 <hr>
 
 <h2>Web panel i statistika</h2>
-<a href="http://192.168.0.21/csgo/">http://192.168.0.21/csgo/</a> &mdash; live status, ELO leaderboard, profili, inventari i istorija meceva
+<a href="http://192.168.0.22/csgo/">http://192.168.0.22/csgo/</a> &mdash; live status, ELO leaderboard, profili, inventari i istorija meceva
 <hr>
 
 <h2>Za najbolju registraciju metaka (hitreg)</h2>

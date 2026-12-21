@@ -1,14 +1,14 @@
 # CS:GO Remake CS 1.6 Server
 
 ReHLDS 3.15 + ReGameDLL 5.30 + Metamod-r 1.3 + AMX Mod X 1.10.0.5490 + YaPB 4.4 botovi + MySQL (XAMPP) + FastDL (Apache).  
-Glavni folder: `C:\cs16_server` · Server: `192.168.0.21:27015` · Web panel: `http://192.168.0.21/csgo/`
+Glavni folder: `C:\cs16_server` · Server: `192.168.0.22:27015` · Web panel: `http://192.168.0.22/csgo/`
 
 ## Stack i build
 - **ReHLDS 3.15 / ReGameDLL 5.30** (`hlds/hlds.exe`, start preko `hlds/start_public.bat` ili `start_local.bat`)
 - **AMX Mod X 1.10.0.5490** — kompajler i include-i usklađeni na istu verziju (`scripting/amxxpc.exe`, `amxxpc32.dll`, `include/`); sve pluginove kompajlira `compile_all.bat` (76/76, 0 warninga)
 - **Custom pluginovi** (70 pluginova running) u `addons/amxmodx/configs/plugins.ini`; izvori su `scripting/csgo_*.sma` (+ `modules/` include fajlovi za core/ranks/clans/accounts/cases/craft/trade)
 - **MySQL** baza `csgo_mod` (XAMPP). Plugin koristi dedicated `csgo` user (u gitignored `hlds/cstrike/secret.cfg`), web panel SELECT-only `csgo_web` user (gitignored `web/config.php` / `C:\xampp\htdocs\csgo\config.php`)
-- **FastDL**: `sv_downloadurl "http://192.168.0.21/cstrike/"`, `C:\xampp\htdocs\cstrike` se sync-uje iz `hlds\cstrike` kroz `tools/deploy-local.ps1`
+- **FastDL**: `sv_downloadurl "http://192.168.0.22/cstrike/"`, `C:\xampp\htdocs\cstrike` se sync-uje iz `hlds\cstrike` kroz `tools/deploy-local.ps1`
 - **Botovi**: YaPB 4.4; `mp_maxplayers 16`, public default **12 botova = 6v6** (`yb_quota 12`, `yb_quota_mode normal`), bots se slobodno kreću i igraju (`yb_freeze_bots 0`); tokom aktivnog Mix 5v5 meča quota se privremeno prebacuje na `fill 10`, a posle mix-a se vraća na 12 botova. `yb_autovacate 1` čuva slotove za ljude.
 
 ## Rezimi igre
@@ -57,8 +57,8 @@ Cilj: bez grindovanja za društvo na LAN-u (2-6 ljudi + botovi), sve nagrade rad
 - Cvarovi su u `server.cfg` / `configs/csgo_mod.cfg`.
 
 ## Registracija metaka i spray (novo 2026-12-17)
-- **Hitreg optimizacija — server**: `server.cfg` eksplicitno drži `sv_unlag 1`, `sv_maxunlag 0.5`, `sv_unlagpush 0.0`, `sv_unlagsamples 2` (prosek zadnja 2 paketa → stabilniji unlag kod jittera), `sv_rehlds_movecmd_clamp_interp 1` (blokira ex_interp van 0–100 ms), `sv_force_ent_intersection 1`, `sv_usercmd_custom_random_seed 1`; uklonjene su mrtve `sv_maxcmdrate/sv_mincmdrate` (GoldSrc 1.6 ih nema).
-- **Hitreg optimizacija — klijent** (`csgo_hitreg.amxx`): na join-u i spawn-u automatski šalje `rate 100000`, `cl_updaterate 102`, `cl_cmdrate 101`, `ex_interp 0.01`, `cl_lc 1`, `cl_lw 1`; u userinfo-u forsira `cl_lc/cl_lw = 1` da ReHLDS lag kompenzacija uvek radi. Cvarovi: `csgo_hitreg_enabled`, `csgo_hitreg_autoconfig`, `csgo_hitreg_ex_interp` (0.01), `csgo_hitreg_hint`; igrački vodič `say /hitreg` (ispisuje i serverska i preporučena klijentska podešavanja).
+- **Hitreg optimizacija — server** (LAN tuning 2026-12-21): `server.cfg` drzi `sv_unlag 1`, `sv_maxunlag 0.5`, `sv_unlagpush 0.0`, `sv_unlagsamples 1` (najtacniji unlag na LAN-u), `sv_maxupdaterate 101`, `sv_rehlds_movecmd_clamp_interp 1`, `sv_force_ent_intersection 0` (default; ne diramo SOLID_SLIDEBOX collide), `sv_usercmd_custom_random_seed 0` (LAN WYSIWYG - server koristi klijentski spread seed pa se vizuelni pogoci poklapaju sa server hitregom) i `mp_flymove_method 1` (ReGameDLL fix za parasitic collisions na zakrivljenim povrsinama pri high FPS). `sys_ticrate 1000`.
+- **Hitreg optimizacija — klijent** (`csgo_hitreg` v2.0): na join-u i spawn-u automatski salje `fps_override 0`, `fps_max 101` (CS 1.6 hitreg bug iznad 101 FPS - preskakanje shot eventa i cudna predikcija kretanja; ranije je klijent bio na 999 FPS), `gl_vsync 0`, `rate 100000`, `cl_updaterate 101`, `cl_cmdrate 101`, `ex_interp 0.01`, `cl_lc 1`, `cl_lw 1`; u userinfo-u forsira `cl_lc/cl_lw = 1` da ReHLDS lag kompenzacija uvek radi. Cvarovi: `csgo_hitreg_enabled`, `csgo_hitreg_autoconfig`, `csgo_hitreg_ex_interp` (0.01), `csgo_hitreg_fps_max` (101), `csgo_hitreg_fps_override` (0), `csgo_hitreg_vsync` (0), `csgo_hitreg_hint`; igracki vodjic `say /hitreg`.
 - **Hitreg optimizacija — hot path**: `csgo_physics` `FM_TraceLine` izlazi pre native poziva kad nema shootable entiteta / nije bullet trace / nije živ igrač, distanca do keša se poredi bez `sqrt` (28²); `csgo_cs2smoke_v2` `FM_TraceLine` ima brojač aktivnih dimova (`g_C_ActiveCount`) i rane izlaze (`conditions & 1`, `id` opseg, keširan `get_gametime`/`grow`), pa ne radi ništa kad nema dima; `csgo_core` `UpdateClientData` je uklonio dupli `get_pdata_int` po klijentu po snapshot-u.
 - **CS:GO-like spray patterni v3** (`csgo_spray.amxx`): 15 oružja — AK-47, M4A1, AUG, SG 552, FAMAS, Galil, **SG 550, G3SG1** (dodate auto-sniper puške), M249, P90, MP5 Navy, MAC-10, TMP, UMP-45, Glock-18 — svako ima 30-metni kumulativni keyframe pattern (vertikalno penjanje + prepoznatljiva levo-desno zmija, CS:GO-like). Podrazumevano **lakše za početnike**: `csgo_spray_vertical_scale 0.85`, `csgo_spray_horizontal_scale 0.65` (postavi oba na `1.0` za pun recoil), `csgo_spray_strength 1.0`, reset serije `csgo_spray_reset_time 0.40s`; prvi metak nove serije je čist (zaostali recoil se briše na prelazu pauze/deploy-a). `csgo_spray_patterns.ini` podržava override keyframe-a po oružju (`weapon_xxx <metak 1..30> <pitch> <yaw>`, pitch negativno = gore, yaw pozitivno = desno); reload na promeni mape/restartu. `/sprayguide` ispisuje efektivne vrednosti po metku + crta tačke ispred igrača (sada ispravno orijentisane: gore/desno), `/spray` prikazuje status, `csgo_spray_trainer 1` daje beskonačnu municiju + HUD, admin RCON `csgo_spray_status` ispisuje sve pattern-e.
 
@@ -95,7 +95,7 @@ Iz starog CSBTE Lite paketa (`Desktop\counter retard`, samo asseti/pluginovi, be
 - **Grenade callouts** (`csgo_grenade_callouts` v2.0, `configs/grenade_callouts.ini`): na bacanje flash/HE/smoke/Molotov tim čuje CS:GO radio glas (`radio/grenades/*.wav`, CT/T), a u chatu `[RADIO] Ime: poruka` (srpski ASCII, 3 varijante po tipu). Molotov se prepoznaje preko `csgo_was_molotov_throw()` native-a iz `csgo_molotov`; botovi ne spamuju (`csgo_callouts_bots 0`), cvar `csgo_callouts_enabled 1`.
 - **Preskočeno**: stari `custom_crosshair.sma` (samo `HideWeapon` bit + `Crosshair` native toggle; naš `csgo_crosshair` v7.4 je napredniji), duplikati za nades/inspect/physics/shorthrow/skins, metahook klijentski pluginovi i kompajlirani CSBTE `.amxx` bez izvornog koda.
 
-## Web panel (`http://192.168.0.21/csgo/`)
+## Web panel (`http://192.168.0.22/csgo/`)
 Izvorni kod u `web/` (deployed kopija `C:\xampp\htdocs\csgo\`, lokalni `config.php` se ne commituje). PHP 8.5 + MySQL `csgo_web` (SELECT-only) + UDP A2S/RCON prema serveru.
 
 Stranice:
@@ -130,7 +130,7 @@ Raniji `bench.log` “spike ~90 ms” nalaz je bio **merenje AMXX repeating task
 - **XAMPP hardening (opciono)**: MySQL `root` nalog bez lozinke i XAMPP dashboard/phpMyAdmin su dostupni lokalno; preporuka je postaviti root lozinku i ograničiti dashboard/phpMyAdmin na `127.0.0.1`.
 - **CRC mismatch warningi** za engine/server su normalni uz ReHLDS/ReGameDLL.
 - **Testiranje sa ljudskim klijentom**: Mix leave kazna, Retakes loadout meni, floating damage brojevi, MVP muzika, web admin kazne i ostalo su kompajlirani, boot-ovani i DB/RCON/bot testirani. Live na Steam CS 1.6 klijentu (18.12.2026) potvrđeni su: crosshair meni (stil/boja/reset + custom sprite), buy meni i native kupovina HE/Molotov/Zeus, 4-granate + `R` zamena HE ↔ Molotov sa Molotov HUD ikonicom u weapon selectoru (i HE GRENADE ikonicom), Zeus kupovina/selekcija/pucanje, knife-round izbor strane (ostani/switch + reset 0:0/$800) i team noževi (T Karambit Fade / CT M9 Doppler). Preporučen je live test sa 2+ ljudska klijenta za Mix/Retakes mečeve pre javnog puštanja.
-- **FastDL IP**: `sv_downloadurl` i web link koriste LAN IP `192.168.0.21` (ako se LAN IP promeni kroz DHCP, ažurirati `sv_downloadurl` u `server.cfg` i `server_public_ip` u `config.php`, inače klijent ne može da skine fajlove sa Apache-a i padne na spori UDP download sa servera).
+- **FastDL IP**: `sv_downloadurl` i web link koriste LAN IP `192.168.0.22` (ako se LAN IP promeni kroz DHCP, ažurirati `sv_downloadurl` u `server.cfg` i `server_public_ip` u `config.php`, inače klijent ne može da skine fajlove sa Apache-a i padne na spori UDP download sa servera).
 - **Mape**: `csgo_cobblestone`, `cs_agency_csgo` i `css_cbble` su uklonjene iz `maps/`/pool-a jer prelaze GoldSrc limit od 512 precache modela (`cs_agency_csgo` 265 brush + 22 mdl, `css_cbble` 258 brush modela + naši plugin modeli); velike CS:GO mape zahtevaju `-heapsize 131072`.
 - **FastDL cache**: GoldSrc klijent ne prepisuje fajl koji već postoji pod istim imenom, pa je HD sound pack prebačen na novo ime foldera `sound/csgohd2/`. Ako nekom postojećem igraču ostanu stari `cs2_*` zvukovi u `cstrike_downloads\sound\weapons\`, neka obriše taj folder (ili ceo `cstrike_downloads\sound`) i reconnectuje se.
 - **`tools/jhlmv/`**: lokalni HLMV alat je gitignored (nije deo server repo-a).
