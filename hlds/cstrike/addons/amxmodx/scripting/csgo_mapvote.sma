@@ -12,16 +12,17 @@
 #include <amxmisc>
 
 #define PLUGIN  "CS:GO Map Vote"
-#define VERSION "1.2"
+#define VERSION "1.3"
 #define AUTHOR  "Gligorije (custom)"
 
-#define MAP_COUNT 19
+#define MAP_COUNT 20
 #define VOTE_CHOICES 7
 #define TASK_VOTE_TIMEOUT 8530
 #define TASK_CHANGE_LEVEL 8531
 
 new const g_szMaps[MAP_COUNT][] =
 {
+    "de_dust2",
     "csgo_mirage",
     "csgo_inferno",
     "csgo_nuke",

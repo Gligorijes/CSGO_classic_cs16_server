@@ -5,8 +5,8 @@ Glavni folder: `C:\cs16_server` · Server: `192.168.0.22:27015` · Web panel: `h
 
 ## Stack i build
 - **ReHLDS 3.15 / ReGameDLL 5.30** (`hlds/hlds.exe`, start preko `hlds/start_public.bat` ili `start_local.bat`)
-- **AMX Mod X 1.10.0.5490** — kompajler i include-i usklađeni na istu verziju (`scripting/amxxpc.exe`, `amxxpc32.dll`, `include/`); sve pluginove kompajlira `compile_all.bat` (76/76, 0 warninga)
-- **Custom pluginovi** (70 pluginova running) u `addons/amxmodx/configs/plugins.ini`; izvori su `scripting/csgo_*.sma` (+ `modules/` include fajlovi za core/ranks/clans/accounts/cases/craft/trade)
+- **AMX Mod X 1.10.0.5490** — kompajler i include-i usklađeni na istu verziju (`scripting/amxxpc.exe`, `amxxpc32.dll`, `include/`); sve pluginove kompajlira `compile_all.bat` (77/77, 0 warninga)
+- **Custom pluginovi** (71 pluginova running) u `addons/amxmodx/configs/plugins.ini`; izvori su `scripting/csgo_*.sma` (+ `modules/` include fajlovi za core/ranks/clans/accounts/cases/craft/trade)
 - **MySQL** baza `csgo_mod` (XAMPP). Plugin koristi dedicated `csgo` user (u gitignored `hlds/cstrike/secret.cfg`), web panel SELECT-only `csgo_web` user (gitignored `web/config.php` / `C:\xampp\htdocs\csgo\config.php`)
 - **FastDL**: `sv_downloadurl "http://192.168.0.22/cstrike/"`, `C:\xampp\htdocs\cstrike` se sync-uje iz `hlds\cstrike` kroz `tools/deploy-local.ps1`
 - **Botovi**: YaPB 4.4; `mp_maxplayers 16`, public default **12 botova = 6v6** (`yb_quota 12`, `yb_quota_mode normal`), bots se slobodno kreću i igraju (`yb_freeze_bots 0`); tokom aktivnog Mix 5v5 meča quota se privremeno prebacuje na `fill 10`, a posle mix-a se vraća na 12 botova. `yb_autovacate 1` čuva slotove za ljude.
@@ -56,6 +56,12 @@ Cilj: bez grindovanja za društvo na LAN-u (2-6 ljudi + botovi), sve nagrade rad
 - **Ranks:** `csgo_ranks_unranked_kills 25` (ranije 100).
 - Cvarovi su u `server.cfg` / `configs/csgo_mod.cfg`.
 
+## Bunnyhop (FPS-independent, 2026-12-21)
+- **ReGameDLL:** `sv_autobunnyhopping 1` (auto re-jump dok se drzi jump - nema landing-frame/FPS timinga) i `sv_enablebunnyhopping 1` (ne cropuje brzinu pri skoku).
+- **Plugin `csgo_bhop` v1.0:** na svaki uspesan chain hop (jump sa zemlje dok se drzi jump, prethodni hop unutar `csgo_bhop_chain_window 1.5s`, brzina >= `csgo_bhop_minspeed 140`) dodaje fiksni **`csgo_bhop_boost 18.0`** horizontalne brzine u pravcu kretanja - nezavisno od FPS/frametime-a. Tvrdi cap **`csgo_bhop_maxspeed 800.0`** (ni high-FPS strafe ne moze preko). Botovi/HLTV su izuzeti; boost se resetuje na smrt/disconnect.
+- Cvarovi: `csgo_bhop_enabled`, `csgo_bhop_boost`, `csgo_bhop_maxspeed`, `csgo_bhop_minspeed`, `csgo_bhop_chain_window` (u `server.cfg`).
+- **Default mapa:** `de_dust2` (`start_public.bat` / `start_local.bat`); `de_dust2` je dodat i u `mapcycle.txt` (34 mape), `maps.ini` i mapvote pool (20 mapa).
+
 ## Registracija metaka i spray (novo 2026-12-17)
 - **Hitreg optimizacija — server** (LAN tuning 2026-12-21): `server.cfg` drzi `sv_unlag 1`, `sv_maxunlag 0.5`, `sv_unlagpush 0.0`, `sv_unlagsamples 1` (najtacniji unlag na LAN-u), `sv_maxupdaterate 101`, `sv_rehlds_movecmd_clamp_interp 1`, `sv_force_ent_intersection 0` (default; ne diramo SOLID_SLIDEBOX collide), `sv_usercmd_custom_random_seed 0` (LAN WYSIWYG - server koristi klijentski spread seed pa se vizuelni pogoci poklapaju sa server hitregom) i `mp_flymove_method 1` (ReGameDLL fix za parasitic collisions na zakrivljenim povrsinama pri high FPS). `sys_ticrate 1000`.
 - **Hitreg optimizacija — klijent** (`csgo_hitreg` v2.0): na join-u i spawn-u automatski salje mrezna podesavanja `rate 100000`, `cl_updaterate 101`, `cl_cmdrate 101`, `ex_interp 0.01`, `cl_lc 1`, `cl_lw 1`; u userinfo-u forsira `cl_lc/cl_lw = 1` da ReHLDS lag kompenzacija uvek radi. **Ne dira `fps_max`/`fps_override`/`gl_vsync`** - FPS i vsync podesava igrac sam. Cvarovi: `csgo_hitreg_enabled`, `csgo_hitreg_autoconfig`, `csgo_hitreg_ex_interp` (0.01), `csgo_hitreg_hint`; igracki vodjic `say /hitreg`.
@@ -77,7 +83,7 @@ Plugin `csgo_anticheat.amxx` (v1.0), log detekcija u `addons/amxmodx/logs/csgo-a
 - **Ekonomija** (`csgo_economy`): escalating loss bonus, kill rewards, plant/defuse bonus, halftime swap, overtime MR3
 - **Warmup / Match flow** (`csgo_match`): `/ready`, match point najava, top-3 summary na kraju mape
 - **Knife runda** (`csgo_roundinfo` v1.1): posle noževe runde uvek ide kompletan engine reset (`sv_restart 1` / `swapteams`) — timski skor **0:0**, novac na `mp_startmoney` ($800), fragovi/deaths se resetuju; noževa runda se ne računa u ekonomiju, match history ni statistiku (`csgo_round_knife_active` ostaje 1 do prve prave runde). Pobednik bira stranu (ostani/promeni) sa timeoutom 3 s; timeout, ESC ili disconnect = ostani + reset.
-- **Map vote** (`csgo_mapvote` v1.2): `/rtv` (60% glasova) i glasanje na kraju mape, `engine_changelevel`; pool od **19 mapa** (8 postojećih + 11 iz CSBTE Lite paketa), po glasanju se nasumično bira **7 kandidata** (`VOTE_CHOICES 7`)
+- **Map vote** (`csgo_mapvote` v1.3): `/rtv` (60% glasova) i glasanje na kraju mape, `engine_changelevel`; pool od **19 mapa** (8 postojećih + 11 iz CSBTE Lite paketa), po glasanju se nasumično bira **7 kandidata** (`VOTE_CHOICES 7`)
 - **Match history** (`csgo_matchhistory`): tabele `csgo_matches` / `csgo_match_players`, samo računati mečevi (Klasika/Mix/Retakes; bez warmupa, noževe runde, DM-a, botova/HLTV-a); čuva i diskonektovane učesnike preko snapshot-a i na `server_changelevel`; `/lastmatch`, `/matchhistory`, `/mecevi`
 - **Fair-play** (`csgo_fairplay`): lični `/mute` meni (nVault), `amx_gag`/`amx_ungag`, admin `/kazni` meni (gag/slay/kick/ban + istorija), `csgo_punishments` tabela, spam/CAPS filter, team damage/TK slay/kick, i **`csgo_web_punish`** console komanda za web admin panel (target `#userid` ili ime, akcije gag/ungag/slay/kick/ban, upis admin imena)
 - **Misije** (`csgo_missions`): `/misije` dnevne/nedeljne misije -> scrap/XP/kutije (LAN balans: 15 kill/5 HS/2 bombe dnevno, 75 kill/25 HS nedeljno); **Daily** `/daily` (random 1-100 EUR + kutija za streak); **Levels** XP 1-100 (`csgo_add_xp` native, svaki nivo daje kutiju, XP vazi i za kill bota)
@@ -115,8 +121,8 @@ Stranice:
 - `tools/send-rcon.ps1` — RCON komande lokalnom serveru (challenge handshake)
 - `tools/rotate-logs.ps1` — arhivira velike logove pre starta
 - `tools/gen-sprites.py`, `tools/gen-dmg-sprites.py` — generatori crosshair sheetova i 480 HUD manifesta (`_v7`, `_v7_he`, `_v7_molo`), smoke spriteova, Molotov HUD ikonica (`sprites/csgo_hud/molo_w*.spr`) i damage-digit spriteova (GoldSrc SPR v2, pure Python)
-- `hlds/cstrike/addons/amxmodx/scripting/compile_all.bat` — kompajlira sve `.sma` u `plugins/*.amxx` (76/76, 0 warning; AMXX compiler 1.10.0.5490)
-- `hlds/start_public.bat` / `start_local.bat` — čekaju MySQL (3306) i Apache (80), rotiraju logove, HLDS se vrti u watchdog petlji (`/HIGH`, `-heapsize 131072`, `+sys_ticrate 1000`, default `csgo_mirage`)
+- `hlds/cstrike/addons/amxmodx/scripting/compile_all.bat` — kompajlira sve `.sma` u `plugins/*.amxx` (77/77, 0 warning; AMXX compiler 1.10.0.5490)
+- `hlds/start_public.bat` / `start_local.bat` — čekaju MySQL (3306) i Apache (80), rotiraju logove, HLDS se vrti u watchdog petlji (`/HIGH`, `-heapsize 131072`, `+sys_ticrate 1000`, default `de_dust2`)
 
 ## Tick / performanse — važno
 Raniji `bench.log` “spike ~90 ms” nalaz je bio **merenje AMXX repeating task callback jitter-a** (`set_task(1.0, ...)` povremeno kasni ~90 ms), a **ne stvarnog engine tick-a**. Provereno 17.12.2026. na punom serveru (65 pluginova + YaPB botovi, pre dodavanja `csgo_hitreg`) preko `server_frame()` forward-a (stvarni frame delta):

@@ -7,8 +7,8 @@ csgo_cache
 csgo_crane
 csgo_dust
 csgo_dust2
-csgo_dust2_new
 csgo_dust20
+csgo_dust2_new
 csgo_dust3
 csgo_hell
 csgo_inferno
@@ -28,6 +28,7 @@ css_train_go
 de_cpl_fire
 de_cpl_mill
 de_cpl_strike
+de_dust2
 de_safehouse_csgo
 de_vertigo_go
 fy_pool_day_go
