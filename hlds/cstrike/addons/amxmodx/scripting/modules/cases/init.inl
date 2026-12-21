@@ -117,6 +117,30 @@ public sql_init()
 	SQL_FreeHandle(query);
 
 	if (!hasError) {
+		// LAN balance 2026-12-21: spoj sve stare tipove kutije (0,1,2) u univerzalni tip 0.
+		// Stari CS:GO Weapon/Bravo/Chroma case i kljucevi se sabiraju u jedan CS:GO Case + key.
+		new const migrationSql[3][] = {
+			"INSERT IGNORE INTO `csgo_case_inventory` (`name`, `steamid`, `case_type`, `cases`, `keys`) SELECT `name`, `steamid`, 0, 0, 0 FROM `csgo_case_inventory` WHERE `case_type` <> 0 GROUP BY `steamid`, `name`;",
+			"UPDATE `csgo_case_inventory` d JOIN (SELECT `steamid`, SUM(`cases`) AS c, SUM(`keys`) AS k FROM `csgo_case_inventory` WHERE `case_type` IN (0,1,2) GROUP BY `steamid`) s ON d.`steamid` = s.`steamid` SET d.`cases` = s.c, d.`keys` = s.k WHERE d.`case_type` = 0;",
+			"DELETE FROM `csgo_case_inventory` WHERE `case_type` <> 0;"
+		};
+
+		for (new mi = 0; mi < sizeof migrationSql; mi++) {
+			new Handle:migQuery = SQL_PrepareQuery(connectHandle, migrationSql[mi]);
+
+			if (migQuery == Empty_Handle) {
+				log_to_file("csgo-error.log", "[CS:GO Cases] Migration prepare failed (step %d)", mi);
+				continue;
+			}
+
+			if (!SQL_Execute(migQuery)) {
+				SQL_QueryError(migQuery, error, charsmax(error));
+				log_to_file("csgo-error.log", "[CS:GO Cases] Migration failed (step %d): %s", mi, error);
+			}
+
+			SQL_FreeHandle(migQuery);
+		}
+
 		sqlConnected = true;
 	} else {
 		set_task(2.0, "sql_init");

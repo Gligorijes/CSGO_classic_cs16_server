@@ -31,9 +31,12 @@
 #define RARITY_EXCEEDINGLY_RARE	7
 #define RARITY_IMMORTAL		8
 
-// Per-mille rarity drop odds per case open (index = rarity) - LAN balance 2026-12-20:
-// Common 72%, Uncommon 20%, Rare 6%, Mythical 1.5%, Legendary 0.25%, Ancient 0.15%, Exceedingly Rare 0.10%
-new const Float:rarityOdds[] = { 0.0, 720.0, 200.0, 60.0, 15.0, 2.5, 1.5, 1.0, 0.0 };
+// LAN balance 2026-12-21: jedan univerzalni case + prave CS:GO rarity (1-7).
+// Odluka se bira po TEZINI PO SKINU (ne po tieru), pa svaki Covert/Classified
+// skin ima realno manju sansu od Industrial/Mil-Spec skina. Sa trenutnim brojem
+// skinova po raritetu ovo daje priblizno: Obicno ~5%, Neuobicajeno ~30%,
+// Retko ~37%, Mitsko ~16%, Legendarno ~8%, Drevno ~2.7%, Noz ~1%.
+new const Float:rarityWeights[] = { 0.0, 100.0, 50.0, 20.0, 6.0, 2.4, 0.8, 0.14, 0.0 };
 
 // Skin data layout parsed from csgo_skins.ini (fields: "Skin Name" "Model Path" "Submodel Index" "Price" "Rarity")
 enum _:skinsInfo { SKIN_NAME[64], SKIN_MODEL[128], SKIN_SUBMODEL, SKIN_PRICE, SKIN_RARITY, SKIN_WEAPON[32] };
@@ -45,9 +48,7 @@ enum _:caseInfo { CASE_TYPE, CASE_NAME[32], CASE_CVAR[24], CASE_DEFVAL[8], CASE_
 enum _:playerCase { PCASE_CASE, PCASE_KEY };
 
 new caseTypes[][caseInfo] = {
-	{ 0,	"CS:GO Weapon Case",	"csgo_case_price_1",	"2.50",	RARITY_RATE,	0.0 },
-	{ 0,	"Operation Bravo Case",	"csgo_case_price_2",	"5.00",	RARITY_MYTHICAL,	0.0 },
-	{ 0,	"Chroma Case",		"csgo_case_price_3",	"10.00",	RARITY_EXCEEDINGLY_RARE,	0.0 }
+	{ 0,	"CS:GO Case",	"csgo_case_price_1",	"0.00",	RARITY_EXCEEDINGLY_RARE,	0.0 }
 };
 
 new Array:skins, Array:playerSkins[MAX_PLAYERS + 1];

@@ -241,7 +241,7 @@ open_case(id, caseType)
 
 	emit_sound(id, CHAN_ITEM, "items/gunpickup2.wav", 1.0, 0.8, SND_SPAWNING, PITCH_NORM);
 
-	new skinId = roll_case_skin(id, caseType);
+	new skinId = roll_case_skin();
 
 	if (skinId < 0) {
 		client_print_color(id, id, "%s The case was empty (you already own every skin in this pool).", CHAT_PREFIX);
@@ -286,10 +286,16 @@ open_case(id, caseType)
 
 	copy(rarityName, charsmax(rarityName), caseRarityNames[rarityIdx - 1]);
 
-	if (statTrak)
+	if (contain(skin[SKIN_NAME], " | ") != -1) {
+		if (statTrak)
+			formatex(itemName, charsmax(itemName), "StatTrak(TM) %s", skin[SKIN_NAME]);
+		else
+			copy(itemName, charsmax(itemName), skin[SKIN_NAME]);
+	} else if (statTrak) {
 		formatex(itemName, charsmax(itemName), "StatTrak(TM) %s | %s", weaponDisplay, skin[SKIN_NAME]);
-	else
+	} else {
 		formatex(itemName, charsmax(itemName), "%s | %s", weaponDisplay, skin[SKIN_NAME]);
+	}
 
 	for (new player = 1; player <= MAX_PLAYERS; player++) {
 		if (!is_user_connected(player) || is_user_hltv(player) || is_user_bot(player)) continue;
@@ -303,72 +309,42 @@ open_case(id, caseType)
 	log_to_file("csgo-case.log", "Player %s opened case type %i (%s) and got skin %s | %s (%i rarity%s)", playerName[id], caseType + 1, caseTypes[caseType][CASE_NAME], weaponDisplay, skin[SKIN_NAME], skin[SKIN_RARITY], statTrak ? " StatTrak" : "");
 }
 
-// Roll the rarity first, then pick a random skin of that rarity the player doesn't own from the case weapon pool
-stock roll_case_skin(id, caseType)
+// LAN balance 2026-12-21: univerzalni case - weighted random po TEZINI SKINA
+// (rarityWeights), tako da Covert/Classified skinovi budu realno redji od
+// Industrial/Mil-Spec. Duplikati su dozvoljeni (unlimited itemi u inventaru,
+// csgo_multiple_skins 1 -> kopije se stackuju kao count xN).
+stock roll_case_skin()
 {
-	new maxRarity = caseTypes[caseType][CASE_MAX_RARITY], skin[skinsInfo];
-	new availablePerRarity[9]; // index = rarity
-	new Float:totalOdds = 0.0;
+	new skin[skinsInfo];
+	new Float:totalWeight = 0.0;
 
-	// 1) Prebroj dostupne skinove po raritetu
 	for (new i = 0; i < ArraySize(skins); i++) {
 		ArrayGetArray(skins, i, skin);
 
-		if (skin[SKIN_RARITY] < 1 || skin[SKIN_RARITY] > maxRarity || skin[SKIN_RARITY] == RARITY_IMMORTAL || has_skin(id, i)) continue;
+		new rarity = skin[SKIN_RARITY];
 
-		availablePerRarity[skin[SKIN_RARITY]]++;
+		if (rarity < 1 || rarity >= RARITY_IMMORTAL || rarity >= sizeof rarityWeights) continue;
+
+		totalWeight += rarityWeights[rarity];
 	}
 
-	// 2) Saberi rarityOdds samo za raritete sa bar jednim dostupnim skinom
-	for (new r = 1; r <= maxRarity; r++) {
-		if (availablePerRarity[r] > 0) {
-			totalOdds += rarityOdds[r];
-		}
-	}
+	if (totalWeight <= 0.0) return -1;
 
-	if (totalOdds <= 0.0) return -1;
+	new Float:roll = random_float(0.0, totalWeight), Float:accum = 0.0;
 
-	// 3) Izvuci raritet
-	new Float:roll = random_float(0.0, totalOdds);
-	new Float:accum = 0.0;
-	new chosenRarity = -1;
-
-	for (new r = 1; r <= maxRarity; r++) {
-		if (availablePerRarity[r] == 0) continue;
-
-		accum += rarityOdds[r];
-		if (accum >= roll) {
-			chosenRarity = r;
-			break;
-		}
-	}
-
-	if (chosenRarity == -1) return -1;
-
-	// 4) Izaberi random skin tog rariteta
-	new candidates[128], count = 0;
-	for (new i = 0; i < ArraySize(skins) && count < 128; i++) {
+	for (new i = 0; i < ArraySize(skins); i++) {
 		ArrayGetArray(skins, i, skin);
 
-		if (skin[SKIN_RARITY] == chosenRarity && !has_skin(id, i))
-			candidates[count++] = i;
+		new rarity = skin[SKIN_RARITY];
+
+		if (rarity < 1 || rarity >= RARITY_IMMORTAL || rarity >= sizeof rarityWeights) continue;
+
+		accum += rarityWeights[rarity];
+
+		if (accum >= roll) return i;
 	}
 
-	if (!count) return -1;
-
-	return candidates[random(count)];
-}
-
-// Checks whether the player already owns a skin.
-// Custom (Gl): koristi core native (weapon+skin par) umesto poredjenja samo
-// po imenu skina. U csgo_skins.ini postoji 100+ istih imena na razlicitim
-// oruzjima (npr. "Dragon Lore" AK/AWP), pa je stari name-only cache bio
-// pogresan.
-stock has_skin(id, skinId)
-{
-	if (skinId < 0 || skinId >= ArraySize(skins)) return 0;
-
-	return csgo_get_skin_count(id, skinId) > 0;
+	return -1;
 }
 
 // SHOW INVENTORY: case + key counts per type
