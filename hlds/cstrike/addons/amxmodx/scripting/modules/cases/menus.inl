@@ -7,6 +7,59 @@
 // csgo_cases — Menus Module
 // Box open/buy menus, rolling, inventory and admin give commands.
 
+
+// Custom (Gl): puni naziv itema u case poruci (oruzje | skin) + rarity na srpskom.
+new const caseWeaponShorts[][] = {
+	"AK47", "M4A1", "M4A4", "AWP", "DEAGLE", "USP", "GLOCK18", "GALIL", "FAMAS", "P90", "MP5NAVY",
+	"UMP45", "MAC10", "TMP", "SCOUT", "AUG", "SG552", "P228", "FIVESEVEN", "ELITE", "M3", "XM1014",
+	"M249", "SG550", "G3SG1"
+};
+new const caseWeaponDisplays[][] = {
+	"AK-47", "M4A1-S", "M4A4", "AWP", "Desert Eagle", "USP-S", "Glock-18", "Galil AR", "FAMAS", "P90", "MP5-Navy",
+	"UMP-45", "MAC-10", "TMP", "Scout", "AUG", "SG 552", "P228", "Five-SeveN", "Dual Berettas", "M3 Super 90", "XM1014",
+	"M249", "SG 550", "G3SG1"
+};
+new const caseKnifeShorts[][] = {
+	"KNIFE", "KNIFE_BAYONET", "KNIFE_BOWIE", "KNIFE_BUTTERFLY", "KNIFE_DAGGERS", "KNIFE_FALCHION", "KNIFE_FLIP",
+	"KNIFE_GUT", "KNIFE_HUNTSMAN", "KNIFE_KARAMBIT", "KNIFE_M9_BAYONET", "KNIFE_NAVAJA", "KNIFE_NOMAD",
+	"KNIFE_PARACORD", "KNIFE_SKELETON", "KNIFE_STILETTO", "KNIFE_SURVIVAL", "KNIFE_TALON", "KNIFE_URSUS"
+};
+new const caseKnifeDisplays[][] = {
+	"Knife", "Bayonet", "Bowie Knife", "Butterfly Knife", "Shadow Daggers", "Falchion Knife", "Flip Knife",
+	"Gut Knife", "Huntsman Knife", "Karambit", "M9 Bayonet", "Navaja Knife", "Nomad Knife",
+	"Paracord Knife", "Skeleton Knife", "Stiletto Knife", "Survival Knife", "Talon Knife", "Ursus Knife"
+};
+new const caseRarityNames[][] = {
+	"Obicno", "Neuobicajeno", "Retko", "Mitsko", "Legendarno", "Drevno", "Izuzetno retko", "Imortalno"
+};
+
+stock CaseWeaponDisplay(weapon[], output[], len)
+{
+	for (new i = 0; i < sizeof caseWeaponShorts; i++) {
+		if (equali(weapon, caseWeaponShorts[i])) {
+			copy(output, len, caseWeaponDisplays[i]);
+			return;
+		}
+	}
+
+	for (new i = 0; i < sizeof caseKnifeShorts; i++) {
+		if (equali(weapon, caseKnifeShorts[i])) {
+			copy(output, len, caseKnifeDisplays[i]);
+			return;
+		}
+	}
+
+	if (equal(weapon, "RANDOM")) {
+		copy(output, len, "Random");
+		return;
+	}
+
+	if (weapon[0])
+		copy(output, len, weapon);
+	else
+		copy(output, len, "Nepoznato oruzje");
+}
+
 public cases_menu(id)
 {
 	if (!is_user_connected(id) || !csgo_check_account(id)) return PLUGIN_HANDLED;
@@ -224,17 +277,30 @@ open_case(id, caseType)
 
 	if (statTrak) csgo_mark_skin_stattrak(id, skinId);
 
-	new color[3];
+	new weaponDisplay[32], itemName[128], rarityName[32], rarityIdx = skin[SKIN_RARITY];
 
-	copy(color, charsmax(color), rarityColors[skin[SKIN_RARITY] - 1]);
+	CaseWeaponDisplay(skin[SKIN_WEAPON], weaponDisplay, charsmax(weaponDisplay));
+
+	if (rarityIdx < 1) rarityIdx = 1;
+	else if (rarityIdx > sizeof caseRarityNames) rarityIdx = sizeof caseRarityNames;
+
+	copy(rarityName, charsmax(rarityName), caseRarityNames[rarityIdx - 1]);
+
+	if (statTrak)
+		formatex(itemName, charsmax(itemName), "StatTrak(TM) %s | %s", weaponDisplay, skin[SKIN_NAME]);
+	else
+		formatex(itemName, charsmax(itemName), "%s | %s", weaponDisplay, skin[SKIN_NAME]);
 
 	for (new player = 1; player <= MAX_PLAYERS; player++) {
 		if (!is_user_connected(player) || is_user_hltv(player) || is_user_bot(player)) continue;
 
-		client_print_color(player, id, "%s %s opened ^3%s^1 and got: %s%s^1%s", CHAT_PREFIX, playerName[id], caseTypes[caseType][CASE_NAME], color, skin[SKIN_NAME], statTrak ? " ^3StatTrak(TM)^1" : "");
+		client_print_color(player, id, "%s %s je otvorio %s i dobio: ^3%s^1 (%s).", CHAT_PREFIX, playerName[id], caseTypes[caseType][CASE_NAME], itemName, rarityName);
 	}
 
-	log_to_file("csgo-case.log", "Player %s opened case type %i (%s) and got skin %s (%i rarity)%s", playerName[id], caseType + 1, caseTypes[caseType][CASE_NAME], skin[SKIN_NAME], skin[SKIN_RARITY], statTrak ? " StatTrak" : "");
+	set_hudmessage(255, 215, 0, -1.0, 0.30, 0, 6.0, 4.5, 0.1, 0.1, -1);
+	show_hudmessage(id, "Dobio si: %s^n(%s)", itemName, rarityName);
+
+	log_to_file("csgo-case.log", "Player %s opened case type %i (%s) and got skin %s | %s (%i rarity%s)", playerName[id], caseType + 1, caseTypes[caseType][CASE_NAME], weaponDisplay, skin[SKIN_NAME], skin[SKIN_RARITY], statTrak ? " StatTrak" : "");
 }
 
 // Roll the rarity first, then pick a random skin of that rarity the player doesn't own from the case weapon pool

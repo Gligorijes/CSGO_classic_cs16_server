@@ -35,11 +35,8 @@
 // Common 72%, Uncommon 20%, Rare 6%, Mythical 1.5%, Legendary 0.25%, Ancient 0.15%, Exceedingly Rare 0.10%
 new const Float:rarityOdds[] = { 0.0, 720.0, 200.0, 60.0, 15.0, 2.5, 1.5, 1.0, 0.0 };
 
-// Rarity colors for chat announcements (index = rarity - 1): white, gray-blue, light blue, dark blue, purple, pink, red, gold
-new const rarityColors[][] = { "", "^1", "^1", "^3", "^3", "^4", "^4", "^4" };
-
 // Skin data layout parsed from csgo_skins.ini (fields: "Skin Name" "Model Path" "Submodel Index" "Price" "Rarity")
-enum _:skinsInfo { SKIN_NAME[64], SKIN_MODEL[128], SKIN_SUBMODEL, SKIN_PRICE, SKIN_RARITY };
+enum _:skinsInfo { SKIN_NAME[64], SKIN_MODEL[128], SKIN_SUBMODEL, SKIN_PRICE, SKIN_RARITY, SKIN_WEAPON[32] };
 
 // Case type pools: maximum rarity each case type can drop (rarity bands from GDD)
 // type 1 = CS:GO Weapon Case (Common/Uncommon/Rare), type 2 = Operation Bravo Case (adds Mythical),

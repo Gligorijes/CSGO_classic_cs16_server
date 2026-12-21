@@ -11,7 +11,7 @@ public plugin_precache()
 {
 	skins = ArrayCreate(skinsInfo);
 
-	new file[128], skin[skinsInfo], lineData[256], tempValue[5][128], bool:error;
+	new file[128], skin[skinsInfo], lineData[256], tempValue[5][128], bool:error, sectionWeapon[32];
 
 	get_localinfo("amxx_configsdir", file, charsmax(file));
 	format(file, charsmax(file), "%s/csgo_skins.ini", file);
@@ -23,9 +23,17 @@ public plugin_precache()
 	while (!feof(fileOpen)) {
 		fgets(fileOpen, lineData, charsmax(lineData)); trim(lineData);
 
-		// Custom (Gl): SKINS_PATHS= je konfiguraciona direktiva (putanja do modela),
-// nije skin linija — bez ovoga parser pada na file_exists i set_fail_state.
-		if (lineData[0] == ';' || lineData[0] == '^0' || lineData[0] == '/' || lineData[0] == '[' || lineData[0] == EOS) continue;
+		// Custom (Gl): section header [WEAPON - price] nosi oruzje za sve skinove ispod njega.
+		if (lineData[0] == '[') {
+			copy(sectionWeapon, charsmax(sectionWeapon), lineData[1]);
+			new close = contain(sectionWeapon, "]");
+			if (close != -1) sectionWeapon[close] = EOS;
+			new dash = contain(sectionWeapon, " - ");
+			if (dash != -1) sectionWeapon[dash] = EOS;
+			continue;
+		}
+
+		if (lineData[0] == ';' || lineData[0] == '^0' || lineData[0] == '/' || lineData[0] == EOS) continue;
 
 		if (containi(lineData, "SKINS_PATHS") > -1) continue;
 
@@ -34,6 +42,7 @@ public plugin_precache()
 
 		formatex(skin[SKIN_NAME], charsmax(skin[SKIN_NAME]), tempValue[0]);
 		formatex(skin[SKIN_MODEL], charsmax(skin[SKIN_MODEL]), tempValue[1]);
+		formatex(skin[SKIN_WEAPON], charsmax(skin[SKIN_WEAPON]), sectionWeapon);
 
 		skin[SKIN_SUBMODEL] = str_to_num(tempValue[2]);
 		skin[SKIN_PRICE] = str_to_num(tempValue[3]);
