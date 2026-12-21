@@ -69,7 +69,7 @@ stock get_weapon_skins_count(id, weapon[], action = 0)
 
 		if (action == CHANCE && skin[SKIN_RARITY] == RARITY_IMMORTAL) continue;
 
-		if (equal(weapon, skin[SKIN_WEAPON]) || equal(weapon, allName)) {
+		if (weapon_group_matches(weapon, skin[SKIN_WEAPON], skin[SKIN_WEAPON_SHORT]) || equal(weapon, allName)) {
 			weaponSkinsCount += action == CHANCE ? get_skin_chance(skin[SKIN_RARITY]) : 1;
 		}
 	}
@@ -90,7 +90,7 @@ stock get_missing_weapon_skins_count(id, weapon[], action = 0)
 
 		if (action == CHANCE && skin[SKIN_RARITY] == RARITY_IMMORTAL) continue;
 
-		if (equal(weapon, skin[SKIN_WEAPON]) || equal(weapon, allName)) {
+		if (weapon_group_matches(weapon, skin[SKIN_WEAPON], skin[SKIN_WEAPON_SHORT]) || equal(weapon, allName)) {
 			playerSkinsCount += action == CHANCE ? get_skin_chance(skin[SKIN_RARITY]) : 1;
 		}
 	}
@@ -103,7 +103,7 @@ stock get_missing_weapon_skins_count(id, weapon[], action = 0)
 
 			if (action == CHANCE && skin[SKIN_RARITY] == RARITY_IMMORTAL) continue;
 
-			if (equal(weapon, skin[SKIN_WEAPON]) || equal(weapon, allName)) {
+			if (weapon_group_matches(weapon, skin[SKIN_WEAPON], skin[SKIN_WEAPON_SHORT]) || equal(weapon, allName)) {
 				playerSkinsCount += action == CHANCE ? get_skin_chance(skin[SKIN_RARITY]) : 1;
 			}
 		}
@@ -144,6 +144,15 @@ stock is_skin_m4a4(skinName[])
 stock is_skin_knife(skinName[])
 {
 	return containi(skinName, KNIFE) != -1;
+}
+
+// LAN UX 2026-12-21: svi nozevi (KNIFE, KNIFE_BAYONET, ... KNIFE_URSUS) su
+// spojeni u jednu "KNIFE" grupu u menijima; M4A4 ima svoj SKIN_WEAPON.
+stock weapon_group_matches(weapon[], skinWeapon[], skinWeaponShort[])
+{
+	if (is_skin_knife(weapon)) return equal(skinWeaponShort, KNIFE) ? 1 : 0;
+
+	return equali(weapon, skinWeapon) ? 1 : 0;
 }
 
 stock has_skin(id, skin, check = 0)

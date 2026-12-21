@@ -404,7 +404,6 @@ ShowBuyMain(id)
 	menu_additem(menu, "\wOprema \d(keramic, granate, defuse, zeus)", "equip");
 	menu_additem(menu, "\wMunicija \d(primarna / sekundarna)", "ammo");
 
-	menu_setprop(menu, MPROP_PERPAGE, 0);
 	menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
 	menu_setprop(menu, MPROP_EXITNAME, "Zatvori");
 	menu_setprop(menu, MPROP_NUMBER_COLOR, "\w");
@@ -548,7 +547,6 @@ ShowWeaponList(id, category)
 		}
 	}
 
-	menu_setprop(menu, MPROP_PERPAGE, 0);
 	menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
 	menu_setprop(menu, MPROP_EXITNAME, "Nazad");
 	menu_setprop(menu, MPROP_NUMBER_COLOR, "\w");
@@ -575,7 +573,6 @@ ShowEquipMenu(id)
 	if (cvar_exists("csgo_zeus_enabled") && get_cvar_num("csgo_zeus_enabled"))
 		AddWeaponItem(menu, id, CSW_ZEUS);
 
-	menu_setprop(menu, MPROP_PERPAGE, 0);
 	menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
 	menu_setprop(menu, MPROP_EXITNAME, "Nazad");
 	menu_setprop(menu, MPROP_NUMBER_COLOR, "\w");
@@ -589,7 +586,6 @@ ShowAmmoMenu(id)
 	menu_additem(menu, "\wMunicija za primarno oruzje", "primammo");
 	menu_additem(menu, "\wMunicija za sekundarno oruzje", "secammo");
 
-	menu_setprop(menu, MPROP_PERPAGE, 0);
 	menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
 	menu_setprop(menu, MPROP_EXITNAME, "Nazad");
 	menu_setprop(menu, MPROP_NUMBER_COLOR, "\w");

@@ -140,7 +140,7 @@ stock set_skin(id, weapon[], skin[] = "", skinId = NONE, active = 0)
 
 		mysql_escape_string(skin, skinSafeName, charsmax(skinSafeName));
 
-		formatex(queryData, charsmax(queryData), "INSERT INTO `csgo_skins` (`name`, `steamid`, `weapon`, `skin`) VALUES (^"%s^", ^"%s^", '%s ACTIVE', '%s');", playerData[id][SAFE_NAME], playerData[id][STEAM_ID], weapon, skinSafeName);
+		formatex(queryData, charsmax(queryData), "INSERT INTO `csgo_skins` (`name`, `steamid`, `weapon`, `skin`) VALUES (^"%s^", ^"%s^", '%s ACTIVE', '%s') ON DUPLICATE KEY UPDATE name = VALUES(name);", playerData[id][SAFE_NAME], playerData[id][STEAM_ID], weapon, skinSafeName);
 
 		SQL_ThreadQuery(sql, "ignore_handle", queryData);
 	}

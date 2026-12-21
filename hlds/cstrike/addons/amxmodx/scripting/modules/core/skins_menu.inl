@@ -206,7 +206,8 @@ public add_skin_menu(id, level, cid)
 
 public choose_weapon_menu(id, type)
 {
-	new menuData[64], itemData[32], weapon[32], skin[skinsInfo], count = 0, skinCount = 0, playerSkinCount = 0;
+	new menuData[128], itemData[48], weapon[32], skin[skinsInfo], count = 0, skinCount = 0, playerSkinCount = 0;
+	new bool:knivesAdded = false;
 
 	formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_CHOOSE_WEAPON_MENU");
 
@@ -215,10 +216,25 @@ public choose_weapon_menu(id, type)
 	for (new i = (type == MENU_RANDOM && randomSkinPrice[WEAPON_ALL]) ? 0 : 1; i < ArraySize(weapons); i++) {
 		ArrayGetString(weapons, i, weapon, charsmax(weapon));
 
+		// LAN UX 2026-12-21: svi nozevi (KNIFE, KNIFE_BAYONET, ... KNIFE_URSUS)
+		// su spojeni u jednu stavku "Nozevi" (kanonski kljuc KNIFE).
+		if (is_skin_knife(weapon)) {
+			if (knivesAdded) continue;
+
+			knivesAdded = true;
+
+			copy(weapon, charsmax(weapon), KNIFE);
+		}
+
 		if (type == MENU_ADD) {
 			formatex(itemData, charsmax(itemData), "%s#%i", weapon, type);
 
-			menu_additem(menu, weapon, itemData);
+			if (equal(weapon, KNIFE))
+				formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_KNIVES");
+			else
+				copy(menuData, charsmax(menuData), weapon);
+
+			menu_additem(menu, menuData, itemData);
 
 			count++;
 
@@ -228,13 +244,13 @@ public choose_weapon_menu(id, type)
 		skinCount = 0;
 		playerSkinCount = 0;
 
-		for (new i = 0; i < ArraySize(skins); i++) {
-			ArrayGetArray(skins, i, skin);
+		for (new j = 0; j < ArraySize(skins); j++) {
+			ArrayGetArray(skins, j, skin);
 
-			if (equal(weapon, skin[SKIN_WEAPON])) {
+			if (weapon_group_matches(weapon, skin[SKIN_WEAPON], skin[SKIN_WEAPON_SHORT])) {
 				skinCount++;
 
-				if (has_skin(id, i, 1) != NONE) {
+				if (has_skin(id, j, 1) != NONE) {
 					playerSkinCount++;
 				}
 			}
@@ -243,6 +259,8 @@ public choose_weapon_menu(id, type)
 		if (i == 0 && type == MENU_RANDOM) {
 			formatex(weapon, charsmax(weapon), "%L", id, "CSGO_CORE_ALL");
 			formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_ALL");
+		} else if (equal(weapon, KNIFE)) {
+			formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_CHOOSE_WEAPON_KNIVES", playerSkinCount, skinCount);
 		} else {
 			formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_CHOOSE_WEAPON_ITEM", weapon, playerSkinCount, skinCount);
 		}
@@ -304,40 +322,71 @@ public choose_weapon_menu_handle(id, menu, item)
 	return PLUGIN_HANDLED;
 }
 
+stock is_default_skin_selected(id, weapon[])
+{
+	new active = playerData[id][ACTIVE][get_weapon_id(weapon)];
+
+	if (active == NONE) return 1;
+
+	// Session-only team noz (nije u inventaru) se racuna kao default.
+	return has_skin(id, active, 1) == NONE ? 1 : 0;
+}
+
 public set_weapon_skin(id, weapon[])
 {
-	new menuData[128], tempId[5], skin[skinsInfo], skinId, skinsCount;
+	new menuData[192], marked[192], tempId[5], skin[skinsInfo], skinId, skinsCount;
+	new knives = is_skin_knife(weapon);
+	new defaultActive = is_default_skin_selected(id, weapon);
 
-	formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_SET_MENU");
+	if (knives)
+		formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_SET_MENU_KNIVES");
+	else
+		formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_SET_MENU");
 
 	new menu = menu_create(menuData, "set_weapon_skin_handle");
 
 	formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_DEFAULT");
+
+	if (defaultActive) {
+		formatex(marked, charsmax(marked), "\y> \w%s \y[OPREMLJENO]", menuData);
+		copy(menuData, charsmax(menuData), marked);
+	}
 
 	menu_additem(menu, menuData, weapon);
 
 	for (new i = 0; i < ArraySize(skins); i++) {
 		ArrayGetArray(skins, i, skin);
 
-		if (equal(weapon, skin[SKIN_WEAPON])) {
-			skinId = has_skin(id, i, 1);
+		if (!weapon_group_matches(weapon, skin[SKIN_WEAPON], skin[SKIN_WEAPON_SHORT])) continue;
 
-			if (skinId == NONE) continue;
+		skinId = has_skin(id, i, 1);
 
-			skinsCount = 0;
+		if (skinId == NONE) continue;
 
-			if (multipleSkins) skinsCount = get_player_skin_info(id, skinId, SKIN_COUNT);
+		skinsCount = 0;
 
-			if (skinsCount > 1) {
-				formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_SET_ITEM", skin[SKIN_NAME], skin[SKIN_WEAPON_SHORT], skin[SKIN_RARITY], skinsCount);
-			} else {
-				formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_SET_ITEM2", skin[SKIN_NAME], skin[SKIN_WEAPON_SHORT], skin[SKIN_RARITY]);
-			}
+		if (multipleSkins) skinsCount = get_player_skin_info(id, skinId, SKIN_COUNT);
 
-			num_to_str(i, tempId, charsmax(tempId));
-
-			menu_additem(menu, menuData, tempId);
+		if (knives) {
+			// Ime vec sadrzi tip noza (npr. "Butterfly | Marble Fade").
+			if (skinsCount > 1)
+				formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_SET_ITEM_KNIFE", skin[SKIN_NAME], skin[SKIN_RARITY], skinsCount);
+			else
+				formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_SET_ITEM2_KNIFE", skin[SKIN_NAME], skin[SKIN_RARITY]);
+		} else if (skinsCount > 1) {
+			formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_SET_ITEM", skin[SKIN_NAME], skin[SKIN_WEAPON_SHORT], skin[SKIN_RARITY], skinsCount);
+		} else {
+			formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_SET_ITEM2", skin[SKIN_NAME], skin[SKIN_WEAPON_SHORT], skin[SKIN_RARITY]);
 		}
+
+		if (playerData[id][ACTIVE][get_weapon_id(skin[SKIN_WEAPON_SHORT])] == i) {
+			formatex(marked, charsmax(marked), "\y> \w%s \y[OPREMLJENO]", menuData);
+			copy(menuData, charsmax(menuData), marked);
+		}
+
+		num_to_str(i, tempId, charsmax(tempId));
+
+		menu_additem(menu, menuData, tempId);
 	}
 
 	formatex(menuData, charsmax(menuData), "%L", id, "CSGO_MENU_PREVIOUS");
@@ -347,6 +396,7 @@ public set_weapon_skin(id, weapon[])
 	menu_setprop(menu, MPROP_NEXTNAME, menuData);
 
 	formatex(menuData, charsmax(menuData), "%L", id, "CSGO_MENU_EXIT");
+	menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
 	menu_setprop(menu, MPROP_EXITNAME, menuData);
 
 	menu_display(id, menu);
@@ -364,12 +414,14 @@ public set_weapon_skin_handle(id, menu, item)
 		return PLUGIN_HANDLED;
 	}
 
+	new reopenWeapon[32];
+
 	if (item) {
-		new skin[skinsInfo], itemData[5], itemAccess, itemCallback;
+		new skin[skinsInfo], itemData[8], itemAccess, itemCallback, skinId;
 
 		menu_item_getinfo(menu, item, itemAccess, itemData, charsmax(itemData), _, _, itemCallback);
 
-		new skinId = str_to_num(itemData);
+		skinId = str_to_num(itemData);
 
 		ArrayGetArray(skins, skinId, skin);
 
@@ -377,28 +429,49 @@ public set_weapon_skin_handle(id, menu, item)
 
 		set_skin(id, skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME], skinId, 1);
 
-		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CORE_SET_NEW", skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]);
+		if (is_skin_knife(skin[SKIN_WEAPON_SHORT])) {
+			copy(reopenWeapon, charsmax(reopenWeapon), KNIFE);
 
-		if (!is_skin_knife(skin[SKIN_WEAPON_SHORT])) {
+			client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CORE_SET_NEW_KNIFE", skin[SKIN_NAME]);
+		} else {
+			copy(reopenWeapon, charsmax(reopenWeapon), skin[SKIN_WEAPON]);
+
+			client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CORE_SET_NEW", skin[SKIN_WEAPON_SHORT], skin[SKIN_NAME]);
 			client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CORE_SET_INFO");
 		}
 	} else {
-		new itemData[16], itemAccess, itemCallback;
+		new itemData[32], itemAccess, itemCallback, shortWeapon[32];
 
 		menu_item_getinfo(menu, item, itemAccess, itemData, charsmax(itemData), _, _, itemCallback);
 
-		remove_active_skin(id, itemData);
+		copy(reopenWeapon, charsmax(reopenWeapon), itemData);
 
-		set_skin(id, itemData);
+		if (is_skin_knife(itemData))
+			copy(shortWeapon, charsmax(shortWeapon), KNIFE);
+		else if (is_skin_m4a4(itemData))
+			copy(shortWeapon, charsmax(shortWeapon), M4A1);
+		else
+			copy(shortWeapon, charsmax(shortWeapon), itemData);
 
-		client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CORE_SET_DEFAULT", itemData);
+		remove_active_skin(id, shortWeapon);
 
-		if (!is_skin_knife(itemData)) {
+		set_skin(id, shortWeapon);
+
+		if (is_skin_knife(shortWeapon)) {
+			client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CORE_SET_DEFAULT_KNIFE");
+		} else {
+			client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CORE_SET_DEFAULT", shortWeapon);
 			client_print_color(id, id, "%s %L", CHAT_PREFIX, id, "CSGO_CORE_SET_INFO");
 		}
 	}
 
+	// Meni se NE zatvara posle izmene: odmah se ponovo prikaze sa
+	// osvezenim [OPREMLJENO] markerom, da moze da se prelistava vise skinova.
 	menu_destroy(menu);
+
+	if (is_user_connected(id) && !end) {
+		set_weapon_skin(id, reopenWeapon);
+	}
 
 	return PLUGIN_HANDLED;
 }
@@ -414,7 +487,7 @@ public buy_weapon_skin(id, weapon[])
 	for (new i = 0; i < ArraySize(skins); i++) {
 		ArrayGetArray(skins, i, skin);
 
-		if (equal(weapon, skin[SKIN_WEAPON]) && skin[SKIN_RARITY] != RARITY_IMMORTAL) {
+		if (weapon_group_matches(weapon, skin[SKIN_WEAPON], skin[SKIN_WEAPON_SHORT]) && skin[SKIN_RARITY] != RARITY_IMMORTAL) {
 			if (!multipleSkins && has_skin(id, i)) continue;
 
 			num_to_str(i, tempId, charsmax(tempId));
@@ -593,14 +666,19 @@ public buy_weapon_skin_confirm_handle(id, menu, item)
 
 public random_weapon_skin(id, weapon[])
 {
-	new menuData[256], itemData[32], allName[32], Float:chance = (csgo_get_user_svip(id) ? skinChanceSVIP : skinChance) + csgo_get_clan_members(csgo_get_user_clan(id)) * skinChancePerMember;
+	new menuData[256], itemData[32], allName[32], weaponLabel[32], Float:chance = (csgo_get_user_svip(id) ? skinChanceSVIP : skinChance) + csgo_get_clan_members(csgo_get_user_clan(id)) * skinChancePerMember;
 
 	formatex(allName, charsmax(allName), "%L", id, "CSGO_CORE_ALL");
+
+	if (equal(weapon, KNIFE))
+		formatex(weaponLabel, charsmax(weaponLabel), "%L", id, "CSGO_CORE_KNIVES");
+	else
+		copy(weaponLabel, charsmax(weaponLabel), weapon);
 
 	if (equal(weapon, allName)) {
 		formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_DRAW_RANDOM_SKIN_MENU", randomSkinPrice[WEAPON_ALL], chance);
 	} else {
-		formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_DRAW_SKIN_MENU", weapon, randomSkinPrice[get_weapon_id(weapon)], chance);
+		formatex(menuData, charsmax(menuData), "%L", id, "CSGO_CORE_DRAW_SKIN_MENU", weaponLabel, randomSkinPrice[get_weapon_id(weapon)], chance);
 	}
 
 	new menu = menu_create(menuData, "random_weapon_skin_handle");
@@ -667,7 +745,7 @@ public random_weapon_skin_handle(id, menu, item)
 		for (new i = 0; i < ArraySize(skins); i++) {
 			ArrayGetArray(skins, i, skin);
 
-			if (equali(weapon, skin[SKIN_WEAPON]) || equal(weapon, allName)) {
+			if (weapon_group_matches(weapon, skin[SKIN_WEAPON], skin[SKIN_WEAPON_SHORT]) || equal(weapon, allName)) {
 				if (skin[SKIN_RARITY] == RARITY_IMMORTAL || (!multipleSkins && has_skin(id, i))) continue;
 
 				skinsChance += get_skin_chance(skin[SKIN_RARITY]);
@@ -720,7 +798,7 @@ public add_weapon_skin(id, weapon[])
 	for (new i = 0; i < ArraySize(skins); i++) {
 		ArrayGetArray(skins, i, skin);
 
-		if (equal(weapon, skin[SKIN_WEAPON])) {
+		if (weapon_group_matches(weapon, skin[SKIN_WEAPON], skin[SKIN_WEAPON_SHORT])) {
 			num_to_str(i, tempId, charsmax(tempId));
 
 			menu_additem(menu, skin[SKIN_NAME], tempId);

@@ -242,7 +242,7 @@ public application_menu_handle(failState, Handle:query, error[], errorNum, tempI
 		clansCount++;
 	}
 
-	menu_setprop(menu, MPROP_PERPAGE, 6);
+	menu_setprop(menu, MPROP_PERPAGE, 7);
 
 	formatex(itemData, charsmax(itemData), "%L", id, "CSGO_MENU_PREVIOUS");
 	menu_setprop(menu, MPROP_BACKNAME, itemData);

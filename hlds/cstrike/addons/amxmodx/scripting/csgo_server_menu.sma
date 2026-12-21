@@ -19,6 +19,8 @@
 
 #define TASK_WELCOME 7601
 
+// UX: AMXX new menu prikazuje "Izlaz" na tasteru 0 samo uz MPROP_PERPAGE 7
+// (default: 7 stavki + 8 Nazad + 9 Dalje + 0 Izlaz). Ne stavljati 0/6/8.
 public plugin_init()
 {
     register_plugin(PLUGIN, VERSION, AUTHOR);
@@ -119,7 +121,6 @@ ShowMainMenu(id)
     if (get_user_flags(id) & ADMIN_MENU)
         menu_additem(menu, "\wADMIN \d(Admin meni, kazne, rezim, mix)", "admin");
 
-    menu_setprop(menu, MPROP_PERPAGE, 0);
     menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
     menu_setprop(menu, MPROP_EXITNAME, "Izlaz");
     menu_setprop(menu, MPROP_NUMBER_COLOR, "\w");
@@ -214,7 +215,6 @@ ShowPlayMenu(id)
 
     menu_additem(menu, "\w< Nazad", "back");
 
-    menu_setprop(menu, MPROP_PERPAGE, 0);
     menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
     menu_setprop(menu, MPROP_EXITNAME, "Izlaz");
     menu_setprop(menu, MPROP_NUMBER_COLOR, "\w");
@@ -252,7 +252,6 @@ ShowProgressMenu(id)
     menu_additem(menu, "\wRank i statistika \d(statsmenu)", "stats");
     menu_additem(menu, "\w< Nazad", "back");
 
-    menu_setprop(menu, MPROP_PERPAGE, 0);
     menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
     menu_setprop(menu, MPROP_EXITNAME, "Izlaz");
     menu_setprop(menu, MPROP_NUMBER_COLOR, "\w");
@@ -289,7 +288,6 @@ ShowGearMenu(id)
     menu_additem(menu, "\wDM oruzje \d(DeathMatch loadout)", "dm");
     menu_additem(menu, "\w< Nazad", "back");
 
-    menu_setprop(menu, MPROP_PERPAGE, 0);
     menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
     menu_setprop(menu, MPROP_EXITNAME, "Izlaz");
     menu_setprop(menu, MPROP_NUMBER_COLOR, "\w");
@@ -326,7 +324,6 @@ ShowInventoryMenu(id)
     menu_additem(menu, "\wTrade \d(razmena sa igracem)", "trade");
     menu_additem(menu, "\w< Nazad", "back");
 
-    menu_setprop(menu, MPROP_PERPAGE, 0);
     menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
     menu_setprop(menu, MPROP_EXITNAME, "Izlaz");
     menu_setprop(menu, MPROP_NUMBER_COLOR, "\w");
@@ -361,7 +358,6 @@ ShowSocialMenu(id)
     menu_additem(menu, "\wPravila ponasanja \d(fair-play)", "rules");
     menu_additem(menu, "\w< Nazad", "back");
 
-    menu_setprop(menu, MPROP_PERPAGE, 0);
     menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
     menu_setprop(menu, MPROP_EXITNAME, "Izlaz");
     menu_setprop(menu, MPROP_NUMBER_COLOR, "\w");
@@ -396,7 +392,6 @@ ShowSettingsMenu(id)
     menu_additem(menu, "\wSpray podesavanja \d(ukljuci/iskljuci)", "spray");
     menu_additem(menu, "\w< Nazad", "back");
 
-    menu_setprop(menu, MPROP_PERPAGE, 0);
     menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
     menu_setprop(menu, MPROP_EXITNAME, "Izlaz");
     menu_setprop(menu, MPROP_NUMBER_COLOR, "\w");
@@ -435,7 +430,6 @@ ShowInfoMenu(id)
     menu_additem(menu, "\wStatus servera \d(mapa, igraci, rezim)", "status");
     menu_additem(menu, "\w< Nazad", "back");
 
-    menu_setprop(menu, MPROP_PERPAGE, 0);
     menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
     menu_setprop(menu, MPROP_EXITNAME, "Izlaz");
     menu_setprop(menu, MPROP_NUMBER_COLOR, "\w");
@@ -478,7 +472,6 @@ ShowAdminMenu(id)
     menu_additem(menu, "\wRTV glasanje za mapu", "rtv");
     menu_additem(menu, "\w< Nazad", "back");
 
-    menu_setprop(menu, MPROP_PERPAGE, 0);
     menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
     menu_setprop(menu, MPROP_EXITNAME, "Izlaz");
     menu_setprop(menu, MPROP_NUMBER_COLOR, "\w");
@@ -592,7 +585,7 @@ PrintHelpChat(id)
     client_print_color(id, print_chat, "^4Inventar:^1 /skins /inv /cases /opencase /buycase /craft /market /trade");
     client_print_color(id, print_chat, "^4Klan i mix:^1 /clan /mix /mixready /mixstatus /leave");
     client_print_color(id, print_chat, "^4Statistika:^1 /lastmatch /mecevi | Web panel: ^3http://192.168.0.22/csgo/");
-    client_print_color(id, print_chat, "^4Podesavanja:^1 /postavke /crosshair /zvukovi /hud /sprayguide /spray /hitreg");
+    client_print_color(id, print_chat, "^4Podesavanja:^1 /postavke /crosshair /zvukovi /hud /sprayguide /spray /hitreg /fps");
     client_print_color(id, print_chat, "^4Fair-play:^1 /mute <igrac> (licno) | /kazni <igrac> (admin)");
 }
 

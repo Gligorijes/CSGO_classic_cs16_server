@@ -9,7 +9,7 @@
 #include <hamsandwich>
 
 #define PLUGIN "CS:GO Hit Registration"
-#define VERSION "2.0"
+#define VERSION "2.1"
 #define AUTHOR "Gligorije (custom)"
 
 #define TASK_HITREG_NET 7300
@@ -36,6 +36,8 @@ public plugin_init()
     register_clcmd("say_team /hitreg", "CmdHitreg", 0, "- prikaz hitreg podesavanja");
     register_clcmd("hitreg", "CmdHitreg", 0, "- prikaz hitreg podesavanja");
     register_clcmd("csgo_hitreg_status", "CmdHitreg", 0, "- ispis hitreg podesavanja");
+    register_clcmd("say /fps", "CmdFps", 0, "- iskljuci klijentski vsync i podesi FPS (opciono)");
+    register_clcmd("say_team /fps", "CmdFps");
 
     // Lag kompenzacija u ReHLDS zahteva cl_lc=1 i cl_lw=1 kod klijenta.
     register_forward(FM_ClientUserInfoChanged, "FwdClientUserInfoChanged", 0);
@@ -185,6 +187,25 @@ public FwdClientUserInfoChanged(id)
     return FMRES_IGNORED;
 }
 
+// Opciono, samo na zahtev igraca (nista se ne forsira na join/spawn):
+// gl_vsync 1 u CS 1.6 zakucava FPS na osvezavanje monitora, pa pri puno
+// botova/efekata FPS padne na ~110. Ovo vraca pun FPS bez vsync-a.
+public CmdFps(id)
+{
+    if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+        return PLUGIN_HANDLED;
+
+    client_cmd(id, "gl_vsync 0");
+    client_cmd(id, "fps_override 1");
+    client_cmd(id, "fps_max 999");
+    client_cmd(id, "cl_showfps 1");
+
+    client_print_color(id, print_chat, "^4[Hitreg]^1 FPS podesavanja: ^3gl_vsync 0^1, ^3fps_override 1^1, ^3fps_max 999^1, ^3cl_showfps 1^1.");
+    client_print_color(id, print_chat, "^4[Hitreg]^1 Ako je FPS i dalje nestabilan, probaj u konzoli ^3fps_max 300^1. Mreza ostaje na /hitreg.");
+
+    return PLUGIN_HANDLED;
+}
+
 public CmdHitreg(id)
 {
     new maxRate = floatround(get_cvar_float("sv_maxrate"));
@@ -222,6 +243,7 @@ public CmdHitreg(id)
     client_print_color(id, print_chat, "^4[Hitreg]^1 Server: ReHLDS unlag + %dHz snapshots (interp clamp ON, tick 1000, WYSIWYG spread).", maxUpdate);
     client_print_color(id, print_chat, "^4[Hitreg]^1 Optimalno (auto): rate %d; cl_updaterate %d; cl_cmdrate %d; ex_interp %.3f.", maxRate, maxUpdate, maxCmd, interp);
     client_print_color(id, print_chat, "^4[Hitreg]^1 Rucno u konzoli (~): rate %d; cl_updaterate %d; cl_cmdrate %d; ex_interp %.3f; cl_lc 1; cl_lw 1", maxRate, maxUpdate, maxCmd, interp);
+    client_print_color(id, print_chat, "^4[Hitreg]^1 Za FPS boost (iskljucuje vsync): ^3/fps");
 
     return PLUGIN_HANDLED;
 }

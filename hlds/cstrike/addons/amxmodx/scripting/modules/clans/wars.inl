@@ -131,7 +131,7 @@ public show_war_list_menu(failState, Handle:query, error[], errorNum, tempId[], 
 		warsCount++;
 	}
 
-	menu_setprop(menu, MPROP_PERPAGE, 6);
+	menu_setprop(menu, MPROP_PERPAGE, 7);
 
 	formatex(itemName, charsmax(itemName), "%L", id, "CSGO_MENU_PREVIOUS");
 	menu_setprop(menu, MPROP_BACKNAME, itemName);
@@ -253,7 +253,7 @@ public declare_war_select(failState, Handle:query, error[], errorNum, tempId[], 
 		clansCount++;
 	}
 
-	menu_setprop(menu, MPROP_PERPAGE, 6);
+	menu_setprop(menu, MPROP_PERPAGE, 7);
 
 	formatex(itemName, charsmax(itemName), "%L", id, "CSGO_MENU_PREVIOUS");
 	menu_setprop(menu, MPROP_BACKNAME, itemName);
@@ -394,7 +394,7 @@ public accept_war_menu_handle(failState, Handle:query, error[], errorNum, tempId
 		warsCount++;
 	}
 
-	menu_setprop(menu, MPROP_PERPAGE, 6);
+	menu_setprop(menu, MPROP_PERPAGE, 7);
 
 	formatex(itemName, charsmax(itemName), "%L", id, "CSGO_MENU_PREVIOUS");
 	menu_setprop(menu, MPROP_BACKNAME, itemName);
@@ -552,7 +552,7 @@ public remove_war_menu_handle(failState, Handle:query, error[], errorNum, tempId
 		warsCount++;
 	}
 
-	menu_setprop(menu, MPROP_PERPAGE, 6);
+	menu_setprop(menu, MPROP_PERPAGE, 7);
 
 	formatex(itemName, charsmax(itemName), "%L", id, "CSGO_MENU_PREVIOUS");
 	menu_setprop(menu, MPROP_BACKNAME, itemName);

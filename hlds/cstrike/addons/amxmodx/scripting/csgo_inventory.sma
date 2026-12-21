@@ -30,7 +30,7 @@
 #define AUTHOR	"Gligorije"
 
 // Skins shown per page in the weapon filter menu
-#define MENU_PER_PAGE	8
+#define MENU_PER_PAGE	7
 // inv_*.html files older than this (in seconds) are removed on map change
 #define FILE_MAX_AGE	86400
 
@@ -597,7 +597,24 @@ public inv_skins_menu_handle(id, menu, item)
 		return PLUGIN_HANDLED;
 	}
 
-	client_print_color(id, id, "%s Opremljen ^3%s^1 (%s).", CHAT_PREFIX, skinName, weapon);
+	if (equal(weapon, "KNIFE"))
+		client_print_color(id, id, "%s Opremljen noz ^3%s^1.", CHAT_PREFIX, skinName);
+	else
+		client_print_color(id, id, "%s Opremljen ^3%s^1 (%s).", CHAT_PREFIX, skinName, weapon);
+
+	// Odmah osvezi [OPREMLJENO] marker u lokalnom inventaru, pa ponovo
+	// prikazi isti meni (ne zatvara se posle izmene).
+	for (new i = 0; i < ArraySize(playerInventory[id]); i++) {
+		static entry[invSkinInfo];
+
+		ArrayGetArray(playerInventory[id], i, entry);
+
+		if (equal(entry[IS_WEAPON], weapon)) {
+			entry[IS_ACTIVE] = equal(entry[IS_NAME], skinName) ? true : false;
+
+			ArraySetArray(playerInventory[id], i, entry);
+		}
+	}
 
 	show_skins_menu(id);
 
