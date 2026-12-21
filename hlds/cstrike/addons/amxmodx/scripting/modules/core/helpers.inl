@@ -117,7 +117,7 @@ stock get_skin_chance(rarity)
 	return power(2, RARITY_EXCEEDINGLY_RARE - rarity);
 }
 
-stock get_weapon_id(weapon[])
+stock get_weapon_id(const weapon[])
 {
 	if (is_skin_knife(weapon)) {
 		return CSW_KNIFE;
@@ -136,23 +136,38 @@ stock get_weapon_id(weapon[])
 	return get_weaponid(weaponName);
 }
 
-stock is_skin_m4a4(skinName[])
+stock is_skin_m4a4(const skinName[])
 {
 	return containi(skinName, M4A4) != -1;
 }
 
-stock is_skin_knife(skinName[])
+stock is_skin_knife(const skinName[])
 {
 	return containi(skinName, KNIFE) != -1;
 }
 
 // LAN UX 2026-12-21: svi nozevi (KNIFE, KNIFE_BAYONET, ... KNIFE_URSUS) su
 // spojeni u jednu "KNIFE" grupu u menijima; M4A4 ima svoj SKIN_WEAPON.
-stock weapon_group_matches(weapon[], skinWeapon[], skinWeaponShort[])
+stock weapon_group_matches(const weapon[], const skinWeapon[], const skinWeaponShort[])
 {
 	if (is_skin_knife(weapon)) return equal(skinWeaponShort, KNIFE) ? 1 : 0;
 
 	return equali(weapon, skinWeapon) ? 1 : 0;
+}
+
+stock count_owned_weapon_skins(id, const weapon[])
+{
+	new skin[skinsInfo], owned = 0;
+
+	for (new i = 0; i < ArraySize(skins); i++) {
+		ArrayGetArray(skins, i, skin);
+
+		if (weapon_group_matches(weapon, skin[SKIN_WEAPON], skin[SKIN_WEAPON_SHORT]) && has_skin(id, i, 1) != NONE) {
+			owned++;
+		}
+	}
+
+	return owned;
 }
 
 stock has_skin(id, skin, check = 0)

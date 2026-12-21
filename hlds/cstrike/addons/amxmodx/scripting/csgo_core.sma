@@ -81,8 +81,10 @@ native csgo_db_rebuild_tuple();
 #define M4A4		"M4A4"
 #define KNIFE		"KNIFE"
 
-new const commandSkins[][] = { "skins", "skiny", "say /skins", "say_team /skins", "say /skin", "say_team /skin", "say /skiny",
+new const commandSkins[][] = { "skins", "skiny", "say /skins", "say_team /skins", "say /skiny",
 	"say_team /skiny", "say /modele", "say_team /modele", "say /model", "say_team /model", "say /jackpot", "say_team /jackpot" };
+new const commandKnives[][] = { "nozevi", "noz", "knives", "knife", "say /nozevi", "say_team /nozevi", "say /noz", "say_team /noz",
+	"say /knife", "say_team /knife", "say /knives", "say_team /knives" };
 new const commandSet[][] = { "set", "ustaw", "say /ustaw", "say_team /ustaw", "say /set", "say_team /set" };
 new const commandBuy[][] = { "skinshop", "say /skinshop", "say_team /skinshop", "say /skinbuy", "say_team /skinbuy" };
 new const commandRandom[][] = { "draw", "losuj", "say /los", "say_team /los", "say /losuj", "say_team /losuj", "say /draw", "say_team /draw", "say /drawing", "say_team /drawing" };
@@ -182,6 +184,9 @@ public plugin_init()
 	bind_pcvar_float(create_cvar("csgo_multiplier_bot", "1.0"), botMultiplier);
 
 	for (new i; i < sizeof commandSkins; i++) register_clcmd(commandSkins[i], "skins_menu");
+	register_clcmd("say /skin", "skin_quick_command");
+	register_clcmd("say_team /skin", "skin_quick_command");
+	for (new i; i < sizeof commandKnives; i++) register_clcmd(commandKnives[i], "knives_command");
 	for (new i; i < sizeof commandSet; i++) register_clcmd(commandSet[i], "set_skin_menu");
 	for (new i; i < sizeof commandBuy; i++) register_clcmd(commandBuy[i], "buy_skin_menu");
 	for (new i; i < sizeof commandRandom; i++) register_clcmd(commandRandom[i], "random_skin_menu");

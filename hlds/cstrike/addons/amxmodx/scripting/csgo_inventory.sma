@@ -58,7 +58,7 @@ new const weaponShorts[][] = { "AK47", "M4A1", "M4A4", "AWP", "DEAGLE", "USP", "
 	"UMP45", "MAC10", "TMP", "SCOUT", "AUG", "SG552", "P228", "FIVESEVEN", "ELITE", "M3", "XM1014", "M249", "SG550", "G3SG1", "KNIFE" };
 
 new const weaponDisplays[][] = { "AK-47", "M4A1", "M4A4", "AWP", "Desert Eagle", "USP-S", "Glock-18", "Galil SAR", "Famas", "P90", "MP5-Navy",
-	"UMP-45", "MAC-10", "TMP", "Scout", "AUG", "SG 552", "P228", "Five-SeveN", "Dual Berettas", "M3 Super 90", "XM1014", "M249", "SG 550", "G3SG1", "Knife" };
+	"UMP-45", "MAC-10", "TMP", "Scout", "AUG", "SG 552", "P228", "Five-SeveN", "Dual Berettas", "M3 Super 90", "XM1014", "M249", "SG 550", "G3SG1", "Nozevi" };
 
 // Rarity colors and names for the MOTD page (index = rarity - 1)
 new const rarityColors[][] = { "#b0c3d9", "#5e98d9", "#4b69ff", "#8847ff", "#d32ce6", "#eb4b4b", "#ffd700", "#ffae39" };
@@ -73,6 +73,7 @@ enum _:skinConfigInfo { SC_NAME[64], SC_WEAPON[32], SC_MODEL[128], SC_SUBMODEL, 
 new Array:playerInventory[MAX_PLAYERS + 1];
 new Array:playerStattrak[MAX_PLAYERS + 1];
 new playerMenuWeapon[MAX_PLAYERS + 1][32];
+new invMenuPage[MAX_PLAYERS + 1];
 
 new Array:skinConfigs;
 new Handle:sql, bool:sqlConnected, bool:sqlErrorLogged;
@@ -162,6 +163,8 @@ public client_disconnected(id)
 public inv_menu(id)
 {
 	if (!is_user_connected(id) || !csgo_check_account(id)) return PLUGIN_HANDLED;
+
+	invMenuPage[id] = 0;
 
 	if (!sqlConnected) {
 		client_print_color(id, id, "%s Inventar trenutno nije dostupan. Pokusaj ponovo za trenutak.", CHAT_PREFIX);
@@ -516,6 +519,7 @@ public inv_weapon_menu_handle(id, menu, item)
 	if (!ArraySize(playerInventory[id])) return PLUGIN_HANDLED;
 
 	copy(playerMenuWeapon[id], charsmax(playerMenuWeapon), weapon);
+	invMenuPage[id] = 0;
 
 	load_stattrak(id, ST_MENU);
 
@@ -525,7 +529,16 @@ public inv_weapon_menu_handle(id, menu, item)
 // Second menu page: owned skins of the selected weapon, selecting one equips it
 public show_skins_menu(id)
 {
-	new menuData[192], menu = menu_create("\yCS:GO Inventar^n\wIzaberi skin za opremanje", "inv_skins_menu_handle"), count = 0, bool:allWeapons = !playerMenuWeapon[id][0];
+	new menuData[192], displayName[32], menu, count = 0, bool:allWeapons = !playerMenuWeapon[id][0];
+
+	if (playerMenuWeapon[id][0]) {
+		get_weapon_display_name(playerMenuWeapon[id], displayName, charsmax(displayName));
+		formatex(menuData, charsmax(menuData), "\yCS:GO Inventar^n\wOruzje: \y%s \d- izaberi skin:", displayName);
+	} else {
+		copy(menuData, charsmax(menuData), "\yCS:GO Inventar^n\wIzaberi skin za opremanje:");
+	}
+
+	menu = menu_create(menuData, "inv_skins_menu_handle");
 
 	for (new i = 0; i < ArraySize(playerInventory[id]); i++) {
 		static entry[invSkinInfo];
@@ -541,8 +554,6 @@ public show_skins_menu(id)
 		formatex(menuData, charsmax(menuData), "\w%s", entry[IS_NAME]);
 
 		if (allWeapons) {
-			static displayName[32];
-
 			get_weapon_display_name(entry[IS_WEAPON], displayName, charsmax(displayName));
 
 			formatex(menuData, charsmax(menuData), "%s \y(%s)", menuData, displayName);
@@ -568,7 +579,7 @@ public show_skins_menu(id)
 		return;
 	}
 
-	menu_display(id, menu);
+	menu_display(id, menu, invMenuPage[id]);
 }
 
 public inv_skins_menu_handle(id, menu, item)
@@ -585,6 +596,8 @@ public inv_skins_menu_handle(id, menu, item)
 
 	menu_item_getinfo(menu, item, itemAccess, key, charsmax(key), _, _, itemCallback);
 	menu_destroy(menu);
+
+	invMenuPage[id] = (item >= 0) ? (item / MENU_PER_PAGE) : 0;
 
 	strtok2(key, weapon, charsmax(weapon), skinName, charsmax(skinName), KEY_SEPARATOR);
 
@@ -781,6 +794,7 @@ stock reset_player_state(id)
 	if (playerStattrak[id]) ArrayClear(playerStattrak[id]);
 
 	playerMenuWeapon[id][0] = EOS;
+	invMenuPage[id] = 0;
 }
 
 // Reads the save type cvar owned by csgo_core (0 = name, 1 = steamid)

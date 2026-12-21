@@ -9,7 +9,7 @@
 #include <hamsandwich>
 
 #define PLUGIN "CS:GO Hit Registration"
-#define VERSION "2.1"
+#define VERSION "2.2"
 #define AUTHOR "Gligorije (custom)"
 
 #define TASK_HITREG_NET 7300
@@ -20,6 +20,7 @@ new g_pEnabled;
 new g_pAutoConfig;
 new g_pExInterp;
 new g_pHint;
+new g_pFpsAuto;
 
 new bool:g_bHinted[MAX_PLAYERS + 1];
 
@@ -31,6 +32,9 @@ public plugin_init()
     g_pAutoConfig = register_cvar("csgo_hitreg_autoconfig", "1");
     g_pExInterp = register_cvar("csgo_hitreg_ex_interp", "0.01");
     g_pHint = register_cvar("csgo_hitreg_hint", "1");
+    // UX: automatski podesi FPS na join-u (gl_vsync 0, fps_override 1, fps_max 999).
+    // Ne forsira fps_max 101 - samo otkljucava pun FPS bez vsync-a. Cvar = 0 iskljucuje.
+    g_pFpsAuto = register_cvar("csgo_hitreg_fps_autoconfig", "1");
 
     register_clcmd("say /hitreg", "CmdHitreg", 0, "- prikaz hitreg podesavanja");
     register_clcmd("say_team /hitreg", "CmdHitreg", 0, "- prikaz hitreg podesavanja");
@@ -95,6 +99,7 @@ public TaskApplyClientNet(taskid)
         return;
 
     ApplyClientNet(id);
+    ApplyClientFps(id);
 
     if (get_pcvar_num(g_pHint) && !g_bHinted[id])
     {
@@ -102,7 +107,7 @@ public TaskApplyClientNet(taskid)
 
         if (get_pcvar_num(g_pAutoConfig))
         {
-            client_print_color(id, print_chat, "^4[Hitreg]^1 Automatski su podesena mrezna podesavanja (rate 100000, updaterate 101, cmdrate 101, ex_interp 0.01, cl_lc/cl_lw 1). Detalji: ^3/hitreg");
+            client_print_color(id, print_chat, "^4[Hitreg]^1 Auto: mreza (rate 100000, updaterate 101, cmdrate 101, ex_interp 0.01, cl_lc/cl_lw 1) + FPS (gl_vsync 0, fps_max 999). Detalji: ^3/hitreg");
         }
         else
         {
@@ -161,6 +166,17 @@ ApplyClientNet(id)
     client_cmd(id, "ex_interp %.3f", interp);
     client_cmd(id, "cl_lc 1");
     client_cmd(id, "cl_lw 1");
+}
+
+// UX: bez vsync-a i sa fps_max 999 igrac odmah dobija pun FPS (bez rucnog /fps).
+ApplyClientFps(id)
+{
+    if (!get_pcvar_num(g_pFpsAuto))
+        return;
+
+    client_cmd(id, "gl_vsync 0");
+    client_cmd(id, "fps_override 1");
+    client_cmd(id, "fps_max 999");
 }
 
 public FwdClientUserInfoChanged(id)
@@ -242,6 +258,7 @@ public CmdHitreg(id)
 
     client_print_color(id, print_chat, "^4[Hitreg]^1 Server: ReHLDS unlag + %dHz snapshots (interp clamp ON, tick 1000, WYSIWYG spread).", maxUpdate);
     client_print_color(id, print_chat, "^4[Hitreg]^1 Optimalno (auto): rate %d; cl_updaterate %d; cl_cmdrate %d; ex_interp %.3f.", maxRate, maxUpdate, maxCmd, interp);
+    client_print_color(id, print_chat, "^4[Hitreg]^1 FPS auto: gl_vsync 0, fps_override 1, fps_max 999 (cvar csgo_hitreg_fps_autoconfig).");
     client_print_color(id, print_chat, "^4[Hitreg]^1 Rucno u konzoli (~): rate %d; cl_updaterate %d; cl_cmdrate %d; ex_interp %.3f; cl_lc 1; cl_lw 1", maxRate, maxUpdate, maxCmd, interp);
     client_print_color(id, print_chat, "^4[Hitreg]^1 Za FPS boost (iskljucuje vsync): ^3/fps");
 

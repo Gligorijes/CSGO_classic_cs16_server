@@ -316,9 +316,9 @@ ShowInventoryMenu(id)
 {
     new menu = menu_create("\yInventar i trgovina^n\dSkinovi, kutije, scrap i trejd", "InventoryHandler");
 
-    menu_additem(menu, "\wSkinovi \d(postavi / kupi / izvuci skin)", "skins");
-    menu_additem(menu, "\wInventar \d(svi tvoji skinovi)", "inv");
-    menu_additem(menu, "\wKutije \d(cases / opencase / buycase)", "cases");
+    menu_additem(menu, "\wSkinovi \d(opremi / kupi / izvuci / nozevi)", "skins");
+    menu_additem(menu, "\wInventar \d(/inv - svi tvoji skinovi)", "inv");
+    menu_additem(menu, "\wKutije \d(otvori kutiju / kupi kljuc)", "cases");
     menu_additem(menu, "\wCraft / Trade-up \d(scrap sistem)", "craft");
     menu_additem(menu, "\wMarket \d(kupovina i prodaja skinova)", "market");
     menu_additem(menu, "\wTrade \d(razmena sa igracem)", "trade");
@@ -582,7 +582,8 @@ PrintHelpChat(id)
     client_print_color(id, print_chat, "^4Osnovno:^1 /meni /rezim /rtv /ready /status /profil");
     client_print_color(id, print_chat, "^4Oprema:^1 B (buy) /rebuy /retake [oruzje] /agent /dm");
     client_print_color(id, print_chat, "^4Napredak:^1 /misije /daily /level /xp /statsmenu /operation");
-    client_print_color(id, print_chat, "^4Inventar:^1 /skins /inv /cases /opencase /buycase /craft /market /trade");
+    client_print_color(id, print_chat, "^4Skinovi:^1 /skins /skin <oruzje> (npr. /skin awp) /nozevi /skinshop /draw");
+    client_print_color(id, print_chat, "^4Inventar:^1 /inv /cases /opencase /buycase /craft /market /trade");
     client_print_color(id, print_chat, "^4Klan i mix:^1 /clan /mix /mixready /mixstatus /leave");
     client_print_color(id, print_chat, "^4Statistika:^1 /lastmatch /mecevi | Web panel: ^3http://192.168.0.22/csgo/");
     client_print_color(id, print_chat, "^4Podesavanja:^1 /postavke /crosshair /zvukovi /hud /sprayguide /spray /hitreg /fps");

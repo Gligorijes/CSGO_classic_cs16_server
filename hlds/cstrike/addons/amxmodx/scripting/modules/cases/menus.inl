@@ -65,25 +65,32 @@ public cases_menu(id)
 	if (!is_user_connected(id) || !csgo_check_account(id)) return PLUGIN_HANDLED;
 
 	if (!sqlConnected) {
-		client_print_color(id, id, "%s Inventory is still loading, try again in a moment.", CHAT_PREFIX);
+		client_print_color(id, id, "%s Inventar se jos ucitava, pokusaj za trenutak.", CHAT_PREFIX);
 
 		return PLUGIN_HANDLED;
 	}
 
-	new menuData[128], menu = menu_create("CS:GO Cases^n\yCases and keys for your favourite skins!", "cases_menu_handle");
+	new menuData[192], title[256], money = floatround(csgo_get_money(id));
 
-	// Custom (Gl): kutije se vise NE kupuju — dobijaju se kao nagrada
-	// (MVP mape, daily reward, level-up). U meniju ostaje SAMO kupovina ključa.
-	formatex(menuData, charsmax(menuData), "\wBuy a key \y[%.2f %s]", caseKeyPrice, CURRENCY_SYMBOL);
-	menu_additem(menu, menuData);
+	formatex(title, charsmax(title), "\yCS:GO Kutije\w^n\dNovac: \y%d EUR \d| Kutije: \y%d \d| Kljucevi: \y%d^n\dIzaberi:",
+		money, playerData[id][PCASE_CASE][0], playerData[id][PCASE_KEY][0]);
 
-	formatex(menuData, charsmax(menuData), "\wOpen a case (instant)");
-	menu_additem(menu, menuData);
+	new menu = menu_create(title, "cases_menu_handle");
 
-	formatex(menuData, charsmax(menuData), "\wShow my inventory");
-	menu_additem(menu, menuData);
+	for (new i = 0; i < sizeof caseTypes; i++) {
+		formatex(menuData, charsmax(menuData), "\wOtvori %s \y[kutije: \r%d\y, kljucevi: \r%d\y]", caseTypes[i][CASE_NAME], playerData[id][PCASE_CASE][i], playerData[id][PCASE_KEY][i]);
+		menu_additem(menu, menuData);
+	}
+
+	for (new i = 0; i < sizeof caseTypes; i++) {
+		formatex(menuData, charsmax(menuData), "\wKupi %s kljuc \y[%.2f %s]", caseTypes[i][CASE_NAME], caseKeyPrice, CURRENCY_SYMBOL);
+		menu_additem(menu, menuData);
+	}
+
+	menu_additem(menu, "\wMoj inventar skinova \d(/inv)");
 
 	formatex(menuData, charsmax(menuData), "%L", id, "CSGO_MENU_EXIT");
+	menu_setprop(menu, MPROP_EXIT, MEXIT_ALL);
 	menu_setprop(menu, MPROP_EXITNAME, menuData);
 
 	menu_display(id, menu);
@@ -103,120 +110,93 @@ public cases_menu_handle(id, menu, item)
 
 	menu_destroy(menu);
 
-	switch (item) {
-		case 0: cases_buy_menu(id);
-		case 1: cases_open_menu(id);
-		case 2: cases_show_inventory(id);
+	new caseCount = sizeof caseTypes;
+
+	if (item >= 0 && item < caseCount) {
+		cases_try_open(id, item);
+		cases_menu(id);
+	} else if (item >= caseCount && item < caseCount * 2) {
+		cases_try_buy_key(id, item - caseCount);
+		cases_menu(id);
+	} else if (item == caseCount * 2) {
+		client_cmd(id, "say /inv");
 	}
 
 	return PLUGIN_HANDLED;
 }
 
-// BUY: samo ključ (kutije su nagrada) — cena se oduzima preko native-a
+stock cases_try_open(id, caseType)
+{
+	if (caseType < 0 || caseType >= sizeof caseTypes) return;
+
+	if (!playerData[id][PCASE_CASE][caseType]) {
+		client_print_color(id, id, "%s Nemas kutiju. Kutije se dobijaju kao nagrada (MVP / daily / level up).", CHAT_PREFIX);
+
+		return;
+	}
+
+	if (!playerData[id][PCASE_KEY][caseType]) {
+		client_print_color(id, id, "%s Nemas kljuc za %s. Kupi kljuc u meniju ^3/cases^1 (%.2f %s).", CHAT_PREFIX, caseTypes[caseType][CASE_NAME], caseKeyPrice, CURRENCY_SYMBOL);
+
+		return;
+	}
+
+	open_case(id, caseType);
+}
+
+stock cases_try_buy_key(id, caseType)
+{
+	new Float:price = caseKeyPrice;
+
+	if (caseType < 0 || caseType >= sizeof caseTypes) return;
+
+	if (csgo_get_money(id) < price) {
+		client_print_color(id, id, "%s Nemas dovoljno novca: kljuc kosta ^3%.2f %s^1, a imas ^3%.2f %s^1.", CHAT_PREFIX, price, CURRENCY_SYMBOL, csgo_get_money(id), CURRENCY_SYMBOL);
+
+		return;
+	}
+
+	csgo_add_money(id, -price);
+
+	playerData[id][PCASE_KEY][caseType]++;
+
+	save_inventory(id);
+
+	client_print_color(id, id, "%s Kupio si ^3%s^1 kljuc za ^3%.2f %s^1.", CHAT_PREFIX, caseTypes[caseType][CASE_NAME], price, CURRENCY_SYMBOL);
+
+	log_to_file("csgo-case.log", "Player %s bought key for case type %i (%s) for %.2f Euro", playerName[id], caseType + 1, caseTypes[caseType][CASE_NAME], price);
+}
+
+// /buycase - direktno kupi univerzalni kljuc (bez dodatnog menija)
 public cases_buy_menu(id)
 {
 	if (!is_user_connected(id) || !csgo_check_account(id)) return PLUGIN_HANDLED;
 
-	new menuData[128], menu = menu_create("Buy a key for a case type:", "cases_buy_menu_handle");
-
-	for (new i = 0; i < sizeof caseTypes; i++) {
-		formatex(menuData, charsmax(menuData), "\w%s key \y[%.2f %s]", caseTypes[i][CASE_NAME], caseKeyPrice, CURRENCY_SYMBOL);
-		menu_additem(menu, menuData);
-	}
-
-	formatex(menuData, charsmax(menuData), "%L", id, "CSGO_MENU_EXIT");
-	menu_setprop(menu, MPROP_EXITNAME, menuData);
-
-	menu_display(id, menu);
-
-	return PLUGIN_HANDLED;
-}
-
-public cases_buy_menu_handle(id, menu, item)
-{
-	if (!is_user_connected(id)) return PLUGIN_HANDLED;
-
-	if (item == MENU_EXIT) {
-		menu_destroy(menu);
+	if (!sqlConnected) {
+		client_print_color(id, id, "%s Inventar se jos ucitava, pokusaj za trenutak.", CHAT_PREFIX);
 
 		return PLUGIN_HANDLED;
 	}
 
-	menu_destroy(menu);
-
-	if (item < 0 || item >= sizeof caseTypes) return PLUGIN_HANDLED;
-
-	new Float:total = caseKeyPrice;
-
-	if (csgo_get_money(id) < total) {
-		client_print_color(id, id, "%s You need ^3%.2f %s^1 but only have ^3%.2f %s^1.", CHAT_PREFIX, total, CURRENCY_SYMBOL, csgo_get_money(id), CURRENCY_SYMBOL);
-
-		return PLUGIN_HANDLED;
-	}
-
-	csgo_add_money(id, -total);
-
-	// Custom (Gl): samo ključ — kutije dolaze iz MVP / daily / level up
-	playerData[id][PCASE_KEY][item]++;
-
-	save_inventory(id);
-
-	client_print_color(id, id, "%s Bought a ^3%s^1 key for ^3%.2f %s^1.", CHAT_PREFIX, caseTypes[item][CASE_NAME], total, CURRENCY_SYMBOL);
-
-	log_to_file("csgo-case.log", "Player %s bought key for case type %i (%s) for %.2f Euro", playerName[id], item + 1, caseTypes[item][CASE_NAME], total);
+	cases_try_buy_key(id, 0);
 
 	cases_menu(id);
 
 	return PLUGIN_HANDLED;
 }
 
-// OPEN: consumes 1 case + 1 key, instant RNG roll, gives the skin via native
+// /opencase - direktno otvori univerzalni case (bez dodatnog menija)
 public cases_open_menu(id)
 {
 	if (!is_user_connected(id) || !csgo_check_account(id)) return PLUGIN_HANDLED;
 
-	new menuData[128], menu = menu_create("Choose a case to open:", "cases_open_menu_handle");
-
-	for (new i = 0; i < sizeof caseTypes; i++) {
-		formatex(menuData, charsmax(menuData), "\w%s \y[cases: %d, keys: %d]", caseTypes[i][CASE_NAME], playerData[id][PCASE_CASE][i], playerData[id][PCASE_KEY][i]);
-		menu_additem(menu, menuData);
-	}
-
-	formatex(menuData, charsmax(menuData), "%L", id, "CSGO_MENU_EXIT");
-	menu_setprop(menu, MPROP_EXITNAME, menuData);
-
-	menu_display(id, menu);
-
-	return PLUGIN_HANDLED;
-}
-
-public cases_open_menu_handle(id, menu, item)
-{
-	if (!is_user_connected(id)) return PLUGIN_HANDLED;
-
-	if (item == MENU_EXIT) {
-		menu_destroy(menu);
+	if (!sqlConnected) {
+		client_print_color(id, id, "%s Inventar se jos ucitava, pokusaj za trenutak.", CHAT_PREFIX);
 
 		return PLUGIN_HANDLED;
 	}
 
-	menu_destroy(menu);
-
-	if (item < 0 || item >= sizeof caseTypes) return PLUGIN_HANDLED;
-
-	if (!playerData[id][PCASE_CASE][item]) {
-		client_print_color(id, id, "%s You have no ^3%s^1. Cases are rewards (MVP / daily / level up), only keys are sold.", CHAT_PREFIX, caseTypes[item][CASE_NAME]);
-
-		return PLUGIN_HANDLED;
-	}
-
-	if (!playerData[id][PCASE_KEY][item]) {
-		client_print_color(id, id, "%s You need a ^3case key^1 to open this case!", CHAT_PREFIX);
-
-		return PLUGIN_HANDLED;
-	}
-
-	open_case(id, item);
+	cases_try_open(id, 0);
 
 	cases_menu(id);
 
@@ -244,7 +224,7 @@ open_case(id, caseType)
 	new skinId = roll_case_skin();
 
 	if (skinId < 0) {
-		client_print_color(id, id, "%s The case was empty (you already own every skin in this pool).", CHAT_PREFIX);
+		client_print_color(id, id, "%s Kutija je bila prazna (vec imas svaki skin iz pool-a).", CHAT_PREFIX);
 
 		// Vrati kljuc i kutiju ako ne moze da dobije nagradu
 		playerData[id][PCASE_CASE][caseType]++;
@@ -266,7 +246,7 @@ open_case(id, caseType)
 		playerData[id][PCASE_KEY][caseType]++;
 		save_inventory(id);
 
-		client_print_color(id, id, "%s Could not add the skin to your inventory (already owned?). The case and key were refunded.", CHAT_PREFIX);
+		client_print_color(id, id, "%s Skin nije mogao biti dodat u inventar. Kutija i kljuc su vraceni.", CHAT_PREFIX);
 
 		return;
 	}
@@ -352,13 +332,13 @@ public cases_show_inventory(id)
 {
 	if (!is_user_connected(id) || !csgo_check_account(id)) return PLUGIN_HANDLED;
 
-	client_print_color(id, id, "%s ===== Case inventory =====", CHAT_PREFIX);
+	client_print_color(id, id, "%s ===== Stanje kutija =====", CHAT_PREFIX);
 
 	for (new i = 0; i < sizeof caseTypes; i++) {
-		client_print_color(id, id, "%s %s: ^3%d cases^1, ^3%d keys^1", CHAT_PREFIX, caseTypes[i][CASE_NAME], playerData[id][PCASE_CASE][i], playerData[id][PCASE_KEY][i]);
+		client_print_color(id, id, "%s %s: ^3%d kutija^1, ^3%d kljuceva^1", CHAT_PREFIX, caseTypes[i][CASE_NAME], playerData[id][PCASE_CASE][i], playerData[id][PCASE_KEY][i]);
 	}
 
-	client_print_color(id, id, "%s Total skins owned: ^3%d^1", CHAT_PREFIX, csgo_get_owned_skin_count(id));
+	client_print_color(id, id, "%s Ukupno skinova u inventaru: ^3%d^1", CHAT_PREFIX, csgo_get_owned_skin_count(id));
 
 	cases_menu(id);
 
@@ -397,7 +377,7 @@ public cmd_case_give(id, level, cid)
 	save_inventory(target);
 
 	console_print(id, "%s Gave %i x %s to %s.", CONSOLE_PREFIX, count, caseTypes[caseType][CASE_NAME], playerName[target]);
-	client_print_color(target, target, "%s Admin gave you ^3%i x %s^1.", CHAT_PREFIX, count, caseTypes[caseType][CASE_NAME]);
+	client_print_color(target, target, "%s Admin ti je dao ^3%i x %s^1.", CHAT_PREFIX, count, caseTypes[caseType][CASE_NAME]);
 
 	log_to_file("csgo-admin.log", "Admin %s gave %i x %s (cases) to player %s.", playerName[id], count, caseTypes[caseType][CASE_NAME], playerName[target]);
 
@@ -436,7 +416,7 @@ public cmd_case_give_key(id, level, cid)
 	save_inventory(target);
 
 	console_print(id, "%s Gave %i x %s key to %s.", CONSOLE_PREFIX, count, caseTypes[caseType][CASE_NAME], playerName[target]);
-	client_print_color(target, target, "%s Admin gave you ^3%i x %s key^1.", CHAT_PREFIX, count, caseTypes[caseType][CASE_NAME]);
+	client_print_color(target, target, "%s Admin ti je dao ^3%i x %s kljuc^1.", CHAT_PREFIX, count, caseTypes[caseType][CASE_NAME]);
 
 	log_to_file("csgo-admin.log", "Admin %s gave %i x %s (keys) to player %s.", playerName[id], count, caseTypes[caseType][CASE_NAME], playerName[target]);
 
