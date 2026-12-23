@@ -9,7 +9,7 @@
 #include <hamsandwich>
 
 #define PLUGIN "CS:GO Hit Registration"
-#define VERSION "2.2"
+#define VERSION "2.3"
 #define AUTHOR "Gligorije (custom)"
 
 #define TASK_HITREG_NET 7300
@@ -32,15 +32,15 @@ public plugin_init()
     g_pAutoConfig = register_cvar("csgo_hitreg_autoconfig", "1");
     g_pExInterp = register_cvar("csgo_hitreg_ex_interp", "0.01");
     g_pHint = register_cvar("csgo_hitreg_hint", "1");
-    // UX: automatski podesi FPS na join-u (gl_vsync 0, fps_override 1, fps_max 999).
-    // Ne forsira fps_max 101 - samo otkljucava pun FPS bez vsync-a. Cvar = 0 iskljucuje.
-    g_pFpsAuto = register_cvar("csgo_hitreg_fps_autoconfig", "1");
+    // VSync: na join-u ukljuci gl_vsync 1 - FPS ostaje ogranicen osvezavanjem
+    // monitora (niza, stabilnija reakcija od unlimited FPS-a). Cvar = 0 iskljucuje.
+    g_pFpsAuto = register_cvar("csgo_hitreg_vsync_autoconfig", "1");
 
     register_clcmd("say /hitreg", "CmdHitreg", 0, "- prikaz hitreg podesavanja");
     register_clcmd("say_team /hitreg", "CmdHitreg", 0, "- prikaz hitreg podesavanja");
     register_clcmd("hitreg", "CmdHitreg", 0, "- prikaz hitreg podesavanja");
     register_clcmd("csgo_hitreg_status", "CmdHitreg", 0, "- ispis hitreg podesavanja");
-    register_clcmd("say /fps", "CmdFps", 0, "- iskljuci klijentski vsync i podesi FPS (opciono)");
+    register_clcmd("say /fps", "CmdFps", 0, "- ukljuci VSync (gl_vsync 1, FPS ogranicen na monitor)");
     register_clcmd("say_team /fps", "CmdFps");
 
     // Lag kompenzacija u ReHLDS zahteva cl_lc=1 i cl_lw=1 kod klijenta.
@@ -107,7 +107,7 @@ public TaskApplyClientNet(taskid)
 
         if (get_pcvar_num(g_pAutoConfig))
         {
-            client_print_color(id, print_chat, "^4[Hitreg]^1 Auto: mreza (rate 100000, updaterate 101, cmdrate 101, ex_interp 0.01, cl_lc/cl_lw 1) + FPS (gl_vsync 0, fps_max 999). Detalji: ^3/hitreg");
+            client_print_color(id, print_chat, "^4[Hitreg]^1 Auto: mreza (rate 100000, updaterate 101, cmdrate 101, ex_interp 0.01, cl_lc/cl_lw 1) + VSync ON (gl_vsync 1, FPS ogranicen na monitor). Detalji: ^3/hitreg");
         }
         else
         {
@@ -168,15 +168,13 @@ ApplyClientNet(id)
     client_cmd(id, "cl_lw 1");
 }
 
-// UX: bez vsync-a i sa fps_max 999 igrac odmah dobija pun FPS (bez rucnog /fps).
+// VSync ON: FPS je ogranicen osvezavanjem monitora (bez unlimited FPS-a).
 ApplyClientFps(id)
 {
     if (!get_pcvar_num(g_pFpsAuto))
         return;
 
-    client_cmd(id, "gl_vsync 0");
-    client_cmd(id, "fps_override 1");
-    client_cmd(id, "fps_max 999");
+    client_cmd(id, "gl_vsync 1");
 }
 
 public FwdClientUserInfoChanged(id)
@@ -203,21 +201,16 @@ public FwdClientUserInfoChanged(id)
     return FMRES_IGNORED;
 }
 
-// Opciono, samo na zahtev igraca (nista se ne forsira na join/spawn):
-// gl_vsync 1 u CS 1.6 zakucava FPS na osvezavanje monitora, pa pri puno
-// botova/efekata FPS padne na ~110. Ovo vraca pun FPS bez vsync-a.
+// Rucno ponovno ukljucivanje VSync-a: FPS ostaje ogranicen na osvezavanje
+// monitora (bez unlimited FPS-a, igra bolje reaguje na nizem/stabilnom FPS-u).
 public CmdFps(id)
 {
     if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
         return PLUGIN_HANDLED;
 
-    client_cmd(id, "gl_vsync 0");
-    client_cmd(id, "fps_override 1");
-    client_cmd(id, "fps_max 999");
-    client_cmd(id, "cl_showfps 1");
+    client_cmd(id, "gl_vsync 1");
 
-    client_print_color(id, print_chat, "^4[Hitreg]^1 FPS podesavanja: ^3gl_vsync 0^1, ^3fps_override 1^1, ^3fps_max 999^1, ^3cl_showfps 1^1.");
-    client_print_color(id, print_chat, "^4[Hitreg]^1 Ako je FPS i dalje nestabilan, probaj u konzoli ^3fps_max 300^1. Mreza ostaje na /hitreg.");
+    client_print_color(id, print_chat, "^4[Hitreg]^1 VSync je ukljucen: ^3gl_vsync 1^1 - FPS je ogranicen na osvezavanje monitora.");
 
     return PLUGIN_HANDLED;
 }
@@ -258,9 +251,9 @@ public CmdHitreg(id)
 
     client_print_color(id, print_chat, "^4[Hitreg]^1 Server: ReHLDS unlag + %dHz snapshots (interp clamp ON, tick 1000, WYSIWYG spread).", maxUpdate);
     client_print_color(id, print_chat, "^4[Hitreg]^1 Optimalno (auto): rate %d; cl_updaterate %d; cl_cmdrate %d; ex_interp %.3f.", maxRate, maxUpdate, maxCmd, interp);
-    client_print_color(id, print_chat, "^4[Hitreg]^1 FPS auto: gl_vsync 0, fps_override 1, fps_max 999 (cvar csgo_hitreg_fps_autoconfig).");
+    client_print_color(id, print_chat, "^4[Hitreg]^1 VSync auto: gl_vsync 1 - FPS ogranicen na osvezavanje monitora (cvar csgo_hitreg_vsync_autoconfig).");
     client_print_color(id, print_chat, "^4[Hitreg]^1 Rucno u konzoli (~): rate %d; cl_updaterate %d; cl_cmdrate %d; ex_interp %.3f; cl_lc 1; cl_lw 1", maxRate, maxUpdate, maxCmd, interp);
-    client_print_color(id, print_chat, "^4[Hitreg]^1 Za FPS boost (iskljucuje vsync): ^3/fps");
+    client_print_color(id, print_chat, "^4[Hitreg]^1 Za ponovno ukljucivanje VSync-a: ^3/fps");
 
     return PLUGIN_HANDLED;
 }
